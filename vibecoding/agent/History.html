@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent 发展史 · 从语言模型到会动手的程序</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--fg); font-family:var(--sans); font-size:15px; line-height:1.65; padding:20px 26px 30px; }
+  a { color:var(--blue, #58a6ff); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .wrap { max-width:1180px; margin:0 auto; }
+
+  .page-head { display:flex; justify-content:space-between; align-items:flex-end; gap:18px; margin:6px 0 10px; }
+  .kicker { font-family:var(--mono); font-size:10.5px; letter-spacing:.17em; color:var(--accent); margin-bottom:7px; }
+  h1 { font-size:24px; letter-spacing:-.01em; font-weight:800; margin-bottom:6px; }
+  .lead { color:var(--dim); font-size:12.5px; line-height:1.7; max-width:640px; }
+  .lead b { color:var(--accent); font-weight:600; }
+  .src-btn { background:transparent; border:1px solid var(--border); border-radius:6px; color:var(--dim); font:inherit; font-size:11px; padding:5px 10px; cursor:pointer; white-space:nowrap; }
+  .src-btn:hover { color:var(--accent); border-color:var(--accent); }
+
+  .snake-wrap { border:1px solid var(--border); border-radius:12px; background:var(--panel); margin-bottom:14px; padding:6px 0 0; }
+  .snake { position:relative; max-width:1080px; margin:0 auto; height:470px; }
+  .snake svg { position:absolute; inset:0; width:100%; height:100%; }
+  .band { fill:var(--accent-soft); }
+  .eratx { font-family:var(--mono); font-size:12px; letter-spacing:.08em; fill:var(--accent); }
+  #dots { position:absolute; inset:0; }
+  .b-dot { position:absolute; transform:translate(-50%,-50%); width:11px; height:11px; border-radius:50%; background:var(--bg); border:2.5px solid var(--dim); cursor:pointer; z-index:2; }
+  .b-dot.k { width:16px; height:16px; border-color:var(--accent); background:var(--accent); box-shadow:0 0 0 6px var(--accent-soft); }
+  .b-dot:hover, .b-dot.on { border-color:var(--accent); }
+  .b-lb { position:absolute; font-size:11.5px; line-height:1.35; color:var(--dim); text-align:center; cursor:pointer; z-index:2; white-space:nowrap; }
+  .b-lb b { display:block; color:var(--fg); font-size:12px; font-weight:700; }
+  .b-lb .y { font-family:var(--mono); font-size:10.5px; color:var(--accent); }
+  .b-lb.k b { color:var(--accent); }
+  .b-lb.on b { text-decoration:underline; text-underline-offset:3px; }
+
+  .detail { border:1px solid var(--border); border-radius:12px; background:var(--panel); padding:18px 22px 8px; }
+  .detail-top { display:flex; flex-wrap:wrap; gap:7px; align-items:center; margin-bottom:8px; }
+  .detail-year { font-family:var(--mono); font-size:19px; font-weight:700; color:var(--accent); }
+  .tag { font-size:10px; border:1px solid var(--border); border-radius:999px; padding:0 7px; line-height:1.7; color:var(--dim); }
+  .tag.model{color:var(--model);border-color:var(--model)} .tag.mechanism{color:var(--mechanism);border-color:var(--mechanism)}
+  .tag.tool{color:var(--tool);border-color:var(--tool)} .tag.protocol{color:var(--protocol);border-color:var(--protocol)}
+  .tag.product{color:var(--product);border-color:var(--product)} .tag.runtime{color:var(--runtime);border-color:var(--runtime)}
+  .detail-title { font-size:22px; line-height:1.4; margin-bottom:10px; font-weight:700; }
+  .detail-body p { margin:7px 0; font-size:13.5px; line-height:1.75; }
+  .detail-body p.dim { color:var(--dim); font-size:12.5px; }
+  .p-label { display:inline-block; font-family:var(--mono); font-size:9.5px; letter-spacing:.13em; color:var(--accent); margin-right:7px; opacity:.85; }
+  .detail-body .links { margin-top:12px; padding-top:9px; border-top:1px dashed var(--border); color:var(--faint); font-size:11.5px; }
+  .detail-body .links a { color:var(--protocol); }
+  .detail-body p a { color:var(--blue); }
+
+  .detail-foot { display:flex; align-items:center; gap:10px; margin-top:12px; }
+  .foot-btn { background:transparent; border:1px solid var(--border); border-radius:6px; color:var(--dim); font:inherit; font-size:11.5px; padding:5px 11px; cursor:pointer; }
+  .foot-btn:hover:not(:disabled) { color:var(--accent); border-color:var(--accent); }
+  .foot-btn:disabled { opacity:.35; cursor:default; }
+  .foot-pos { color:var(--faint); font-family:var(--mono); font-size:11px; }
+  .foot-hint { margin-left:auto; color:var(--faint); font-family:var(--mono); font-size:10px; }
+
+  .sources { margin:8px 0 0 18px; color:var(--dim); font-size:12px; line-height:1.7; }
+  .sources li { margin:3px 0; }
+  .sources a { color:var(--protocol); }
+
+  @media (max-width:900px){ .snake{height:420px} }
+  @media (max-width:760px){
+    body { padding:14px 14px 24px; }
+    .page-head { flex-direction:column; align-items:flex-start; gap:8px; }
+    .snake-wrap { padding:0; }
+    .snake { height:auto; max-width:none; }
+    .snake svg { display:none; }
+    #dots { position:static; border-left:2px solid var(--border); padding:6px 0 6px 0; }
+    .b-dot { position:static; transform:none; display:inline-block; margin:0 6px 0 10px; vertical-align:middle; }
+    .b-dot.k { margin-left:6px; }
+    .b-lb { position:static; transform:none; width:auto; display:inline-block; vertical-align:middle; text-align:left; margin:0 0 12px; }
+    .b-lb b { display:inline; }
+    .b-lb .y { margin-right:5px; }
+    .b-lb::after { content:""; display:block; height:6px; }
+  }
+</style>
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<main class="wrap">
+
+  <header class="page-head">
+    <div>
+      <p class="kicker">I · TIMELINE · 20 NODES</p>
+      <h1>从语言模型到会动手的程序</h1>
+      <p class="lead">这不是产品年表，而是三条线的交汇：<b>能力线</b>（能理解什么）× <b>机制线</b>（怎么表达动作）× <b>运行时线</b>（怎么安全执行）。上行走到 2022 年是分水岭，转折后的下行就是 Agent 的工程时代。点击轴上任意节点阅读。</p>
+    </div>
+    <button class="src-btn" type="button" onclick="showSources()">主要资料来源 · 9</button>
+  </header>
+
+  <div class="snake-wrap">
+    <div class="snake" id="snake">
+      <svg viewBox="0 0 1080 470" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="16"  y="86"  width="310" height="70" rx="8" class="band"/>
+        <rect x="352" y="86"  width="716" height="70" rx="8" class="band"/>
+        <rect x="742" y="286" width="322" height="70" rx="8" class="band"/>
+        <rect x="106" y="286" width="600" height="70" rx="8" class="band"/>
+        <path d="M 30 121 L 1002 121 Q 1044 121 1044 163 L 1044 308 Q 1044 350 1002 350 L 118 350"
+              fill="none" stroke="var(--border)" stroke-width="2.5"/>
+        <path d="M 118 350 L 138 343 L 138 357 Z" fill="var(--dim)"/>
+        <text x="40"  y="74"  class="eratx">前史 · –2014</text>
+        <text x="378" y="74"  class="eratx">LLM 革命 · 2017–2022</text>
+        <text x="760" y="310" class="eratx">Agent 爆发 · 2023</text>
+        <text x="130" y="310" class="eratx">协议与工程 · 2024–</text>
+      </svg>
+      <div id="dots"></div>
+    </div>
+  </div>
+
+  <section class="detail" id="detail" aria-live="polite"></section>
+  <div class="detail-foot">
+    <button class="foot-btn" id="prevBtn" type="button" onclick="step(-1)">← 上一个</button>
+    <span class="foot-pos" id="pos">1 / 20</span>
+    <button class="foot-btn" id="nextBtn" type="button" onclick="step(1)">下一个 →</button>
+    <span class="foot-hint">↑↓ 键翻节点 · ✦ 主线</span>
+  </div>
+
+  
+
+</main>
+<script>
+const NODES = [
+ {
+  "era": "pre",
+  "track": "mechanism",
+  "year": "1950",
+  "tags": [
+   [
+    "mechanism",
+    "思想"
+   ]
+  ],
+  "title": "图灵测试：会对话，算不算会思考",
+  "paras": [
+   {
+    "dim": false,
+    "html": "图灵在<a href=\"https://plato.stanford.edu/entries/turing-test/\" target=\"_blank\" rel=\"noopener\">《Computing Machinery and Intelligence》</a>提出模仿游戏：如果人类分不清回答者是人还是机器，是否就可以说机器会思考。它把“智能”从内部机制问题改写成外部行为问题——讨论机器“想什么”没有意义，看它“能做什么”才有意义。这个提问方式让 AI 第一次成为可以实验的学科，而不只是哲学争论。"
+   },
+   {
+    "dim": true,
+    "html": "这条线一直延伸到今天的 agent 评测：不问模型“懂不懂”，看它在任务里能否表现出可检验的行为——eval 的原始形态就在这里。"
+   }
+  ],
+ "links": "关联：<a href=\"Reliability.html\">可靠性、可观测性与评测</a>（eval 的思想源头）"
+ },
+ {
+  "era": "pre",
+  "track": "mechanism",
+  "year": "1956",
+  "tags": [
+   [
+    "mechanism",
+    "思想"
+   ]
+  ],
+  "title": "达特茅斯会议：AI 作为一个领域出现",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://en.wikipedia.org/wiki/Dartmouth_workshop\" target=\"_blank\" rel=\"noopener\">“Artificial Intelligence”</a>在这个夏天的研讨会上正式得名。早期主流是符号主义：知识用规则与逻辑表示，推理靠搜索与规划。此后二十年，这条路线在数学、棋类等封闭问题上屡有胜绩，也塑造了“机器该像人一样思考”的研究想象。"
+   },
+   {
+    "dim": true,
+    "html": "但开放世界与自然语言始终是短板：知识靠人手工编码，规则之外的情形一概不知道怎么办。泛化的问题被留给后来的统计学习。"
+   }
+  ],
+ "links": ""
+ },
+ {
+  "era": "pre",
+  "track": "runtime",
+  "year": "1970s–80s",
+  "tags": [
+   [
+    "runtime",
+    "系统"
+   ]
+  ],
+  "title": "专家系统：把知识装进规则库",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://en.wikipedia.org/wiki/Expert_system\" target=\"_blank\" rel=\"noopener\">MYCIN、DENDRAL</a>一类系统把领域专家的知识写成“如果…那么…”规则库，在血液感染诊断、化学结构推断等窄领域做到不输人类专家，企业开始真金白银投入，知识工程成为一门职业：访谈专家、抽取规则、维护一致性。"
+   },
+   {
+    "dim": true,
+    "html": "失败同样典型：规则越多越脆、无法泛化、维护成本指数上升，规则外情形直接崩溃——AI 的第一次冬天由此而来。但“用规则约束行为”的思想留了下来，今天运行时的审批与策略仍是它的后裔。"
+   }
+  ],
+ "links": "关联：<a href=\"Sandbox.html\">工具执行沙箱</a>（规则约束行为的后裔）"
+ },
+ {
+  "era": "pre",
+  "track": "model",
+  "year": "2014",
+  "tags": [
+   [
+    "model",
+    "模型"
+   ]
+  ],
+  "title": "seq2seq 与注意力：一句话变成另一句话",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://arxiv.org/abs/1409.3215\" target=\"_blank\" rel=\"noopener\">编码器—解码器结构</a>把变长输入映射成变长输出，机器翻译第一次可以端到端训练；注意力让解码器在每一步回看输入的不同位置，长句质量明显提升。语言任务的表述方式从“设计特征”变成“设计结构”。"
+   },
+   {
+    "dim": true,
+    "html": "注意力此时还是辅助组件，但它即将成为主角：把整个“序列”交给注意力去处理，就是三年后的 Transformer。"
+   }
+  ],
+ "links": ""
+ },
+ {
+  "era": "llm",
+  "track": "model",
+  "key": true,
+  "gist": "Transformer：可并行的注意力",
+  "year": "2017",
+  "tags": [
+   [
+    "model",
+    "模型"
+   ],
+   [
+    "mechanism",
+    "结构"
+   ]
+  ],
+  "title": "Transformer：把“序列”变成可并行的注意力",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://arxiv.org/abs/1706.03762\" target=\"_blank\" rel=\"noopener\">《Attention Is All You Need》</a>用自注意力彻底替代循环结构：每个位置直接与其他所有位置交互，训练可以大规模并行，长距离依赖更容易学到。同一个骨架既能当语言模型、又能当翻译器、又能当编码器——预训练从此有了理想的载体。"
+   },
+   {
+    "label": "为什么关键",
+    "dim": true,
+    "html": "没有它，scaling 就无处着力。此后 GPT 系列的全部故事——更大参数、更长上下文、更快推理——都建立在“注意力可以并行”这一件事上。它是能力线的地基。"
+   },
+   {
+    "label": "之后",
+    "dim": true,
+    "html": "今天几乎所有 LLM 的骨架仍来自这里；工程篇里的上下文窗口、KV 缓存、注意力成本，全部是这张架构开出的账单。"
+   }
+  ],
+ "links": "关联：<a href=\"Context.html\">上下文窗口</a> · <a href=\"Providers.html\">四家报文</a>"
+ },
+ {
+  "era": "llm",
+  "track": "model",
+  "year": "2018",
+  "tags": [
+   [
+    "model",
+    "模型"
+   ]
+  ],
+  "title": "GPT-1 与 BERT：预训练 + 微调",
+  "paras": [
+   {
+    "dim": false,
+    "html": "“先预训练、再微调”成为标准范式：在海量无标注文本上训练语言模型，再用少量标注数据落到具体任务。<a href=\"https://arxiv.org/abs/1810.04805\" target=\"_blank\" rel=\"noopener\">BERT</a>走双向理解刷新所有理解类榜单，GPT 走自回归生成。NLP 从“每个任务一个模型”转向“一个底座、多种用法”。"
+   },
+   {
+    "dim": true,
+    "html": "真正的分歧在下一步：微调仍需要标注数据与工程投入，而 GPT 路线赌的是“模型足够大时，不微调也能做事”。这条赌注在两年后兑现。"
+   }
+  ],
+ "links": ""
+ },
+ {
+  "era": "llm",
+  "track": "model",
+  "key": true,
+  "gist": "GPT-3：能力住进上下文",
+  "year": "2020",
+  "tags": [
+   [
+    "model",
+    "模型"
+   ],
+   [
+    "mechanism",
+    "范式"
+   ]
+  ],
+  "title": "GPT-3 与 scaling laws：上下文里直接学会任务",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://arxiv.org/abs/2001.08361\" target=\"_blank\" rel=\"noopener\">Scaling laws</a>给出可预测的规律：参数、数据、算力按比例堆上去，loss 就按幂律下降。<a href=\"https://arxiv.org/abs/2005.14165\" target=\"_blank\" rel=\"noopener\">GPT-3（175B）</a>随之展示 in-context learning：不改参数，只在提示里给几个例子，模型就能完成没见过的新任务。“训练一个模型”开始变成“调用一个模型”。"
+   },
+   {
+    "label": "为什么关键",
+    "dim": true,
+    "html": "在此之前，能力等于训练；在此之后，能力等于底座加上下文。agent 的雏形就在这里——模型已经能根据上下文扮演一个执行者，只是它的输出只有文本，动作仍要人来执行。"
+   },
+   {
+    "label": "之后",
+    "dim": true,
+    "html": "few-shot、prompt engineering、API 经济都从这里开始；“上下文窗口”成为新的稀缺资源，工程篇的上下文管理问题在两年后爆发。"
+   }
+  ],
+ "links": "关联：<a href=\"Agent-Loop.html\">Agent 循环</a> · <a href=\"Context.html\">上下文与计费</a>"
+ },
+ {
+  "era": "llm",
+  "track": "tool",
+  "year": "2021",
+  "tags": [
+   [
+    "tool",
+    "工具"
+   ],
+   [
+    "product",
+    "产品"
+   ]
+  ],
+  "title": "Codex 与 Copilot：模型开始写可执行的代码",
+  "paras": [
+   {
+    "dim": false,
+    "html": "代码是唯一“能被机器直接执行”的文本。<a href=\"https://arxiv.org/abs/2107.03374\" target=\"_blank\" rel=\"noopener\">Codex</a>在 GPT-3 基础上用大量公开代码继续训练，把自然语言意图转成可运行的程序；<a href=\"https://github.com/features/copilot\" target=\"_blank\" rel=\"noopener\">Copilot</a>把它塞进编辑器，以补全的形式落到百万开发者手里。模型第一次拥有通用的动作出口——写代码，然后由人运行。"
+   },
+   {
+    "dim": true,
+    "html": "但“写”和“跑”之间还隔着一个人。把执行权真正交出去，需要工具调用、权限与审批机制——这正是后面三年的全部工程主题。"
+   }
+  ],
+ "links": ""
+ },
+ {
+  "era": "llm",
+  "track": "mechanism",
+  "year": "2022",
+  "tags": [
+   [
+    "mechanism",
+    "机制"
+   ]
+  ],
+  "title": "Chain-of-Thought：把推理写出来",
+  "paras": [
+   {
+    "dim": false,
+    "html": "在提示里说“一步一步想”，或给几个带推理过程的示例，多步推理成绩显著提升。它揭示了一个此前被低估的事实：<b>输出结构会影响推理质量</b>——“写出来”本身就是计算的一部分。"
+   },
+   {
+    "dim": true,
+    "html": "<a href=\"https://arxiv.org/abs/2201.11903\" target=\"_blank\" rel=\"noopener\">CoT</a>只是文本，不保证事实正确；但“模型在想什么”第一次以可读形式暴露，也为 ReAct 里的 Thought 字段铺好了格式。"
+   }
+  ],
+ "links": "关联：<a href=\"Prompt-Structured.html\">Prompt 层级与结构化输出</a>"
+ },
+ {
+  "era": "llm",
+  "track": "mechanism",
+  "year": "2022",
+  "tags": [
+   [
+    "mechanism",
+    "对齐"
+   ]
+  ],
+  "title": "InstructGPT / RLHF：让模型听指令",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://arxiv.org/abs/2203.02155\" target=\"_blank\" rel=\"noopener\">用人类偏好数据训练奖励模型</a>，再用强化学习把模型往“人喜欢的回答”上推。模型的行为目标从“续写文本”变成“完成用户请求”——同样一句话，它开始把你当成下指令的人，而不是供它续写文本的人。"
+   },
+   {
+    "dim": true,
+    "html": "对齐解决“愿不愿意听”，不解决“有没有能力做”；ChatGPT 的体验直接来自这里，而 agent 两者都要。"
+   }
+  ],
+ "links": "关联：<a href=\"Prompt-Structured.html\">Prompt 层级与结构化输出</a>"
+ },
+ {
+  "era": "llm",
+  "track": "mechanism",
+  "key": true,
+  "gist": "ReAct：想与做进入同一循环",
+  "year": "2022",
+  "tags": [
+   [
+    "mechanism",
+    "机制"
+   ]
+  ],
+  "title": "ReAct：想一步、做一步、看结果",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://arxiv.org/abs/2210.03629\" target=\"_blank\" rel=\"noopener\">Reason + Act</a>：模型交替输出 Thought、Action、Observation——想一步、做一步、看结果、再想。宿主执行 Action 并把结果回灌进上下文，推理与工具调用第一次被编进同一个循环，而不是两个割裂的阶段。"
+   },
+   {
+    "label": "为什么关键",
+    "dim": true,
+    "html": "它是现代 agent loop 的直系祖先。今天所有 agent 的骨架——LLM 调用、工具执行、结果回灌、循环终止判断——逐字对应 ReAct 的三个字段；后来的 function calling 只是把 Action 从自然语言换成结构化 JSON。"
+   },
+   {
+    "label": "之后",
+    "dim": true,
+    "html": "循环本身很简单，难的是循环之外的一切：上下文怎么长、工具怎么描述、失败怎么回灌、何时该停——工程篇从这里开始。"
+   }
+  ],
+ "links": "关联：<a href=\"Agent-Loop.html\">Agent 循环</a> · <a href=\"Tool-Roundtrip.html\">一次工具往返</a>"
+ },
+ {
+  "era": "llm",
+  "track": "product",
+  "key": true,
+  "gist": "ChatGPT：最后一块拼图",
+  "year": "2022.11",
+  "tags": [
+   [
+    "product",
+    "产品"
+   ]
+  ],
+  "title": "ChatGPT：对话界面成为默认入口",
+  "paras": [
+   {
+    "dim": false,
+    "html": "指令微调模型放进持续对话的界面，历史消息每轮整体重发，模型“记得”前面说过什么。<a href=\"https://openai.com/index/chatgpt/\" target=\"_blank\" rel=\"noopener\">两个月一亿用户</a>——普通用户第一次直观感受到上下文的存在与成本，开发者第一次把“对话状态管理”当成日常问题。"
+   },
+   {
+    "label": "为什么关键",
+    "dim": true,
+    "html": "它本身不是 agent——不会主动做任何事，你问它答。但它是交汇前的最后一块拼图：模型听话了（RLHF）、会分步想了（CoT）、循环已经设计出来（ReAct），只差动作的结构化出口。对话界面从此成为所有 agent 产品的默认壳。"
+   },
+   {
+    "label": "之后",
+    "dim": true,
+    "html": "消息数组成为 LLM 应用的通用数据结构，“上下文与计费”从论文概念变成大众常识；次年的 agent 热潮全部以此为底座。"
+   }
+  ],
+ "links": "关联：<a href=\"Context.html\">上下文窗口</a> · <a href=\"Stream.html\">流式切行</a>"
+ },
+ {
+  "era": "agent",
+  "track": "protocol",
+  "key": true,
+  "gist": "GPT-4 + function calling：动作结构化",
+  "year": "2023",
+  "tags": [
+   [
+    "protocol",
+    "协议"
+   ],
+   [
+    "model",
+    "模型"
+   ]
+  ],
+  "title": "GPT-4 与 function calling：动作变成结构化字段",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://arxiv.org/abs/2303.08774\" target=\"_blank\" rel=\"noopener\">GPT-4</a>把能力抬上新台阶；同年 OpenAI 给 API 加上<a href=\"https://platform.openai.com/docs/guides/function-calling\" target=\"_blank\" rel=\"noopener\">function calling</a>：模型输出不再只是一段文本，而是“工具名 + JSON 参数”，宿主解析、校验、执行、回灌。工具调用成为模型 API 的一等公民。"
+   },
+   {
+    "label": "为什么关键",
+    "dim": true,
+    "html": "结构化是分水岭。在自然语言里解析动作，错一个字全盘皆输；结构化字段让参数可校验、调用可追踪、权限可拦截——agent 从“跑起来看运气”的 demo 变成可工程化的系统。三条线在这里正式交汇。"
+   },
+   {
+    "label": "之后",
+    "dim": true,
+    "html": "各家模型 API 相继跟进，工具调用成为事实标准；工程篇的“一次工具往返”由此定型。"
+   }
+  ],
+ "links": "关联：<a href=\"Tool-Roundtrip.html\">工具往返</a> · <a href=\"Prompt-Structured.html\">结构化输出</a>"
+ },
+ {
+  "era": "agent",
+  "track": "mechanism",
+  "year": "2023",
+  "tags": [
+   [
+    "mechanism",
+    "框架"
+   ]
+  ],
+  "title": "AutoGPT、LangChain 与 RAG：把循环搭起来",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://github.com/Significant-Gravitas/AutoGPT\" target=\"_blank\" rel=\"noopener\">AutoGPT</a>把“目标 → 计划 → 执行 → 反思”包成自治循环，成为 agent 概念的全民科普；<a href=\"https://www.langchain.com/\" target=\"_blank\" rel=\"noopener\">LangChain</a>提供链、工具、检索的积木；<a href=\"https://arxiv.org/abs/2005.11401\" target=\"_blank\" rel=\"noopener\">RAG</a>把外部文档检索进上下文，缓解幻觉与知识过时。一夜之间人人都在搭 agent。"
+   },
+   {
+    "dim": true,
+    "html": "热潮同时暴露了全部工程问题：循环跑飞、工具调用不稳、上下文与成本失控、结果无法评测——工程篇的多数章节都能在这里找到动机。"
+   }
+  ],
+ "links": "关联：<a href=\"Context-Memory.html\">上下文压缩与记忆</a> · <a href=\"Reliability.html\">可靠性</a>"
+ },
+ {
+  "era": "agent",
+  "track": "tool",
+  "year": "2023",
+  "tags": [
+   [
+    "tool",
+    "工具"
+   ]
+  ],
+  "title": "Toolformer 与工具学习：模型自己决定何时调用",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://arxiv.org/abs/2302.04761\" target=\"_blank\" rel=\"noopener\">Toolformer</a>让模型在自监督训练中学会在文本里插入 API 调用——何时调、参数怎么填，由模型自己从数据里学出来，而不是靠提示词或人工规则。产品侧同期用 function calling 把工具选择变成标准流程。"
+   },
+   {
+    "dim": true,
+    "html": "“会调用”不等于“会安全执行”。难点随即转移到宿主侧：参数校验、权限、沙箱、错误回灌——模型决定意图，宿主决定能不能做。"
+   }
+  ],
+ "links": "关联：<a href=\"Tool-Roundtrip.html\">工具往返</a>"
+ },
+ {
+  "era": "protocol",
+  "track": "tool",
+  "year": "2024",
+  "tags": [
+   [
+    "tool",
+    "工具"
+   ],
+   [
+    "runtime",
+    "运行时"
+   ]
+  ],
+  "title": "Computer use：从调用 API 到操作界面",
+  "paras": [
+   {
+    "dim": false,
+    "html": "模型开始通过截图、鼠标、键盘<a href=\"https://www.anthropic.com/news/computer-use\" target=\"_blank\" rel=\"noopener\">操作真实软件</a>：看屏幕、定位按钮、点击、读结果。不提供 API 的软件也能被 agent 驱动，能力边界从“可编程接口”扩大到“任何有界面的东西”。"
+   },
+   {
+    "dim": true,
+    "html": "截图是数据，点击是动作。动作必须经过宿主策略与审批，不能由模型直接执行——“它能点，谁允许它点”把权限与沙箱问题推到台前。"
+   }
+  ],
+ "links": "关联：<a href=\"Sandbox.html\">工具执行沙箱</a> · <a href=\"Permissions.html\">权限与注入</a>"
+ },
+ {
+  "era": "protocol",
+  "track": "model",
+  "year": "2024",
+  "tags": [
+   [
+    "model",
+    "模型"
+   ]
+  ],
+  "title": "推理模型：把“想久一点”变成产品能力",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://openai.com/index/learning-to-reason-with-llms/\" target=\"_blank\" rel=\"noopener\">o1</a>一类推理模型在给出答案前生成更长的内部推理，用推理时计算换多步推理的稳定性，数学、代码、规划类任务显著提升——agent 里“想”的那一段变强了。"
+   },
+   {
+    "dim": true,
+    "html": "代价是延迟与成本，且完整思维链不一定暴露。工程上仍以最终动作、工具结果、可验证状态为准——这恰好强化了“行为可检验”的老传统。"
+   }
+  ],
+ "links": "关联：<a href=\"Reliability.html\">可靠性、可观测性与评测</a>"
+ },
+ {
+  "era": "protocol",
+  "track": "protocol",
+  "key": true,
+  "gist": "MCP：工具生态的统一接口",
+  "year": "2024.11",
+  "tags": [
+   [
+    "protocol",
+    "协议"
+   ]
+  ],
+  "title": "MCP：工具生态的统一接口",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://modelcontextprotocol.io/\" target=\"_blank\" rel=\"noopener\">Model Context Protocol</a>用 JSON-RPC 把工具、资源、提示模板从宿主里解耦：工具侧实现 server，宿主侧实现 client，能力通过标准协议声明。N 个宿主 × M 个工具的适配矩阵塌缩成 N+M。"
+   },
+   {
+    "label": "为什么关键",
+    "dim": true,
+    "html": "在此之前，每个宿主都要为每个工具写胶水层，工具生态被锁死在产品边界内。MCP 之后工具写一次处处能用，宿主仍然握着审批与执行权——生态层的统一接口让工具供给在一年内爆发。"
+   },
+   {
+    "label": "之后",
+    "dim": true,
+    "html": "A2A、各类 agent 运行时以它为基础设施；“工具怎么描述、能力怎么协商”成为协议设计的显式问题。"
+   }
+  ],
+ "links": "关联：<a href=\"MCP.html\">MCP 与工具协议</a> · <a href=\"Sandbox.html\">沙箱</a>"
+ },
+ {
+  "era": "protocol",
+  "track": "protocol",
+  "key": true,
+  "gist": "agentic coding：运行时成为主战场",
+  "year": "2025",
+  "tags": [
+   [
+    "protocol",
+    "协议"
+   ],
+   [
+    "runtime",
+    "运行时"
+   ]
+  ],
+  "title": "A2A 与 agentic coding：从单 agent 到可编排系统",
+  "paras": [
+   {
+    "dim": false,
+    "html": "<a href=\"https://a2a-protocol.org/\" target=\"_blank\" rel=\"noopener\">Agent2Agent 协议</a>尝试让不同 agent 互相发现、协商与委派；<a href=\"https://www.anthropic.com/claude-code\" target=\"_blank\" rel=\"noopener\">Claude Code</a>、Codex 一类 agentic coding 工具把“读代码、改文件、跑测试、提 PR”收进同一个受控循环，并成为普通开发者的日常工具。"
+   },
+   {
+    "label": "为什么关键",
+    "dim": true,
+    "html": "它证明了一件事：决定 agent 实战表现的不再是模型智商，而是运行时能不能管住——上下文隔离、权限审批、沙箱、预算、trace 与 eval。竞争的主战场从模型移到 harness。"
+   },
+   {
+    "label": "之后",
+    "dim": true,
+    "html": "多 agent 编排从论文 demo 进入生产讨论；“单 agent 会做事”与“多 agent 可治理”成为两条并行推进的工程线。"
+   }
+  ],
+ "links": "关联：<a href=\"Multi-Agent.html\">多 Agent 运行时</a> · <a href=\"Reliability.html\">可靠性</a>"
+ },
+ {
+  "era": "protocol",
+  "track": "runtime",
+  "year": "2026",
+  "tags": [
+   [
+    "runtime",
+    "趋势判断"
+   ]
+  ],
+  "title": "工程化收敛：模型进步不再是唯一变量",
+  "paras": [
+   {
+    "dim": false,
+    "html": "同一个模型放进不同 harness，表现差异巨大：上下文怎么压、工具怎么描述、审批怎么设计、失败怎么回灌、成本怎么封顶。每一项都有成熟做法，也都有取舍——这不再是研究问题，而是工程问题。"
+   },
+   {
+    "dim": true,
+    "html": "这是从 2025 延续下来的趋势正式定型：agent 的竞争点从“模型能力”转向“模型 + 运行时”的系统能力。发展史到此为止，剩下的叙事在工程篇里展开。"
+   }
+  ],
+  "links": "关联：<a href=\"index.html\">工程篇目录</a>（从这里进入 16 章）"
+ }
+];
+
+const SHORTS = ['图灵测试','达特茅斯会议','专家系统','seq2seq','Transformer','GPT-1 与 BERT','GPT-3','Codex 与 Copilot','CoT','InstructGPT / RLHF','ReAct','ChatGPT','GPT-4 · FC','AutoGPT · RAG','Toolformer','Computer use','推理模型','MCP','A2A · agentic','工程化收敛'];
+let sel = 0;
+const dotsEl = document.getElementById('dots');
+const detailEl = document.getElementById('detail');
+const posEl = document.getElementById('pos');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+
+const P = n => (n / 1080 * 100).toFixed(2) + '%';
+const Q = n => (n / 470 * 100).toFixed(2) + '%';
+const rowX = i => i < 12 ? 30 + i * (972 / 11) : 1002 - (i - 12) * (884 / 8);
+const rowY = i => i < 12 ? 121 : 350;
+const esc = x => String(x).replace(/</g, '&lt;');
+
+function buildDots(){
+  dotsEl.innerHTML = '';
+  NODES.forEach((n, i) => {
+    const d = document.createElement('div');
+    d.className = 'b-dot' + (n.key ? ' k' : '') + (i === sel ? ' on' : '');
+    d.style.left = P(rowX(i)); d.style.top = Q(rowY(i));
+    d.title = n.year + ' ' + n.title;
+    d.setAttribute('role', 'button');
+    d.addEventListener('click', () => select(i));
+    dotsEl.appendChild(d);
+    const up = i < 12 && i % 2 === 0;
+    const l = document.createElement('div');
+    l.className = 'b-lb' + (n.key ? ' k' : '') + (i === sel ? ' on' : '');
+    l.style.left = P(Math.min(Math.max(rowX(i), 78), 1000));
+    l.style.top = Q(rowY(i));
+    l.style.transform = up ? 'translate(-50%, calc(-100% - 10px))' : 'translate(-50%, 12px)';
+    l.innerHTML = '<span class="y">' + n.year + '</span><b>' + esc(SHORTS[i]) + '</b>';
+    l.addEventListener('click', () => select(i));
+    dotsEl.appendChild(l);
+  });
+}
+
+function renderDetail(){
+  const n = NODES[sel];
+  const tags = n.tags.map(t => '<span class="tag ' + t[0] + '">' + t[1] + '</span>').join('');
+  const body = n.paras.map(p => {
+    const lab = p.label ? '<span class="p-label">' + p.label + '</span>' : '';
+    return '<p' + (p.dim ? ' class="dim"' : '') + '>' + lab + p.html + '</p>';
+  }).join('');
+  const links = n.links ? '<div class="links">' + n.links + '</div>' : '';
+  detailEl.innerHTML =
+    '<div class="detail-top"><span class="detail-year">' + n.year + '</span>' + tags + '</div>' +
+    '<h2 class="detail-title">' + n.title + '</h2>' +
+    '<div class="detail-body">' + body + links + '</div>';
+  detailEl.scrollTop = 0;
+}
+
+function markState(){
+  dotsEl.querySelectorAll('.b-dot').forEach((d, i) => d.classList.toggle('on', i === sel));
+  dotsEl.querySelectorAll('.b-lb').forEach((l, i) => l.classList.toggle('on', i === sel));
+  posEl.textContent = (sel + 1) + ' / ' + NODES.length;
+  prevBtn.disabled = sel <= 0;
+  nextBtn.disabled = sel >= NODES.length - 1;
+}
+
+function select(i, focus){
+  sel = Math.max(0, Math.min(NODES.length - 1, i));
+  buildDots(); renderDetail(); markState();
+  if (focus !== false) detailEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function step(dir){
+  const next = sel + dir;
+  if (next >= 0 && next < NODES.length) select(next);
+}
+
+function showSources(){
+  detailEl.innerHTML =
+    '<div class="detail-top"><span class="detail-year">SOURCES</span><span class="tag protocol">来源</span></div>' +
+    '<h2 class="detail-title">主要资料来源</h2>' +
+    '<p class="dim" style="color:var(--dim);font-size:12px;">引文已内嵌于各节点正文，此处为汇总。</p>' +
+    '<ul class="sources">' +
+      '<li><a href="https://plato.stanford.edu/entries/turing-test/">Turing Test · Stanford Encyclopedia of Philosophy</a></li>' +
+      '<li><a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need（2017）</a> · <a href="https://arxiv.org/abs/1810.04805">BERT（2018）</a></li>' +
+      '<li><a href="https://arxiv.org/abs/2005.14165">GPT-3（2020）</a> · <a href="https://arxiv.org/abs/2001.08361">Scaling Laws（2020）</a></li>' +
+      '<li><a href="https://arxiv.org/abs/2107.03374">Codex（2021）</a> · <a href="https://arxiv.org/abs/2203.02155">InstructGPT（2022）</a></li>' +
+      '<li><a href="https://arxiv.org/abs/2201.11903">Chain-of-Thought（2022）</a> · <a href="https://arxiv.org/abs/2210.03629">ReAct（2022）</a> · <a href="https://arxiv.org/abs/2302.04761">Toolformer（2023）</a></li>' +
+      '<li><a href="https://arxiv.org/abs/2303.08774">GPT-4 Technical Report（2023）</a> · <a href="https://arxiv.org/abs/2005.11401">RAG（2020）</a></li>' +
+      '<li><a href="https://modelcontextprotocol.io/">Model Context Protocol</a> · <a href="https://a2a-protocol.org/">Agent2Agent Protocol</a></li>' +
+    '</ul>';
+  detailEl.scrollTop = 0;
+  posEl.textContent = '资料来源';
+  prevBtn.disabled = nextBtn.disabled = true;
+}
+
+(function build(){
+  const raw = new URLSearchParams(location.search).get('node');
+  sel = raw === null ? 0 : Math.max(0, Math.min(NODES.length - 1, Number(raw) || 0));
+  buildDots(); renderDetail(); markState();
+})();
+
+document.addEventListener('keydown', function (e) {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
+  if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
+});
+</script>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t18" title="ReAct">ReAct</a> · <a href="Glossary.html#t19" title="函数调用">函数调用</a> · <a href="Glossary.html#t38" title="MCP">MCP</a> · <a href="Glossary.html#t40" title="trace / span">trace / span</a> · <a href="Glossary.html#t41" title="评测">评测</a> · <a href="Glossary.html#t43" title="沙箱">沙箱</a></div>
+<script src="../assets/book-data.js"></script>
+<script src="../assets/agent-book.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+/* ============================================================
+   tokens.css · 全站唯一 design token 真源
+   任何主题（theme.css 的 html[data-theme]）都覆盖这里的值；
+   页面与组件样式只允许 var() 引用，不允许再定义色板。
+   页面局部例外：CR-And-LF 的 --paper/--ink/--line-h/--rail-w
+   （物理隐喻与布局 token，留在页面内）。
+   ============================================================ */
+:root {
+  /* ---- 核心表面 ---- */
+  --bg:#0d1117; --panel:#161b22; --panel2:#0d1117; --border:#30363d;
+  --fg:#e6edf3; --dim:#8b949e; --faint:#7d8590;
+  --accent:#f0883e;
+
+  /* ---- 分类色（语义 → 角色）---- */
+  --user:#58a6ff; --blue:#58a6ff; --link:#58a6ff;
+  --model:#d2a8ff; --mechanism:#d2a8ff; --violet:#d2a8ff; --chip:#d2a8ff;
+  --tool:#3fb950; --green:#3fb950; --ok:#3fb950;
+  --err:#f85149; --bad:#f85149; --red:#f85149;
+  --warn:#d29922; --runtime:#d29922;
+  --decl:#39c5cf; --protocol:#39c5cf; --cyan:#39c5cf;
+  --product:var(--accent); --sum:var(--accent); --orange:var(--accent);
+  --sys:var(--dim);
+
+  /* ---- taste 层 ---- */
+  --bg-0:#0d1117; --bg-1:#161b22; --bg-2:#0d1117;
+  --ink-0:#e6edf3; --ink-1:#c7d0d8; --ink-2:#8b949e; --ink-3:#7d8590;
+  --line:#30363d;
+  --line-soft:color-mix(in srgb, var(--fg) 6.5%, transparent);
+  --accent-soft:color-mix(in srgb, var(--accent) 12%, transparent);
+  --radius-lg:12px; --radius-md:8px; --radius-sm:6px;
+  --shadow-panel:inset 0 1px 0 rgba(255,255,255,.035);
+  --sans:"Microsoft YaHei","Noto Sans SC","Segoe UI",sans-serif;
+  --mono:"Cascadia Code",Consolas,"JetBrains Mono",monospace;
+  --font-sans:var(--sans); --font-mono:var(--mono);
+
+  /* ---- site.css 导航层（跟随核心）---- */
+  --site-bg:var(--bg); --site-panel:var(--panel); --site-border:var(--border);
+  --site-fg:var(--fg); --site-dim:var(--dim);
+
+  /* ---- agent-book 阅读壳 ---- */
+  --book-bg:#0d1117; --book-panel:#161b22; --book-line:#30363d;
+  --book-fg:#e6edf3; --book-dim:#8b949e;
+  --book-accent:#f0883e; --book-blue:#58a6ff; --book-cyan:#39c5cf;
+  --book-bar:rgba(13,17,23,.96);
+  --book-sb-bg:#0e141b; --book-sb-line:#222a33;
+  --book-sb-sel:#1d2d40; --book-sb-cur:#9fc1e8; --book-sb-num:#525c68;
+
+  /* ---- 代码块 ---- */
+  --code-bg:#1c2128; --code-border:#30363d; --code-fg:#a5d6ff;
+}

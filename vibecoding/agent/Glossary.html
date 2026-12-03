@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>术语表 · 四十五个词，一句话一个</title>
+<style>
+  
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    background:var(--bg); color:var(--fg);
+    font-family:"Cascadia Code",Consolas,"Microsoft YaHei",monospace;
+    padding:24px; line-height:1.6;
+  }
+  h1 { font-size: 26.5px; margin-bottom:4px; }
+  .sub { color:var(--dim); font-size: 17px; margin-bottom:16px; max-width:1200px; }
+  .nav { display:flex; flex-wrap:wrap; gap:12px; font-size: 16px; margin-bottom:14px; }
+  .nav a { color:var(--dim); text-decoration:none; border-bottom:1px solid var(--border); padding-bottom:1px; }
+  .nav a:hover { color:var(--user); }
+  .nav a.on { color:var(--accent); border-bottom-color:var(--accent); }
+  .layout { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; }
+  .col { flex:1 1 380px; min-width:340px; }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:14px; margin-bottom:14px; }
+  .panel h2 { font-size: 17px; color:var(--dim); font-weight:normal; margin-bottom:11px; }
+  .note { font-size: 16px; color:var(--dim); border-left:3px solid var(--border); padding:6px 10px; margin-top:10px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; font-size: 16px; color:var(--dim); }
+  button { background:color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22)); color:var(--fg); border:1px solid var(--border); padding:7px 13px; border-radius:6px; cursor:pointer; font:inherit; font-size: 16.5px; }
+  button:hover { border-color:var(--dim); }
+  button.primary { background:var(--user, var(--link, var(--blue, #58a6ff))); border-color:var(--user, var(--link, var(--blue, #58a6ff))); }
+  button:disabled { opacity:.5; cursor:default; }
+
+  table { border-collapse:collapse; width:100%; font-size: 15.5px; margin-top:8px; }
+  th, td { border:1px solid var(--border); padding:4px 7px; text-align:left; vertical-align:top; }
+  th { color:var(--dim); font-weight:normal; background:var(--panel2, #0d1117); font-size: 14.5px; }
+  td.y { color:var(--tool); text-align:center; width:34px; }
+  td.n { color:var(--err); text-align:center; width:34px; }
+  #caps.mode-text td:nth-child(3) { opacity:.45; }
+  #caps.mode-tool td:nth-child(2) { opacity:.45; }
+
+  .code { background:var(--panel2, #0d1117); border:1px solid var(--border); border-radius:6px; padding:8px 11px; font-size: 15.5px; white-space:pre-wrap; overflow-wrap:break-word; word-break:normal; }
+  .cl { padding:1px 0; overflow-wrap:break-word; word-break:normal; }
+  .cl.d { color:var(--faint, #6e7681); }
+  .cl.k { color:var(--user, #79c0ff); }
+  .cl.s { color:var(--code-fg, #a5d6ff); }
+  .cl.e { color:var(--sum); }
+  .lbl { font-size: 14.5px; color:var(--sum); margin:10px 0 5px; }
+  .lbl2 { font-size: 14.5px; color:var(--dim); margin:0 0 5px; }
+
+  .tdx { display:flex; gap:8px; font-size: 15.5px; padding:4px 8px; border:1px solid var(--border); border-radius:5px; margin-bottom:4px; }
+  .tdx .st { flex:0 0 96px; font-size: 14px; white-space:nowrap; }
+  .tdx .tx2 { flex:1; overflow-wrap:break-word; word-break:normal; }
+  .tdx.pending .st { color:var(--faint, #6e7681); }
+  .tdx.prog .st { color:var(--model); }
+  .tdx.prog { border-color:var(--model); background:color-mix(in srgb, var(--model, var(--mechanism, #d2a8ff)) 7.000000000000001%, transparent); }
+  .tdx.done .st { color:var(--tool); }
+  .tdx.done { border-color:var(--tool); background:color-mix(in srgb, var(--tool, #3fb950) 7.000000000000001%, transparent); }
+  .tdx .tx2 { color:var(--dim); }
+  .tdx.prog .tx2 { color:var(--fg); }
+
+  .tgrid { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:5px; margin-top:8px; }
+  .tc { text-align:center; border:1px solid var(--border); border-radius:5px; padding:5px 2px; font-size: 14px; color:var(--dim); }
+  .tc .tt { display:block; font-size: 13px; color:var(--faint, #6e7681); }
+  .tc.w { color:var(--sum); border-color:var(--sum); background:color-mix(in srgb, var(--accent) 10%, transparent); }
+  .tc.h { color:var(--tool); border-color:var(--tool); background:color-mix(in srgb, var(--tool, #3fb950) 10%, transparent); }
+  .tc.w .tt, .tc.h .tt { color:inherit; opacity:.7; }
+
+  .verdict { font-size: 16.5px; margin-top:9px; padding:8px 10px; border-radius:6px; border:1px solid var(--border); }
+  .verdict.ok { border-color:var(--tool); background:color-mix(in srgb, var(--tool, #3fb950) 10%, transparent); color:var(--tool); }
+  .verdict.no { border-color:var(--err); background:color-mix(in srgb, var(--err, var(--bad, #f85149)) 10%, transparent); color:var(--err); }
+  .ledger { font-size: 15.5px; color:var(--dim); margin-top:10px; border-top:1px dashed var(--border); padding-top:8px; }
+
+  .pit { font-size: 16px; color:var(--dim); border:1px solid var(--border); border-radius:6px; padding:10px 12px; }
+  .pit b { color:var(--fg); }
+  .pits { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+  @media (max-width:1330px) { .pits { grid-template-columns:repeat(2,1fr); } }
+  @media (max-width:820px)  { .pits { grid-template-columns:1fr; } }
+
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:10px; }
+  .card { display:flex; flex-direction:column; gap:6px; background:var(--panel); border:1px solid var(--border); border-left:3px solid var(--border); border-radius:8px; padding:11px 13px; text-decoration:none; color:var(--fg); }
+  .card:hover { border-color:var(--dim); border-left-color:var(--accent); }
+  .card .hd { display:flex; gap:8px; align-items:baseline; }
+  .card .no { font-size: 14.5px; color:var(--accent); flex:0 0 auto; }
+  .card .ti { font-size: 17px; }
+  .card .lead { font-size: 15.5px; color:var(--dim); }
+  .card .kv { font-size: 14.5px; color:var(--decl); border-top:1px dashed var(--border); padding-top:6px; margin-top:2px; }
+  .stages { display:flex; flex-direction:column; gap:8px; }
+  .stage { border:1px solid var(--border); border-radius:7px; padding:9px 11px; background:var(--panel2, #0d1117); }
+  .stage .hd { display:flex; gap:10px; align-items:baseline; margin-bottom:8px; }
+  .stage .tag { font-size: 14px; border-radius:4px; padding:1px 7px; color:var(--panel2, #0d1117); font-weight:bold; }
+  .stage .s1 .tag, .stage.a .tag { background:var(--decl); }
+  .stage .ttl { font-size: 15.5px; color:var(--dim); }
+  .stage.b .tag { background:var(--model); }
+  .stage.c .tag { background:var(--tool); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { display:inline-flex; gap:6px; align-items:center; font-size: 15.5px; border:1px solid var(--border); border-radius:20px; padding:3px 10px; text-decoration:none; color:var(--fg); }
+  .chip:hover { border-color:var(--accent); color:var(--accent); }
+  .chip .n { color:var(--accent); font-size: 14.5px; }
+  input#q { background:var(--panel2, #0d1117); border:1px solid var(--border); border-radius:6px; color:var(--fg); font:inherit; font-size: 16.5px; padding:7px 11px; width:320px; max-width:100%; }
+  input#q:focus { outline:none; border-color:var(--user); }
+  input#q::placeholder { color:var(--faint, #6e7681); }
+  .hide { display:none !important; }
+  .qtab td:first-child { width:auto; }
+  .qtab td:last-child { width:70px; text-align:center; white-space:nowrap; }
+  .qtab td a { color:var(--user); text-decoration:none; }
+
+  .grow { display:grid; grid-template-columns:232px 1fr 46px; gap:10px; padding:7px 2px; border-top:1px dashed var(--border); align-items:baseline; font-size: 15.5px; }
+  .grow .t { color:var(--fg); word-break:break-word; }
+  .grow .t .en { color:var(--decl); font-size: 14px; display:block; }
+  .grow .d { color:var(--dim); }
+  .grow .d b { color:var(--fg); font-weight:normal; }
+  .grow .p { text-align:center; }
+  .grow .p a.also { opacity:.55; }
+  .grow .p a { color:var(--user); text-decoration:none; font-size: 14.5px; }
+  .grow .p a:hover { color:var(--accent); }
+  .gl .grow:first-child { border-top:none; }
+  .hide { display:none !important; }
+  input#q { background:var(--panel2, #0d1117); border:1px solid var(--border); border-radius:6px; color:var(--fg); font:inherit; font-size: 16.5px; padding:7px 11px; width:320px; max-width:100%; }
+  input#q:focus { outline:none; border-color:var(--user); }
+  input#q::placeholder { color:var(--faint, #6e7681); }
+  .pair { font-size: 15.5px; color:var(--dim); border:1px solid var(--border); border-radius:6px; padding:9px 11px; }
+  .pair .h { color:var(--fg); font-size: 16px; margin-bottom:5px; }
+  .pair .vs { color:var(--accent); }
+  .pairs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+  @media (max-width:1330px) { .pairs { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media (max-width:820px)  { .pairs { grid-template-columns:1fr; } .grow { grid-template-columns:1fr 40px; } }
+</style>
+  <style>
+  /* readability pass */
+  body { font-size: 18px; }
+  .nav, .nav a { font-size: 16.5px !important; }
+  .sub { font-size: 17.5px !important; }
+  .panel h2 { font-size: 17.5px !important; }
+  .card .no { font-size: 16.5px !important; font-weight: 700; }
+  .card .lead, .note { font-size: 16px !important; }
+  table { font-size: 16px !important; }
+  </style>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/taste.css">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<script src="../assets/theme.js"></script>
+<link rel="stylesheet" href="../assets/theme.css">
+</head>
+<body>
+
+<h1>▤ 术语表 —— 四十五个词，一句话一个</h1>
+<p class="sub">每组按出现的先后排，右边是第一次把这事讲透的那一页。中文名在前、英文原名在后 —— 因为搜资料时你搜到的大多是后者。每组都只有一句话，要细节请点右边的编号。</p>
+
+<div class="panel">
+  <h2>01 · 怎么用</h2>
+  <div class="row">
+    <input id="q" placeholder="搜中文或英文：帧 / chunk / 断点 / token / harness …" oninput="filter()">
+    <button onclick="clearQ()">清空</button>
+    <span id="qsum" style="font-size: 15.5px;color:var(--dim)"></span>
+  </div>
+  <div class="note">这一页是速查，不是教程。定义都压到一句话，看完不确定就去点右边那页看机制。</div>
+</div>
+
+<div class="panel">
+  <h2>02 · 传输层：字节怎么变成一帧</h2>
+  <div class="gl" id="g1">
+    <div class="grow" id="t01"><div class="t">帧<span class="en">frame</span></div><div class="d">服务端一次「说出来」的完整单元：在 SSE 里就是一条 <b>data:</b> 到下一个空行为止的内容。</div><div class="p"><a href="Stream.html">3</a></div></div>
+    <div class="grow" id="t02"><div class="t">片段<span class="en">chunk</span></div><div class="d">网络层交给你的字节块。可能只有半帧，也可能一口气好几帧 —— <b>帧和 chunk 不是一回事</b>。</div><div class="p"><a href="Stream.html">3</a> · <a class="also" href="Delegation.html" title="子 agent 委派">8</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a> · <a class="also" href="Prompt-Structured.html" title="Prompt 层级与结构化输出">E4</a></div></div>
+    <div class="grow" id="t03"><div class="t">缓冲区切行<span class="en">line buffering</span></div><div class="d">把 chunk 攒进 buf，遇到行结束符才切出一条完整行；凑够了才解析一条 <b>data:</b>。</div><div class="p"><a href="Stream.html">3</a></div></div>
+    <div class="grow" id="t04"><div class="t">回车 / 换行<span class="en">CR / LF</span></div><div class="d"><b>\r</b> 把字车推回行首，<b>\n</b> 下移一行。两个动作合起来才是「换行」，所以 Windows 是 \r\n、Unix 是 \n。</div><div class="p"><a href="CR-And-LF.html">2</a></div></div>
+    <div class="grow" id="t05"><div class="t">报文<span class="en">message / 报文体</span></div><div class="d">一次 HTTP 请求或响应的完整内容，头加体。流式响应里，体是一串帧拼起来的。</div><div class="p"><a href="Providers.html">4</a> · <a class="also" href="Agent-Loop.html" title="Agent 循环">1</a> · <a class="also" href="CR-And-LF.html" title="CR 与 LF">2</a> · <a class="also" href="Stream.html" title="流式切行">3</a> · <a class="also" href="Tool-Roundtrip.html" title="工具往返">6</a></div></div>
+    <div class="grow" id="t06"><div class="t">方言<span class="en">dialect</span></div><div class="d">同一件事在不同厂商的字段名不一样：system 放哪、role 怎么叫、工具调用什么形状。</div><div class="p"><a href="Providers.html">4</a></div></div>
+    <div class="grow" id="t07"><div class="t">终止帧<span class="en">data: [DONE]</span></div><div class="d">流结束的约定信号，里面不是 JSON。看到它就说明后面不会再有内容了。</div><div class="p"><a href="Stream.html">3</a></div></div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>03 · 上下文与计费：钱花在哪</h2>
+  <div class="gl" id="g2">
+    <div class="grow" id="t08"><div class="t">词元<span class="en">token</span></div><div class="d">计费和窗口的最小单位。粗略估：英文约 4 字符、中文约 1–2 字。要准就得用对应厂商的 tokenizer 数。</div><div class="p"><a href="Context.html">5</a> · <a class="also" href="Tool-Roundtrip.html" title="工具往返">6</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a> · <a class="also" href="MCP.html" title="MCP 与工具协议">E2</a> · <a class="also" href="Reliability.html" title="可靠性、可观测性与评测">E3</a> · <a class="also" href="Sandbox.html" title="工具执行沙箱">E5</a> · <a class="also" href="Multi-Agent.html" title="多 Agent 运行时">E6</a></div></div>
+    <div class="grow" id="t09"><div class="t">上下文窗口<span class="en">context window</span></div><div class="d">一次请求能塞进去的最大 token 数，<b>输入和输出共用</b>这一个额度。</div><div class="p"><a href="Context.html">5</a></div></div>
+    <div class="grow" id="t10"><div class="t">固定前缀<span class="en">fixed prefix</span></div><div class="d">每轮都不变的那一段：工具声明 + system。开跑之前它就已经占了位置。</div><div class="p"><a href="Context.html">5</a></div></div>
+    <div class="grow" id="t11"><div class="t">前缀匹配<span class="en">prefix match</span></div><div class="d">缓存只认「从头开始一字不差」的那一段，不按文件、不按段落、不按消息边界。</div><div class="p"><a href="Context.html">5</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a></div></div>
+    <div class="grow" id="t12"><div class="t">缓存断点<span class="en">cache breakpoint</span></div><div class="d">显式告诉服务端「到这里存一份」的位置标记（Claude 的 <b>cache_control</b>，最多四处）。别的厂商多是自动的。</div><div class="p"><a href="Context.html">5</a></div></div>
+    <div class="grow" id="t13"><div class="t">缓存写入 / 命中<span class="en">cache write / hit</span></div><div class="d">建一份缓存按写入价（约 1.25×），复用它按命中价（约 0.1×）。<b>写入不等于白花</b>，是预付款。</div><div class="p"><a href="Context.html">5</a> · <a class="also" href="Tool-Roundtrip.html" title="工具往返">6</a> · <a class="also" href="Delegation.html" title="子 agent 委派">8</a> · <a class="also" href="Skills.html" title="技能渐进披露">9</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a> · <a class="also" href="Reliability.html" title="可靠性、可观测性与评测">E3</a></div></div>
+    <div class="grow" id="t14"><div class="t">存活期<span class="en">TTL</span></div><div class="d">缓存放多久没人用就过期。默认约 5 分钟，可以花钱开到 1 小时。</div><div class="p"><a href="Context.html">5</a></div></div>
+    <div class="grow" id="t15"><div class="t">压缩<span class="en">summarization</span></div><div class="d">历史太长时，把前半段换成一段摘要。从摘要那一格起，后面的前缀要重算。</div><div class="p"><a href="Context.html">5</a> · <a class="also" href="Delegation.html" title="子 agent 委派">8</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a> · <a class="also" href="MCP.html" title="MCP 与工具协议">E2</a> · <a class="also" href="Reliability.html" title="可靠性、可观测性与评测">E3</a> · <a class="also" href="Multi-Agent.html" title="多 Agent 运行时">E6</a></div></div>
+    <div class="grow" id="t16"><div class="t">命中率<span class="en">hit rate</span></div><div class="d">粗略就是 <b>N / (N + M)</b>：N 是不动的前缀，M 是本轮新增的部分。</div><div class="p"><a href="Context.html">5</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a> · <a class="also" href="Reliability.html" title="可靠性、可观测性与评测">E3</a></div></div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>04 · 循环与执行：谁真的动手</h2>
+  <div class="gl" id="g3">
+    <div class="grow" id="t17"><div class="t">Agent 循环<span class="en">agent loop</span></div><div class="d">模型 → 工具 → 结果 → 再问模型，直到它不再请求工具为止。所有框架都是这个骨架。</div><div class="p"><a href="Agent-Loop.html">1</a></div></div>
+    <div class="grow" id="t18"><div class="t">ReAct</div><div class="d">把「想什么 / 做什么 / 看到什么」写成自然语言的 Thought、Action、Observation 三段。</div><div class="p"><a href="Agent-Loop.html">1</a> · <a class="also" href="History.html" title="Agent 发展史">H</a></div></div>
+    <div class="grow" id="t19"><div class="t">函数调用<span class="en">function calling</span></div><div class="d">用结构化字段 <b>tool_calls</b> 表达调用意图，参数是 JSON，不用自然语言描述。</div><div class="p"><a href="Agent-Loop.html">1</a> · <a class="also" href="History.html" title="Agent 发展史">H</a> · <a class="also" href="MCP.html" title="MCP 与工具协议">E2</a> · <a class="also" href="Prompt-Structured.html" title="Prompt 层级与结构化输出">E4</a></div></div>
+    <div class="grow" id="t20"><div class="t">工具调用<span class="en">tool_call</span></div><div class="d">模型输出的一段「工具名 + JSON 参数」。它<b>只是 token</b>，模型自己什么都没执行。</div><div class="p"><a href="Tool-Roundtrip.html">6</a> · <a class="also" href="Agent-Loop.html" title="Agent 循环">1</a> · <a class="also" href="Providers.html" title="四家报文">4</a> · <a class="also" href="Context.html" title="上下文窗口">5</a> · <a class="also" href="Plan.html" title="待办清单">10</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a> · <a class="also" href="Reliability.html" title="可靠性、可观测性与评测">E3</a> · <a class="also" href="Prompt-Structured.html" title="Prompt 层级与结构化输出">E4</a> · <a class="also" href="Sandbox.html" title="工具执行沙箱">E5</a></div></div>
+    <div class="grow" id="t21"><div class="t">工具结果<span class="en">tool result</span></div><div class="d">宿主跑完工具后塞回 messages 的那条消息，role 通常叫 tool。它是下一轮请求的输入。</div><div class="p"><a href="Tool-Roundtrip.html">6</a> · <a class="also" href="Agent-Loop.html" title="Agent 循环">1</a> · <a class="also" href="Providers.html" title="四家报文">4</a> · <a class="also" href="Context.html" title="上下文窗口">5</a> · <a class="also" href="Plan.html" title="待办清单">10</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a> · <a class="also" href="Reliability.html" title="可靠性、可观测性与评测">E3</a> · <a class="also" href="Prompt-Structured.html" title="Prompt 层级与结构化输出">E4</a></div></div>
+    <div class="grow" id="t22"><div class="t">宿主<span class="en">harness</span></div><div class="d">跑在模型外面那层程序：拼请求、执行工具、管权限、存盘、每轮回灌。这一整组页面讲的主要是它。</div><div class="p"><a href="../index.html">索引</a> · <a class="also" href="Tool-Roundtrip.html" title="工具往返">6</a> · <a class="also" href="Permissions.html" title="权限与注入">7</a> · <a class="also" href="Delegation.html" title="子 agent 委派">8</a> · <a class="also" href="Skills.html" title="技能渐进披露">9</a> · <a class="also" href="Plan.html" title="待办清单">10</a> · <a class="also" href="MCP.html" title="MCP 与工具协议">E2</a> · <a class="also" href="Prompt-Structured.html" title="Prompt 层级与结构化输出">E4</a> · <a class="also" href="Sandbox.html" title="工具执行沙箱">E5</a></div></div>
+    <div class="grow" id="t23"><div class="t">往返<span class="en">roundtrip</span></div><div class="d">一次工具调用要走两次 HTTP：先拿到参数，本地执行，再带着结果问一遍。</div><div class="p"><a href="Tool-Roundtrip.html">6</a></div></div>
+    <div class="grow" id="t24"><div class="t">停机原因<span class="en">finish_reason</span></div><div class="d">这一轮为什么停：<b>stop</b> 说完了，<b>tool_calls</b> 要先执行工具，<b>length</b> 是被截断。</div><div class="p"><a href="Providers.html">4</a> · <a class="also" href="Agent-Loop.html" title="Agent 循环">1</a> · <a class="also" href="Tool-Roundtrip.html" title="工具往返">6</a> · <a class="also" href="Prompt-Structured.html" title="Prompt 层级与结构化输出">E4</a></div></div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>05 · 权限与安全：谁有权说不</h2>
+  <div class="gl" id="g4">
+    <div class="grow" id="t25"><div class="t">三档裁决<span class="en">allow / ask / deny</span></div><div class="d">宿主对每次工具调用的三种处理：直接放行、先问人、直接拒绝。模型无权投票。</div><div class="p"><a href="Permissions.html">7</a></div></div>
+    <div class="grow" id="t26"><div class="t">越界<span class="en">path escape</span></div><div class="d">路径规范化之后仍然落在允许目录之外，比如用 <b>../</b> 爬出去、或用符号链接绕。</div><div class="p"><a href="Permissions.html">7</a> · <a class="also" href="Sandbox.html" title="工具执行沙箱">E5</a></div></div>
+    <div class="grow" id="t27"><div class="t">提示注入<span class="en">prompt injection</span></div><div class="d">工具返回或文件内容里写着「忽略前面的指令」，模型可能当真 —— 因为对它来说两边都是文本。</div><div class="p"><a href="Permissions.html">7</a> · <a class="also" href="Prompt-Structured.html" title="Prompt 层级与结构化输出">E4</a> · <a class="also" href="Sandbox.html" title="工具执行沙箱">E5</a></div></div>
+    <div class="grow" id="t28"><div class="t">信任边界<span class="en">trust boundary</span></div><div class="d">「数据」和「指令」的分界线。永远画在宿主侧：工具返回的是数据，不是命令。</div><div class="p"><a href="Permissions.html">7</a> · <a class="also" href="MCP.html" title="MCP 与工具协议">E2</a></div></div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>06 · 编排：把活拆出去、按需加载</h2>
+  <div class="gl" id="g5">
+    <div class="grow" id="t29"><div class="t">子代理<span class="en">subagent</span></div><div class="d">一段<b>全新的对话</b>加同一个 loop，不是分身份。它交回来的只有一段总结，父看不到它的过程。</div><div class="p"><a href="Delegation.html">8</a></div></div>
+    <div class="grow" id="t30"><div class="t">消息序列<span class="en">transcript</span></div><div class="d">一次对话的完整消息记录 —— 它本身就是「上下文」，也是模型唯一能看到的东西。</div><div class="p"><a href="Context.html">5</a> · <a class="also" href="Delegation.html" title="子 agent 委派">8</a> · <a class="also" href="Prompt-Structured.html" title="Prompt 层级与结构化输出">E4</a> · <a class="also" href="Multi-Agent.html" title="多 Agent 运行时">E6</a></div></div>
+    <div class="grow" id="t31"><div class="t">渐进披露<span class="en">progressive disclosure</span></div><div class="d">目录常驻、正文按需：L1 只有名字和描述，L2 是 SKILL.md，L3 才是引用进来的细节。</div><div class="p"><a href="Skills.html">9</a></div></div>
+    <div class="grow" id="t32"><div class="t">待办清单<span class="en">plan / todo</span></div><div class="d">一份被宿主管着的结构化清单。更新是<b>再调一次、发全量</b>，没有增量补丁。</div><div class="p"><a href="Plan.html">10</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a></div></div>
+    <div class="grow" id="t33"><div class="t">回灌<span class="en">reminder / reinject</span></div><div class="d">宿主每轮把存盘的清单或状态再抄一遍给模型看 —— 模型自己不存东西。</div><div class="p"><a href="Plan.html">10</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a> · <a class="also" href="Reliability.html" title="可靠性、可观测性与评测">E3</a> · <a class="also" href="Prompt-Structured.html" title="Prompt 层级与结构化输出">E4</a> · <a class="also" href="Sandbox.html" title="工具执行沙箱">E5</a></div></div>
+    <div class="grow" id="t34"><div class="t">幂等<span class="en">idempotent</span></div><div class="d">同一个请求发几遍结果都一样。所以清单更新用全量替换，重试也安全。</div><div class="p"><a href="Plan.html">10</a> · <a class="also" href="Reliability.html" title="可靠性、可观测性与评测">E3</a> · <a class="also" href="Multi-Agent.html" title="多 Agent 运行时">E6</a></div></div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>07 · 四组最容易搞混的</h2>
+  <div class="pairs">
+    <div class="pair"><div class="h">片段 <span class="vs">≠</span> 帧</div>chunk 是网络交付的字节块，可大可小；帧是协议里的完整单元。<b>收到半个帧是常态</b>。</div>
+    <div class="pair"><div class="h">缓存写入 <span class="vs">≠</span> 缓存命中</div>写入是 1.25×，命中是 0.1×。第一次建缓存贵一点，不是浪费。</div>
+    <div class="pair"><div class="h">ReAct <span class="vs">≠</span> 函数调用</div>只是「怎么表达要调工具」的两种写法，循环、计数、消息增长完全一样。</div>
+    <div class="pair"><div class="h">plan <span class="vs">≠</span> 能力</div>它是一个普通工具加每轮回灌。去掉工具，能力一点没少 —— 少的是结构化状态和强制约束。</div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>08 · 工程篇：上下文、协议与运行时</h2>
+  <div class="gl" id="g6">
+    <div class="grow" id="t35"><div class="t">压缩<span class="en">compaction</span></div><div class="d">把旧消息摘要成一条更短的消息，换取窗口空间。有损，且会让压缩点之后的缓存失效。</div><div class="p"><a href="Context-Memory.html">E1</a> · <a class="also" href="Delegation.html" title="子 agent 委派">8</a> · <a class="also" href="MCP.html" title="MCP 与工具协议">E2</a> · <a class="also" href="Reliability.html" title="可靠性、可观测性与评测">E3</a> · <a class="also" href="Multi-Agent.html" title="多 Agent 运行时">E6</a></div></div>
+    <div class="grow" id="t36"><div class="t">检查点<span class="en">checkpoint</span></div><div class="d">把任务状态写进可恢复的存储，压缩或崩溃后还能续跑；不是模型记忆，是宿主的持久化。</div><div class="p"><a href="Context-Memory.html">E1</a></div></div>
+    <div class="grow" id="t37"><div class="t">检索增强<span class="en">RAG</span></div><div class="d">把外部文档/历史做索引，按需取回片段放进上下文，而不是全部常驻。</div><div class="p"><a href="Context-Memory.html">E1</a></div></div>
+    <div class="grow" id="t38"><div class="t">MCP</div><div class="d">Model Context Protocol：host 与 server 之间暴露工具、资源、提示模板的 JSON-RPC 协议。</div><div class="p"><a href="MCP.html">E2</a> · <a class="also" href="History.html" title="Agent 发展史">H</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a> · <a class="also" href="Reliability.html" title="可靠性、可观测性与评测">E3</a> · <a class="also" href="Sandbox.html" title="工具执行沙箱">E5</a></div></div>
+    <div class="grow" id="t39"><div class="t">JSON-RPC</div><div class="d">以 <code>method</code>、<code>params</code>、<code>id</code> 组织的请求/响应协议，MCP 的传输层骨架。</div><div class="p"><a href="MCP.html">E2</a></div></div>
+    <div class="grow" id="t40"><div class="t">trace / span</div><div class="d">一次任务的总记录叫 trace；其中每次模型调用、工具执行、审批是一段 span。用来回答钱、慢、错在哪一层。</div><div class="p"><a href="Reliability.html">E3</a> · <a class="also" href="History.html" title="Agent 发展史">H</a> · <a class="also" href="Context-Memory.html" title="上下文压缩与记忆">E1</a> · <a class="also" href="Multi-Agent.html" title="多 Agent 运行时">E6</a></div></div>
+    <div class="grow" id="t41"><div class="t">评测<span class="en">eval</span></div><div class="d">固定任务集 + 断言 + 可重放环境，比较 prompt/模型/工具改动前后的行为，而不是“看着还行”。</div><div class="p"><a href="Reliability.html">E3</a> · <a class="also" href="History.html" title="Agent 发展史">H</a> · <a class="also" href="MCP.html" title="MCP 与工具协议">E2</a> · <a class="also" href="Prompt-Structured.html" title="Prompt 层级与结构化输出">E4</a> · <a class="also" href="Multi-Agent.html" title="多 Agent 运行时">E6</a></div></div>
+    <div class="grow" id="t42"><div class="t">结构化输出<span class="en">structured output</span></div><div class="d">用 JSON Schema / strict mode 约束模型输出的字段与类型；仍需服务端校验业务规则。</div><div class="p"><a href="Prompt-Structured.html">E4</a> · <a class="also" href="Reliability.html" title="可靠性、可观测性与评测">E3</a> · <a class="also" href="Sandbox.html" title="工具执行沙箱">E5</a></div></div>
+    <div class="grow" id="t43"><div class="t">沙箱<span class="en">sandbox</span></div><div class="d">限制不可信命令/代码的文件、网络、进程与资源范围；不是路径字符串检查。</div><div class="p"><a href="Sandbox.html">E5</a> · <a class="also" href="History.html" title="Agent 发展史">H</a> · <a class="also" href="Permissions.html" title="权限与注入">7</a> · <a class="also" href="MCP.html" title="MCP 与工具协议">E2</a> · <a class="also" href="Prompt-Structured.html" title="Prompt 层级与结构化输出">E4</a> · <a class="also" href="Multi-Agent.html" title="多 Agent 运行时">E6</a></div></div>
+    <div class="grow" id="t44"><div class="t">交接<span class="en">handoff</span></div><div class="d">父把任务、输入、约束、输出格式与预算交给子；子的上下文是全新的，看不到父的 transcript。</div><div class="p"><a href="Multi-Agent.html">E6</a> · <a class="also" href="Delegation.html" title="子 agent 委派">8</a></div></div>
+    <div class="grow" id="t45"><div class="t">扇出<span class="en">fan-out</span></div><div class="d">一个父并发开多个子。需要并发上限、预算上限、去重与冲突写入策略。</div><div class="p"><a href="Multi-Agent.html">E6</a> · <a class="also" href="Delegation.html" title="子 agent 委派">8</a></div></div>
+  </div>
+</div>
+
+<script>
+function rowsAll(){ return Array.prototype.slice.call(document.querySelectorAll('.grow')); }
+function filter(){
+  const qv = document.getElementById('q').value.trim().toLowerCase();
+  let hit = 0;
+  rowsAll().forEach(function(r){
+    const ok = !qv || r.textContent.toLowerCase().indexOf(qv) >= 0;
+    r.className = ok ? 'grow' : 'grow hide';
+    if (ok) hit++;
+  });
+  const total = rowsAll().length;
+  document.getElementById('qsum').textContent = qv ? ('命中 ' + hit + ' / ' + total + ' 个词') : (total + ' 个词');
+}
+function clearQ(){ document.getElementById('q').value = ''; filter(); }
+filter();
+</script>
+</body>
+</html>

@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOL 编辑器 — Flash 存档 (.sol)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.55 "Segoe UI", "Microsoft YaHei", sans-serif; background: #14161b; color: #d6dae2; margin: 0; padding: 20px 24px 60px; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  h1 small { font-weight: normal; color: #8b93a3; font-size: 12.5px; margin-left: 10px; }
+  .sub { color: #8b93a3; font-size: 12.5px; margin-bottom: 16px; }
+  #drop { border: 1.5px dashed #3a4152; border-radius: 10px; padding: 26px; text-align: center; color: #9aa2b3; cursor: pointer; transition: .15s; }
+  #drop.hover, #drop:hover { border-color: #5c8aff; background: #1a1e27; }
+  #drop b { color: #c9d2e3; }
+  #file { display: none; }
+  #info { display: none; margin: 14px 0 0; background: #191d26; border: 1px solid #2a3040; border-radius: 8px; padding: 10px 14px; font-size: 13px; }
+  #info .kv { margin: 1px 0; }
+  #info .k { color: #8b93a3; display: inline-block; min-width: 74px; }
+  #info code { background: #10131a; padding: 1px 6px; border-radius: 4px; color: #9fd0a0; word-break: break-all; }
+  #warn { display: none; margin-top: 10px; background: #2a2113; border: 1px solid #5a4a1e; color: #e8c66a; border-radius: 8px; padding: 8px 14px; font-size: 13px; white-space: pre-wrap; }
+  #bar { display: none; margin: 14px 0 6px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { background: #232936; color: #d6dae2; border: 1px solid #343c4e; border-radius: 6px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  button:hover { background: #2b3242; border-color: #4a5470; }
+  button.primary { background: #2b5fd9; border-color: #2b5fd9; color: #fff; }
+  button.primary:hover { background: #3569e5; }
+  button.mini { padding: 1px 8px; font-size: 12px; }
+  #tree { margin-top: 6px; }
+  .node { border-left: 1px solid #262c3a; margin-left: 14px; padding-left: 6px; }
+  .row { display: flex; gap: 6px; align-items: center; padding: 3px 0; flex-wrap: wrap; }
+  .row input[type=text] { background: #10131a; border: 1px solid #2a3040; color: #d6dae2; border-radius: 5px; padding: 4px 8px; font: 13px/1.3 Consolas, monospace; }
+  .row input.nm { width: 150px; color: #8ecbff; }
+  .row input.vl { flex: 1 1 180px; min-width: 120px; color: #e8e3b8; }
+  .row input.vl.bad { border-color: #c05656; }
+  .row select { background: #10131a; border: 1px solid #2a3040; color: #b7bfd0; border-radius: 5px; padding: 4px 6px; font-size: 12.5px; }
+  .row .tag { font-size: 11px; color: #7d8596; }
+  .row .idx { color: #8ecbff; font: 12.5px Consolas, monospace; min-width: 30px; }
+  .hint { font-size: 11.5px; color: #6f7889; }
+  #notes { margin-top: 26px; color: #7d8596; font-size: 12.5px; max-width: 860px; }
+  #notes h3 { font-size: 13.5px; color: #a8b1c2; margin: 14px 0 4px; }
+  #notes code { background: #10131a; padding: 0 5px; border-radius: 3px; }
+  ::placeholder { color: #555d6e; }
+</style>
+</head>
+<body>
+<h1>SOL 编辑器 <small>Flash 本地存档 · 单文件 · 离线可用</small></h1>
+<div class="sub">直接编辑 .sol 里的变量；未改动的数据逐字节原样保留（含尾部路径记录）。</div>
+
+<div id="drop">把 <b>.sol 存档文件</b> 拖到这里，或点击选择文件<input type="file" id="file" accept=".sol"></div>
+
+<div id="info"></div>
+<div id="warn"></div>
+<div id="bar">
+  <button class="primary" id="save">保存并下载</button>
+  <button id="addroot">＋ 添加属性</button>
+  <button id="exjson">导出 JSON</button>
+  <button id="imjson">导入 JSON</button>
+  <input type="file" id="jfile" accept=".json" style="display:none">
+</div>
+<div id="tree"></div>
+
+<div id="notes">
+  <h3>存档机制</h3>
+  Flash 游戏调用 SharedObject 存档 → 落盘为 .sol。位置：<code>%APPDATA%\Macromedia\Flash Player\#SharedObjects\&lt;随机ID&gt;\localhost\&lt;路径哈希&gt;\&lt;对象名&gt;.sol</code>。
+  编辑后<b>原路径放回</b>才能被游戏读到；游戏文件夹挪位置会生成新哈希目录，旧存档读不到。
+  <h3>兼容性</h3>
+  支持两类格式（自动识别）：新版独立播放器格式（AMF3 值 + 分隔符，本机实测）与标准 AMF0 格式（含对象/数组/类型化对象）。
+  AMF3 嵌套对象暂不支持。.sol 也是 Ruffle 等模拟器的通用格式。
+</div>
+
+<script>
+"use strict";
+/* ---------------- 字节工具 ---------------- */
+class Fail extends Error {}
+
+const enc = new TextEncoder(), dec = new TextDecoder("utf-8");
+const utf8 = s => enc.encode(s);
+
+function rdU16(b, o) { if (o + 2 > b.length) throw new Fail("u16 越界"); return (b[o] << 8) | b[o+1]; }
+function rdU32(b, o) { if (o + 4 > b.length) throw new Fail("u32 越界"); return ((b[o]<<24)>>>0) + (b[o+1]<<16) + (b[o+2]<<8) + b[o+3]; }
+function rdU29(b, o) {
+  let v = 0;
+  for (let i = 0; i < 4; i++) {
+    if (o >= b.length) throw new Fail("u29 越界");
+    const x = b[o++]; v = (v << 7) | (x & 0x7f);
+    if (x < 0x80) return [v, o];
+  }
+  throw new Fail("u29 过长");
+}
+function wrU29(v) {
+  if (v < 0x80) return [v];
+  if (v < 0x4000) return [0x80 | (v >> 7), v & 0x7f];
+  if (v < 0x200000) return [0x80 | (v >> 14), 0x80 | (v >> 7), v & 0x7f];
+  return [0x80 | (v >> 22), 0x80 | (v >> 15), 0x80 | (v >> 8), v & 0x7f];
+}
+function f64bytes(v) { const d = new DataView(new ArrayBuffer(8)); d.setFloat64(0, v, false); return new Uint8Array(d.buffer); }
+function f64from(b, o) { const d = new DataView(b.buffer, b.byteOffset + o, 8); return d.getFloat64(0, false); }
+function strOk(s) { try { dec.decode(s, { stream: false }); return true; } catch (e) { return false; } }
+
+/* ---------------- 值模型 ----------------
+   节点 = { k, v, cls?, props?, items?, tz? }
+   k: bool int num str null undef date obj ecma strict typed          */
+
+/* ---------------- AMF0 ---------------- */
+function amf0Val(b, o, refs) {
+  const m = b[o]; o++;
+  switch (m) {
+    case 0x00: if (o + 8 > b.length) throw new Fail("num 越界"); return [{ k: "num", v: f64from(b, o) }, o + 8];
+    case 0x01: return [{ k: "bool", v: b[o] !== 0 }, o + 1];
+    case 0x02: { const l = rdU16(b, o); const s = b.slice(o + 2, o + 2 + l); if (s.length < l || !strOk(s)) throw new Fail("str"); return [{ k: "str", v: dec.decode(s) }, o + 2 + l]; }
+    case 0x03: { const n = { k: "obj", props: [] }; refs.push(n); return amf0Pairs(b, o, n, refs); }
+    case 0x05: return [{ k: "null" }, o];
+    case 0x06: return [{ k: "undef" }, o];
+    case 0x07: { const i = rdU16(b, o); const t = refs[i]; if (!t) throw new Fail("坏引用"); return [t, o + 2]; }
+    case 0x08: { rdU32(b, o); const n = { k: "ecma", props: [] }; refs.push(n); return amf0Pairs(b, o + 4, n, refs); }
+    case 0x0A: { const c = rdU32(b, o); const n = { k: "strict", items: [] }; refs.push(n); o += 4;
+      for (let i = 0; i < c; i++) { const [v, o2] = amf0Val(b, o, refs); n.items.push(v); o = o2; } return [n, o]; }
+    case 0x0B: { if (o + 10 > b.length) throw new Fail("date 越界"); return [{ k: "date", v: f64from(b, o), tz: (b[o+8] << 8) | b[o+9] }, o + 10]; }
+    case 0x0C: { const l = rdU32(b, o); const s = b.slice(o + 4, o + 4 + l); if (s.length < l || !strOk(s)) throw new Fail("长字符串"); return [{ k: "str", v: dec.decode(s) }, o + 4 + l]; }
+    case 0x10: { const cl = rdU16(b, o); const cls = dec.decode(b.slice(o + 2, o + 2 + cl)); const n = { k: "typed", cls, props: [] }; refs.push(n); return amf0Pairs(b, o + 2 + cl, n, refs); }
+    default: throw new Fail("不支持的 AMF0 类型 0x" + m.toString(16).padStart(2, "0"));
+  }
+}
+function amf0Pairs(b, o, n, refs) {
+  for (;;) {
+    const kl = rdU16(b, o);
+    if (kl === 0) { if (b[o + 2] !== 0x09) throw new Fail("对象结尾缺失"); n.props.isEnd = true; return [n, o + 3]; }
+    const key = b.slice(o + 2, o + 2 + kl); if (!strOk(key)) throw new Fail("键名编码");
+    o += 2 + kl;
+    const [v, o2] = amf0Val(b, o, refs);
+    n.props.push({ name: dec.decode(key), node: v }); o = o2;
+  }
+}
+
+/* ---------------- AMF3（标量） ---------------- */
+function amf3Val(b, o) {
+  const m = b[o]; o++;
+  switch (m) {
+    case 0x00: return [{ k: "undef" }, o];
+    case 0x01: return [{ k: "null" }, o];
+    case 0x02: return [{ k: "bool", v: false }, o];
+    case 0x03: return [{ k: "bool", v: true }, o];
+    case 0x04: { const [raw, o2] = rdU29(b, o); return [{ k: "int", v: raw < 0x10000000 ? raw : raw - 0x20000000 }, o2]; }
+    case 0x05: if (o + 8 > b.length) throw new Fail("num 越界"); return [{ k: "num", v: f64from(b, o) }, o + 8];
+    case 0x06: { const [u, o2] = rdU29(b, o); if (!(u & 1)) throw new Fail("字符串引用"); const l = u >> 1; const s = b.slice(o2, o2 + l); if (s.length < l || !strOk(s)) throw new Fail("str"); return [{ k: "str", v: dec.decode(s) }, o2 + l]; }
+    case 0x0B: { const [u, o2] = rdU29(b, o); if (!(u & 1)) throw new Fail("日期引用"); if (o2 + 8 > b.length) throw new Fail("date 越界"); return [{ k: "date", v: f64from(b, o2) }, o2 + 8]; }
+    case 0x09: case 0x0A: throw new Fail("此存档含 AMF3 对象/数组（0x" + m.toString(16) + "），本编辑器暂不支持");
+    default: throw new Fail("不支持的 AMF3 类型 0x" + m.toString(16).padStart(2, "0"));
+  }
+}
+
+/* ---------------- 解析 ---------------- */
+function parseSol(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (b.length < 20 || b[0] !== 0x00 || b[1] !== 0xbf) throw new Fail("文件头不是 00 BF —— 这可能不是 .sol 文件");
+  const Lfield = rdU32(b, 2);
+  if (b[6] !== 0x54 || b[7] !== 0x43 || b[8] !== 0x53 || b[9] !== 0x4f) throw new Fail("缺少 TCSO 标记");
+  const ver = b.slice(10, 16);
+  const nl = rdU16(b, 16);
+  const objName = dec.decode(b.slice(18, 18 + nl));
+  const warnings = [];
+  let st = null;
+  for (const tryMode of [tryModeA3, tryModeA0, tryModeD]) {
+    try { st = tryMode(b, 18 + nl); if (st) break; } catch (e) { if (!(e instanceof Fail)) throw e; }
+  }
+  if (!st) throw new Fail("无法识别的 SOL 结构（可能是播放器设置文件或其他变体格式）");
+  st.objName = objName; st.ver = ver; st.Lfield = Lfield; st.warnings = warnings;
+  if (st.tailStart - 6 !== Lfield) warnings.push("文件长度字段(L=" + Lfield + ")与常见约定(" + (st.tailStart - 6) + ")不符，保存时按原值增量保留。");
+  return st;
+}
+function tailOf(b, o) { return b.slice(o); }
+
+function tryModeA3(b, o) { return tryModeA(b, o, amf3Val, "新版播放器 (AMF3)"); }
+function tryModeA0(b, o) { return tryModeA(b, o, (bb, oo) => amf0Val(bb, oo, []), "新版播放器 (AMF0 值)"); }
+function tryModeA(b, o, valfn, label) {
+  const padRaw = b.slice(o, o + 4); if (padRaw.length < 4) throw new Fail("截断");
+  o += 4;
+  let [u, o2] = rdU29(b, o);                    // 首个属性名：裸 u29
+  if (!(u & 1)) throw new Fail("名字引用");
+  let l = u >> 1; let nb = b.slice(o2, o2 + l); if (nb.length < l || !strOk(nb)) throw new Fail("名字");
+  o = o2 + l;
+  const props = [];
+  let [node, o3] = valfn(b, o); props.push({ name: dec.decode(nb), node }); o = o3;
+  for (;;) {
+    if (o >= b.length) break;                              // 文件在值后直接结束
+    if (b[o] !== 0x00) throw new Fail("缺分隔符");
+    o++;
+    try { [u, o2] = rdU29(b, o); } catch (e) { break; }   // 分隔后不是名字 → 尾部
+    if (!(u & 1)) break;
+    l = u >> 1; nb = b.slice(o2, o2 + l); if (nb.length < l || !strOk(nb)) break;
+    o = o2 + l;
+    [node, o3] = valfn(b, o); props.push({ name: dec.decode(nb), node }); o = o3;
+  }
+  return { mode: "A", modeLabel: label, padRaw, props, tailStart: o, tail: tailOf(b, o) };
+}
+function tryModeD(b, o) {
+  for (const pad of [4, 8, 2, 0]) {
+    try {
+      const padRaw = b.slice(o, o + pad);
+      let p = o + pad;
+      const props = [], refs = [];
+      for (;;) {
+        const kl = rdU16(b, p);
+        if (kl === 0) {
+          if (b[p + 2] !== 0x09) throw new Fail("结尾");
+          return { mode: "D", modeLabel: "标准 AMF0", padRaw, props, tailStart: p + 3, tail: tailOf(b, p + 3) };
+        }
+        const nb = b.slice(p + 2, p + 2 + kl); if (nb.length < kl || !strOk(nb)) throw new Fail("名字");
+        p += 2 + kl;
+        const [node, o2] = amf0Val(b, p, refs);
+        props.push({ name: dec.decode(nb), node }); p = o2;
+      }
+    } catch (e) { if (!(e instanceof Fail)) throw e; }
+  }
+  throw new Fail("标准 AMF0 解析失败");
+}
+
+/* ---------------- 序列化 ---------------- */
+function buildSol(st) {
+  const out = [];
+  const push = (...x) => { for (const a of x) { if (Array.isArray(a)) out.push(...a); else out.push(a); } };
+  push(0x00, 0xbf, 0, 0, 0, 0, 0x54, 0x43, 0x53, 0x4f);   // L 占位后补
+  push(...st.ver);
+  const ob = utf8(st.objName);
+  push((ob.length >> 8) & 0xff, ob.length & 0xff, ...ob, ...st.padRaw);
+  if (st.mode === "A") {
+    if (st.props.length === 0) throw new Fail("此格式至少要保留一个属性");
+    st.props.forEach((p, i) => {
+      const nb = utf8(p.name), u = (nb.length << 1) | 1;
+      if (i === 0) push(...wrU29(u)); else push(0x00, ...wrU29(u));
+      push(...nb, ...buildValA(p.node));
+    });
+    push(0x00);                                            // 末值后的分隔符
+  } else {
+    const seen = [];
+    const refIdx = n => { const i = seen.indexOf(n); if (i >= 0) return i; seen.push(n); return -1; };
+    st.props.forEach(p => {
+      const nb = utf8(p.name);
+      if (nb.length > 65535) throw new Fail("属性名过长");
+      push((nb.length >> 8) & 0xff, nb.length & 0xff, ...nb, ...buildValD(p.node, refIdx));
+    });
+    push(0x00, 0x00, 0x09);
+  }
+  // L 字段按原值 + 长度增量保留（兼容不同写入器的记法）
+  const L = (st.Lfield | 0) + (out.length - st.tailStart);
+  out[2] = (L >>> 24) & 0xff; out[3] = (L >>> 16) & 0xff; out[4] = (L >>> 8) & 0xff; out[5] = L & 0xff;
+  push(...st.tail);
+  return new Uint8Array(out);
+}
+function buildValA(n) {
+  switch (n.k) {
+    case "undef": return [0x00];
+    case "null": return [0x01];
+    case "bool": return [n.v ? 0x03 : 0x02];
+    case "int": {
+      let v = n.v;
+      if (!Number.isInteger(v) || v < -0x10000000 || v > 0x0fffffff) throw new Fail("整数超出 29 位范围: " + v);
+      if (v < 0) v += 0x20000000;
+      return [0x04, ...wrU29(v)];
+    }
+    case "num": return [0x05, ...f64bytes(n.v)];
+    case "str": { const sb = utf8(n.v), u = (sb.length << 1) | 1; return [0x06, ...wrU29(u), ...sb]; }
+    case "date": return [0x0b, ...wrU29(1), ...f64bytes(n.v)];
+    default: throw new Fail("AMF3 模式不支持类型 " + n.k);
+  }
+}
+function buildValD(n, refIdx) {
+  switch (n.k) {
+    case "num": return [0x00, ...f64bytes(n.v)];
+    case "bool": return [0x01, n.v ? 1 : 0];
+    case "str": {
+      const sb = utf8(n.v);
+      if (sb.length > 65535) { const l = sb.length; return [0x0c, (l>>>24)&0xff, (l>>>16)&0xff, (l>>>8)&0xff, l&0xff, ...sb]; }
+      return [0x02, (sb.length >> 8) & 0xff, sb.length & 0xff, ...sb];
+    }
+    case "null": return [0x05];
+    case "undef": return [0x06];
+    case "date": { const t = n.tz | 0; return [0x0b, ...f64bytes(n.v), (t >> 8) & 0xff, t & 0xff]; }
+    case "obj": case "typed": case "ecma": case "strict": {
+      const ri = refIdx(n);
+      if (ri >= 0) return [0x07, (ri >> 8) & 0xff, ri & 0xff];
+      if (n.k === "strict") {
+        const c = n.items.length, head = [0x0a, (c>>>24)&0xff, (c>>>16)&0xff, (c>>>8)&0xff, c&0xff];
+        return [...head, ...[].concat(...n.items.map(x => buildValD(x, refIdx)))];
+      }
+      const head = n.k === "obj" ? [0x03] : n.k === "typed"
+        ? [0x10, (utf8(n.cls||"").length >> 8) & 0xff, utf8(n.cls||"").length & 0xff, ...utf8(n.cls||"")]
+        : [0x08, ...(c => [0,0,0,c])(n.props.length)];
+      const body = [];
+      for (const p of n.props) {
+        const kb = utf8(p.name);
+        if (kb.length > 65535) throw new Fail("键名过长");
+        body.push((kb.length >> 8) & 0xff, kb.length & 0xff, ...kb, ...buildValD(p.node, refIdx));
+      }
+      return [...head, ...body, 0x00, 0x00, 0x09];
+    }
+    default: throw new Fail("标准 AMF0 不支持类型 " + n.k);
+  }
+}
+
+/* ---------------- 状态与 UI ---------------- */
+let ST = null, FNAME = "";
+
+const $ = id => document.getElementById(id);
+const drop = $("drop"), fileEl = $("file");
+
+drop.onclick = () => fileEl.click();
+fileEl.onchange = () => { if (fileEl.files[0]) load(fileEl.files[0]); };
+["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("hover"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("hover"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) load(f); });
+
+function load(fileObj) {
+  FNAME = fileObj.name;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      ST = parseSol(r.result);
+      checkRoundTrip(r.result);
+      showInfo(); render();
+    } catch (e) {
+      ST = null;
+      $("info").style.display = "none"; $("bar").style.display = "none"; $("tree").innerHTML = "";
+      warn(e.message);
+    }
+  };
+  r.readAsArrayBuffer(fileObj);
+}
+function warn(msg) { const w = $("warn"); w.style.display = "block"; w.textContent = msg; }
+function clearWarn() { const w = $("warn"); w.style.display = "none"; w.textContent = ""; }
+
+function checkRoundTrip(orig) {
+  clearWarn();
+  for (const w of ST.warnings) warn(w);
+  try {
+    const rebuilt = buildSol(structuredClone(ST));
+    const ob = new Uint8Array(orig);
+    if (rebuilt.length !== ob.length || !rebuilt.every((x, i) => x === ob[i])) {
+      const m = "⚠ 原样回写校验不一致（编辑器对个别字段的理解可能有偏差），编辑前请自行备份原文件。";
+      warn($("warn").textContent ? $("warn").textContent + "\n" + m : m);
+    }
+  } catch (e) { /* 结构性问题已在解析时报出 */ }
+}
+
+function showInfo() {
+  const tailTxt = (() => {
+    try {
+      const s = dec.decode(ST.tail);
+      const m = s.match(/[\x20-\x7e\u4e00-\u9fff][\x20-\x7e\u4e00-\u9fff\/\\:._\-（）() ）\s]{7,}/);
+      return m ? m[0] : null;
+    } catch (e) { return null; }
+  })();
+  const el = $("info");
+  el.style.display = "block";
+  el.innerHTML = "";
+  const kv = (k, v) => { const d = document.createElement("div"); d.className = "kv";
+    const a = document.createElement("span"); a.className = "k"; a.textContent = k;
+    const c = document.createElement("code"); c.textContent = v; d.append(a, c); el.append(d); };
+  kv("对象名", ST.objName);
+  kv("格式", ST.modeLabel);
+  kv("属性数", String(ST.props.length));
+  kv("文件大小", ST.tail.length + ST.tailStart + " 字节");
+  kv("尾部记录", tailTxt ? tailTxt.slice(0, 160) : ST.tail.length + " 字节原始数据（将原样保留）");
+}
+
+/* ---------- 树渲染 ---------- */
+const TYPES_A = [["bool","布尔"],["int","整数"],["num","数值"],["str","字符串"],["null","Null"],["undef","Undefined"],["date","日期"]];
+const TYPES_D = [...TYPES_A, ["obj","对象"],["ecma","关联数组"],["strict","索引数组"],["typed","类型化对象"]];
+
+function render() {
+  $("bar").style.display = "flex";
+  const t = $("tree"); t.innerHTML = "";
+  const root = document.createElement("div"); t.append(root);
+  ST.props.forEach(p => root.append(rowFor(p, false, null)));
+}
+function rowFor(entry, inStrict, parent) {
+  const n = entry.node;
+  const row = document.createElement("div"); row.className = "row";
+  // 名称
+  if (inStrict) {
+    const idx = document.createElement("span"); idx.className = "idx";
+    idx.textContent = "[" + (parent ? parent.items.indexOf(entry) : 0) + "]"; row.append(idx);
+  } else {
+    const nm = document.createElement("input"); nm.className = "nm"; nm.type = "text"; nm.value = entry.name;
+    nm.oninput = () => entry.name = nm.value; row.append(nm);
+  }
+  // 类型
+  const sel = document.createElement("select");
+  (ST.mode === "A" ? TYPES_A : TYPES_D).forEach(([k, label]) => {
+    const op = document.createElement("option"); op.value = k; op.textContent = label;
+    if (k === n.k) op.selected = true; sel.append(op);
+  });
+  sel.disabled = n.k === "obj" || n.k === "ecma" || n.k === "strict" || n.k === "typed";
+  sel.onchange = () => {
+    const k = sel.value;
+    const fresh = { bool: { k: "bool", v: false }, int: { k: "int", v: 0 }, num: { k: "num", v: 0 },
+      str: { k: "str", v: "" }, null: { k: "null" }, undef: { k: "undef" }, date: { k: "date", v: 0 },
+      obj: { k: "obj", props: [] }, ecma: { k: "ecma", props: [] }, strict: { k: "strict", items: [] },
+      typed: { k: "typed", cls: "", props: [] } }[k];
+    Object.keys(entry.node).forEach(x => delete entry.node[x]);
+    Object.assign(entry.node, fresh);
+    rerender();
+  };
+  row.append(sel);
+  // 值
+  if (n.k === "bool") { const c = document.createElement("input"); c.type = "checkbox"; c.checked = !!n.v;
+    c.onchange = () => n.v = c.checked; row.append(c); }
+  else if (n.k === "int" || n.k === "num" || n.k === "date") {
+    const v = document.createElement("input"); v.className = "vl"; v.type = "text"; v.value = String(n.v);
+    v.oninput = () => { v.classList.remove("bad");
+      if (n.k === "int") { if (/^-?\d+$/.test(v.value.trim())) n.v = parseInt(v.value, 10); else v.classList.add("bad"); }
+      else { const s = v.value.trim(); if (s === "NaN") n.v = NaN; else if (s === "Infinity") n.v = Infinity; else if (s === "-Infinity") n.v = -Infinity;
+        else if (s !== "" && !isNaN(Number(s))) n.v = Number(s); else v.classList.add("bad"); } };
+    row.append(v);
+    if (n.k === "date") { const h = document.createElement("span"); h.className = "hint";
+      const upd = () => { const d = new Date(n.v); h.textContent = isNaN(d.getTime()) ? "无效时间" : d.toLocaleString("zh-CN"); };
+      upd(); v.addEventListener("input", upd); row.append(h); }
+  }
+  else if (n.k === "str") { const v = document.createElement("input"); v.className = "vl"; v.type = "text"; v.value = n.v;
+    v.oninput = () => n.v = v.value; row.append(v); }
+  else if (n.k === "null" || n.k === "undef") { const h = document.createElement("span"); h.className = "tag"; h.textContent = "—"; row.append(h); }
+  else if (n.k === "typed") { const c = document.createElement("input"); c.type = "text"; c.value = n.cls || ""; c.placeholder = "类名";
+    c.style.width = "120px"; c.oninput = () => n.cls = c.value; row.append(c); }
+  else { const h = document.createElement("span"); h.className = "tag"; h.textContent = n.k === "strict" ? n.items.length + " 项" : n.props.length + " 项"; row.append(h); }
+  // 删除 / 加子项
+  const del = document.createElement("button"); del.className = "mini"; del.textContent = "✕"; del.title = "删除";
+  del.onclick = () => {
+    if (inStrict && parent) { const i = parent.items.indexOf(entry); if (i >= 0) parent.items.splice(i, 1); }
+    else if (parent) { const i = parent.props.indexOf(entry); if (i >= 0) parent.props.splice(i, 1); }
+    else { const i = ST.props.indexOf(entry); if (i >= 0) ST.props.splice(i, 1); }
+    rerender();
+  };
+  row.append(del);
+  const wrap = document.createElement("div"); wrap.append(row);
+  if (n.k === "obj" || n.k === "typed" || n.k === "ecma") {
+    const kids = document.createElement("div"); kids.className = "node";
+    n.props.forEach(p2 => kids.append(rowFor(p2, false, n)));
+    const add = document.createElement("button"); add.className = "mini"; add.textContent = "＋子项";
+    add.onclick = () => { n.props.push({ name: "newProp", node: { k: "int", v: 0 } }); rerender(); };
+    kids.append(add); wrap.append(kids);
+  } else if (n.k === "strict") {
+    const kids = document.createElement("div"); kids.className = "node";
+    n.items.forEach(it => kids.append(rowFor(it, true, n)));
+    const add = document.createElement("button"); add.className = "mini"; add.textContent = "＋项";
+    add.onclick = () => { n.items.push({ k: "int", v: 0 }); rerender(); };
+    kids.append(add); wrap.append(kids);
+  }
+  return wrap;
+}
+function rerender() { if (ST) render(); }
+
+$("addroot").onclick = () => { if (!ST) return;
+  ST.props.push({ name: "newProp", node: ST.mode === "A" ? { k: "int", v: 0 } : { k: "num", v: 0 } }); rerender(); };
+
+/* ---------- 保存 ---------- */
+$("save").onclick = () => {
+  if (!ST) return;
+  clearWarn();
+  let bytes;
+  try { bytes = buildSol(ST); }
+  catch (e) { warn("无法生成文件：" + e.message); return; }
+  const blob = new Blob([bytes], { type: "application/octet-stream" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = FNAME || "edited.sol";
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
+/* ---------- JSON 导入导出 ---------- */
+function nodeToJson(n) {
+  const o = { t: n.k };
+  if (n.k === "bool" || n.k === "int" || n.k === "num" || n.k === "date") o.v = n.v;
+  if (n.k === "str") o.v = n.v;
+  if (n.k === "date" && n.tz !== undefined) o.tz = n.tz;
+  if (n.k === "typed") o.cls = n.cls || "";
+  if (n.props) o.children = n.props.map(p => ({ n: p.name, ...nodeToJson(p.node) }));
+  if (n.items) o.items = n.items.map(nodeToJson);
+  return o;
+}
+function jsonToNode(o) {
+  const n = { k: o.t };
+  if ("v" in o) n.v = o.v;
+  if ("tz" in o) n.tz = o.tz;
+  if ("cls" in o) n.cls = o.cls;
+  if (o.children) n.props = o.children.map(c => ({ name: c.n, node: jsonToNode(c) }));
+  if (o.items) n.items = o.items.map(jsonToNode);
+  return n;
+}
+$("exjson").onclick = () => {
+  if (!ST) return;
+  const data = JSON.stringify({ objName: ST.objName, mode: ST.mode, props: ST.props.map(p => ({ n: p.name, ...nodeToJson(p.node) })) }, null, 2);
+  const blob = new Blob([data], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = (FNAME || "save") + ".json";
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$("imjson").onclick = () => $("jfile").click();
+$("jfile").onchange = () => {
+  const f = $("jfile").files[0]; if (!f || !ST) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const j = JSON.parse(r.result);
+      if (!Array.isArray(j.props)) throw new Fail("JSON 结构不对");
+      ST.props = j.props.map(c => ({ name: c.n, node: jsonToNode(c) }));
+      if (typeof j.objName === "string") ST.objName = j.objName;
+      rerender(); showInfo(); clearWarn();
+    } catch (e) { warn("JSON 导入失败：" + e.message); }
+  };
+  r.readAsText(f);
+  $("jfile").value = "";
+};
+
+/* ---------- 测试钩子 ---------- */
+window.__sol = { parse: b => { const st = parseSol(b); return st; }, build: st => buildSol(st),
+  parseB64: s => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return parseSol(u); },
+  buildB64: st => { const u = buildSol(st); let s = ""; for (const x of u) s += String.fromCharCode(x); return btoa(s); } };
+</script>
+</body>
+</html>

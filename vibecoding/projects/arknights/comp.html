@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卫戍协议·规程｜阵容配置器</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .buildbar{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+    padding:10px 14px;border:1px solid var(--line);background:var(--panel);
+    margin:16px 0;font-size:13.5px;color:var(--ink-dim);
+  }
+  .buildbar b{color:var(--ink)}
+  .btn{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink-dim);
+    font-size:13px;padding:6px 14px;cursor:pointer;font-family:inherit;border-radius:2px;
+  }
+  .btn:hover{color:var(--amber);border-color:var(--amber-deep)}
+  .btn.warn:hover{color:var(--red);border-color:var(--red)}
+  .build{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
+  .build .lcol,.build .rcol{
+    position:sticky;top:64px;max-height:calc(100vh - 80px);
+    display:flex;flex-direction:column;min-height:0;
+  }
+  .build .lcol{overflow-y:auto;gap:16px;padding-right:2px}
+  .build .rcol.panel{flex:1}
+  .build .rcol .filters{position:sticky;top:0;z-index:5;background:var(--panel)}
+  #pool{flex:1;overflow-y:auto;min-height:120px}
+  .panel{border:1px solid var(--line);background:var(--panel)}
+  .panel > .ph{
+    padding:10px 16px;border-bottom:1px solid var(--line-soft);background:var(--panel-2);
+    font-weight:800;font-size:14.5px;display:flex;align-items:center;gap:10px;
+  }
+  .panel > .ph .cnt{font-family:var(--cond);color:var(--amber);font-weight:700;font-size:13px}
+  .slots{padding:6px 0;min-height:60px}
+  .slot{
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:start;
+    padding:9px 14px;border-bottom:1px dashed var(--line-soft);
+  }
+  .slot:last-child{border-bottom:none}
+  .slot .nm{font-weight:700;font-size:14px;cursor:default;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .slot .tier{font-family:var(--cond);color:var(--amber);font-weight:700;margin-left:6px;font-size:12.5px}
+  .slot .pacts{grid-column:2;margin-top:2px}
+  .slot .trait{grid-column:2 / 4;font-size:12px;color:var(--ink-faint);line-height:1.6;margin-top:2px}
+  .slot .ops{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+  .stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:2px}
+  .stepper button{
+    background:none;border:none;color:var(--ink-dim);width:26px;height:26px;
+    cursor:pointer;font-size:14px;font-family:inherit;
+  }
+  .stepper button:hover{color:var(--amber)}
+  .stepper .cv{min-width:26px;text-align:center;font-family:var(--cond);font-weight:700;color:var(--ink);font-size:13px}
+  .fieldbtn{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink-dim);
+    font-size:12px;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:2px;white-space:nowrap;
+  }
+  .fieldbtn.on{color:var(--amber);border-color:var(--amber-deep);background:var(--amber-soft)}
+  .fieldbtn.bench{color:var(--steel);border-color:var(--steel)}
+  .del{background:none;border:none;color:var(--ink-faint);cursor:pointer;font-size:15px;padding:4px}
+  .del:hover{color:var(--red)}
+  .jingrui{font-size:11px;color:var(--red);border:1px solid var(--red);border-radius:2px;padding:0 5px;margin-left:6px;align-self:center}
+  .empty{padding:18px 16px;color:var(--ink-faint);font-size:13.5px}
+
+  .pills{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px;padding:10px 12px}
+  .pill{
+    display:flex;align-items:center;gap:6px;border:1px solid var(--line);
+    background:var(--panel-2);padding:5px 9px;border-radius:2px;min-width:0;
+  }
+  .pill .pn{font-weight:700;font-size:12.5px;color:var(--ink);white-space:nowrap}
+  .pill .pv{font-family:var(--cond);font-weight:700;font-size:12px;color:var(--ink-faint);white-space:nowrap}
+  .pill .pst{margin-left:auto;font-size:11px;border:1px solid var(--line);border-radius:2px;padding:0 6px;color:var(--ink-faint);white-space:nowrap}
+  .pill.good{border-color:var(--amber-deep)}
+  .pill.good .pst{color:var(--amber);border-color:var(--amber);background:var(--amber-soft)}
+  .pill.good .pv{color:var(--amber)}
+  .pill.mid{border-color:var(--steel)}
+  .pill.mid .pst{color:var(--steel);border-color:var(--steel)}
+  .pill.bad{border-color:var(--red)}
+  .pill.bad .pst{color:var(--red);border-color:var(--red);background:var(--red-soft)}
+  .sechead2{padding:8px 14px 4px;font-size:12px;color:var(--ink-faint);letter-spacing:.08em;font-family:var(--cond)}
+
+  header.hero{padding-top:24px}
+  .hero h1{font-size:24px}
+  .hero .sysline{margin-bottom:8px}
+  .hero .lede{margin-top:8px;font-size:13.5px;line-height:1.7}
+  .hero .herometa{margin-top:12px;padding:8px 14px;font-size:12.5px}
+  .slot{padding:7px 12px}
+  .slot .pacts{margin-top:0}
+  .slot .trait{display:none}
+  .slot.tr-open .trait{display:block}
+
+  .pool{max-height:none}
+  .poolgroup{padding:12px 14px 2px;font-size:12px;color:var(--amber);font-family:var(--cond);letter-spacing:.06em}
+  .poolop{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;
+    padding:8px 14px;border-bottom:1px dashed var(--line-soft);cursor:pointer;align-items:start;
+  }
+  .poolop:hover{background:var(--panel-2)}
+  .poolop .l1{display:flex;align-items:center;gap:8px;flex-wrap:wrap;grid-column:1;grid-row:1;min-width:0}
+  .poolop .nm{font-weight:700;font-size:13.5px}
+  .poolop .tier{font-family:var(--cond);color:var(--ink-faint);font-weight:700;font-size:12px}
+  .poolop .trait{grid-column:1;grid-row:2;font-size:12px;color:var(--ink-faint);line-height:1.6}
+  .poolop .add{
+    grid-column:2;grid-row:1 / 3;align-self:center;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink-dim);
+    font-size:12.5px;padding:5px 12px;cursor:pointer;font-family:inherit;border-radius:2px;white-space:nowrap;
+  }
+  .poolop .add:hover{color:var(--amber);border-color:var(--amber-deep)}
+  .poolop.in .add{color:var(--amber);border-color:var(--amber);background:var(--amber-soft);cursor:default}
+  .poolop.in{opacity:.75}
+  .hintbox{padding:10px 14px;border-top:1px solid var(--line-soft);font-size:12.5px;color:var(--ink-faint);line-height:1.7}
+  .hintbox b{color:var(--amber);font-weight:600}
+
+  .savewrap{margin:0 0 16px}
+  .savewrap summary{
+    list-style:none;cursor:pointer;padding:10px 16px;background:var(--panel-2);
+    font-weight:800;font-size:14.5px;display:flex;gap:10px;align-items:center;
+  }
+  .savewrap summary::-webkit-details-marker{display:none}
+  .savewrap summary::after{content:"+";margin-left:auto;color:var(--amber);font-family:var(--cond);font-weight:700}
+  .savewrap[open] summary::after{content:"−"}
+  .savewrap summary .cnt{font-family:var(--cond);color:var(--amber);font-weight:700;font-size:13px}
+  .saverow{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;
+    padding:9px 14px;border-bottom:1px dashed var(--line-soft);align-items:center;
+  }
+  .saverow:last-child{border-bottom:none}
+  .saverow .nm{font-weight:700;font-size:14px;color:var(--ink)}
+  .saverow .meta{font-size:12px;color:var(--ink-faint);line-height:1.5}
+  .saverow .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .btn.sm{font-size:12px;padding:4px 10px}
+  .btn.danger:hover{color:var(--red);border-color:var(--red)}
+
+  @media (max-width:1020px){
+    .build{grid-template-columns:1fr}
+    .build .lcol,.build .rcol{position:static;max-height:none;overflow:visible}
+    #pool{max-height:60vh}
+  }
+  @media (max-width:640px){
+    .poolop{grid-template-columns:1fr}
+    .poolop .add{grid-column:1;grid-row:auto;justify-self:flex-start}
+    .poolop .trait{grid-row:auto}
+  }
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <div class="brand"><span class="sys">S.W.E.E.P. // STRONGHOLD</span><b>卫戍协议·规程</b></div>
+  <ol>
+    <li><a href="index.html">模式与玩法</a></li>
+    <li><a href="pacts.html">盟约发育</a></li>
+    <li><a class="active" href="comp.html">阵容配置</a></li>
+    <li><a href="operators.html">干员图鉴</a></li>
+    <li><a href="strategies.html">策略一览</a></li>
+    <li><a href="bosses.html">假想敌</a></li>
+  </ol>
+</nav>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="sysline">SQUAD BUILDER // 阵容配置器</div>
+  <h1>阵容配置：拼一套你的盟约体系</h1>
+  <p class="lede">右侧干员池点<b>加入</b>，左侧实时计算盟约激活。规则按游戏内实现：<b>上场</b>才激活盟约（3 人激活 / 6 人质变）；<b>远见 / 奇迹 / 投资人</b>在整备区也可激活；<b>调和</b>给核心盟约激活人数 +1；<b>独行</b>只对 1 名干员生效；<b>绝技</b>按精锐（×3 同名）数计算；3 同名 = 精锐，叠层上限翻倍。当前配置自动保存，也可以命名存档多套随时切换。</p>
+</header>
+
+<div class="buildbar">
+  <span>上场 <b id="cntField">0</b>｜整备 <b id="cntBench">0</b>｜合计 <b id="cntAll">0</b></span>
+  <span>叠层引擎 ✔ <b id="cntEng">0</b> 张</span>
+  <span style="flex:1"></span>
+  <button class="btn" id="saveBtn" type="button">保存配置</button>
+  <button class="btn" id="copyBtn" type="button">复制配置文本</button>
+  <button class="btn warn" id="clearBtn" type="button">清空</button>
+  <span id="savedTip" style="color:var(--amber);display:none">已复制到剪贴板</span>
+</div>
+
+<details class="panel savewrap" id="savePanel">
+  <summary>存档管理<span class="cnt" id="saveCount"></span></summary>
+  <div class="saves" id="saves"></div>
+</details>
+
+<div class="build">
+
+  <!-- 左：阵容 + 盟约计算 -->
+  <div class="lcol">
+    <div class="panel">
+      <div class="ph">我的阵容<span class="cnt" id="slotCount"></span></div>
+      <div class="slots" id="slots"><div class="empty">空空如也——从右侧干员池点「加入」开始拼阵容。</div></div>
+    </div>
+    <div class="panel">
+      <div class="ph">盟约状态</div>
+      <div class="pstats" id="pstats"></div>
+      <div class="hintbox" id="warnbox"></div>
+    </div>
+  </div>
+
+  <!-- 右：干员池 -->
+  <div class="rcol panel">
+    <div class="ph">干员池<span class="cnt">点整行加入</span></div>
+    <div class="filters" style="border:none;border-bottom:1px solid var(--line-soft);margin:0">
+      <input type="search" id="q" placeholder="搜索干员名…" aria-label="搜索干员">
+      <span class="modeseg" id="modeseg" title="勾选多个盟约时的匹配方式：任一=并集，同时=交集">
+        <button type="button" class="fchip on" data-m="or">任一</button>
+        <button type="button" class="fchip" data-m="and">同时</button>
+      </span>
+      <span id="chips"></span>
+      <span class="flabel">触发</span><span id="tchips"></span>
+    </div>
+    <div id="pool"></div>
+    <div class="hintbox">✔ = 叠层引擎卡，◆ = 功能位（完整特质见<a href="operators.html">干员图鉴</a>，发育思路见<a href="pacts.html">盟约发育</a>）。</div>
+  </div>
+
+</div>
+
+<footer>当前配置与命名存档均保存在浏览器本地（localStorage，按打开方式隔离）。激活规则：核心盟约 3 人激活 / 6 人质变；远见、奇迹、投资人可由整备区干员激活；调和使核心盟约激活人数 +1；独行仅 1 人生效；绝技按精锐数量触发。数值源 PRTS 干员数据库 + 2026-12-02「调整 1.0.1」（2026-12-03）。</footer>
+</div>
+
+<script src="assets/data.js"></script>
+<script>
+(function(){
+  "use strict";
+  var byName = {};
+  OPS.forEach(function(o){ byName[o.n] = o; });
+  var ORDER = {Ⅰ:1,Ⅱ:2,Ⅲ:3,Ⅳ:4,Ⅴ:5,Ⅵ:6};
+  var STORE = "sg_comp_v1";
+
+  /* ---------- 状态 ---------- */
+  var comp = {}; // name -> {cnt:1-3, field:true}
+  try{
+    var saved = JSON.parse(localStorage.getItem(STORE) || "[]");
+    saved.forEach(function(s){ if(byName[s.n]) comp[s.n] = {cnt:Math.min(3,Math.max(1,s.cnt||1)), field:s.field!==false}; });
+  }catch(e){}
+
+  function save(){
+    var arr = Object.keys(comp).map(function(n){ return {n:n, cnt:comp[n].cnt, field:comp[n].field}; });
+    try{ localStorage.setItem(STORE, JSON.stringify(arr)); }catch(e){}
+  }
+
+  /* ---------- 工具 ---------- */
+  function coresOf(o){ return o.c ? o.c.split(" ").filter(Boolean) : []; }
+  function pactsOf(o){ return coresOf(o).concat(o.m ? o.m.split(" ").filter(Boolean) : []); }
+  function tierVal(t){ return ORDER[t] || 9; }
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function avHtml(n){
+    return '<span class="av sm" data-ch="' + esc(n.charAt(0)) + '">'
+      + '<img loading="lazy" alt="" src="assets/img/avatar/' + encodeURIComponent(n) + '.png" onerror="this.remove()"></span>';
+  }
+  function chip(p, hot){
+    var cls = hot ? "chip hot" : "chip";
+    if(p === "调和") cls = "chip steel";
+    return '<span class="'+cls+'">'+esc(p)+'</span>';
+  }
+  function roleTag(n){
+    if(ENGINE.has(n)) return '<span class="chip hot">✔ 引擎</span>';
+    if(FNOPS.has(n)) return '<span class="chip steel">◆ 功能</span>';
+    return "";
+  }
+
+  /* ---------- 干员池 ---------- */
+  var poolBox = document.getElementById("pool");
+  var chipsBox = document.getElementById("chips");
+  var q = document.getElementById("q");
+  var selected = [];
+
+  function renderPool(){
+    var kw = q.value.trim().toLowerCase();
+    var html = "";
+    var groups = CORE_LIST.map(function(c){ return {g:c, ops:[]}; });
+    groups.push({g:"附盟约专属", ops:[]});
+    OPS.forEach(function(o){
+      var gi = o.c ? CORE_LIST.indexOf(o.c.split(" ")[0]) : CORE_LIST.length;
+      if(gi === -1) gi = CORE_LIST.length;
+      groups[gi].ops.push(o);
+    });
+    groups.forEach(function(gr){
+      var list = gr.ops.filter(function(o){
+        var tags = pactsOf(o);
+        var okP;
+        if(selected.length === 0) okP = true;
+        else if(fmode === "and") okP = selected.every(function(s){ return tags.indexOf(s) !== -1; });
+        else okP = tags.some(function(p){ return selected.indexOf(p) !== -1; });
+        var tg = trigOf(o.tr);
+        var okT = tsel.length === 0 || tsel.indexOf(tg) !== -1;
+        var okQ = !kw || o.n.toLowerCase().indexOf(kw) !== -1;
+        return okP && okQ && okT;
+      }).sort(function(a,b){ return tierVal(a.t) - tierVal(b.t); });
+      if(!list.length) return;
+      html += '<div class="poolgroup">'+esc(gr.g)+'</div>';
+      list.forEach(function(o){
+        var isIn = !!comp[o.n];
+        var cores = coresOf(o);
+        html += '<div class="poolop'+(isIn?' in':'')+'" data-n="'+esc(o.n)+'">'
+          + '<div class="l1">'+avHtml(o.n)+'<span class="nm">'+esc(o.n)+'</span><span class="tier">'+o.t+'</span>'
+          + pactsOf(o).map(function(p){ return chip(p, cores.indexOf(p) !== -1); }).join("") + roleTag(o.n) + '</div>'
+          + '<div class="trait">'+esc(o.tr)+'</div>'
+          + '<button class="add" type="button">'+(isIn ? "已加入" : "＋ 加入")+'</button>'
+          + '</div>';
+      });
+    });
+    poolBox.innerHTML = html || (fmode === "and" && selected.length
+      ? '<div class="empty">没有干员同时具备所选的全部盟约——切回「任一」可看并集。</div>'
+      : '<div class="empty">没有匹配的干员——试试放宽盟约或触发条件。</div>');
+  }
+
+  chipsBox.parentNode && (function(){
+    var all = CORE_LIST.concat(Object.keys(MINORS));
+    all.forEach(function(p){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "fchip"; b.textContent = p;
+      b.addEventListener("click", function(){
+        var i = selected.indexOf(p);
+        if(i === -1){ selected.push(p); b.classList.add("on"); }
+        else { selected.splice(i,1); b.classList.remove("on"); }
+        renderPool();
+      });
+      chipsBox.appendChild(b);
+    });
+  })();
+  q.addEventListener("input", renderPool);
+
+  var tsel = [];
+  var tchipsBox = document.getElementById("tchips");
+  TRIGS.forEach(function(t){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "fchip"; b.textContent = t;
+    b.title = {  "获得时":"买入干员的瞬间触发（配投资人可×2/×3）"
+               , "休整期":"休整期开始/结束时触发（回合内自动结算）"
+               , "战斗":"战斗中触发（开技能/部署/击倒等）"
+               , "刷新":"刷新商店时触发"
+               , "售出时":"卖出干员时触发"
+               , "特殊":"特异化等特殊机制"
+               , "常驻":"无触发条件，购买价格/面板类" }[t] || "";
+    b.addEventListener("click", function(){
+      var i = tsel.indexOf(t);
+      if(i === -1){ tsel.push(t); b.classList.add("on"); }
+      else { tsel.splice(i,1); b.classList.remove("on"); }
+      renderPool();
+    });
+    tchipsBox.appendChild(b);
+  });
+
+  var fmode = "or";
+  try{ if(localStorage.getItem("sg_fmode") === "and") fmode = "and"; }catch(e){}
+  var seg = document.getElementById("modeseg");
+  function setMode(m){
+    fmode = m;
+    seg.querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.m === m); });
+    try{ localStorage.setItem("sg_fmode", m); }catch(e){}
+    renderPool();
+  }
+  seg.addEventListener("click", function(ev){
+    var b = ev.target.closest("button[data-m]");
+    if(b && b.dataset.m !== fmode) setMode(b.dataset.m);
+  });
+  seg.querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.m === fmode); });
+  poolBox.addEventListener("click", function(ev){
+    var row = ev.target.closest(".poolop");
+    if(!row || ev.target.classList.contains("add") && row.classList.contains("in")) return;
+    var n = row.dataset.n;
+    if(!comp[n]) addOp(n);
+  });
+
+  /* ---------- 阵容操作 ---------- */
+  function addOp(n){
+    if(comp[n]) { comp[n].cnt = Math.min(3, comp[n].cnt + 1); }
+    else comp[n] = {cnt:1, field:true};
+    save(); renderAll();
+  }
+  function setCnt(n, d){
+    var it = comp[n]; if(!it) return;
+    it.cnt = Math.min(3, Math.max(1, it.cnt + d));
+    save(); renderAll();
+  }
+  function toggleField(n){ comp[n].field = !comp[n].field; save(); renderAll(); }
+  function removeOp(n){ delete comp[n]; save(); renderAll(); }
+
+  document.getElementById("clearBtn").addEventListener("click", function(){
+    if(!Object.keys(comp).length) return;
+    if(confirm("清空当前配置？")){ comp = {}; save(); renderAll(); }
+  });
+  var tipTimer = null;
+  function showTip(msg){
+    var tip = document.getElementById("savedTip");
+    tip.textContent = msg;
+    tip.style.display = "inline";
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(function(){ tip.style.display = "none"; }, 1800);
+  }
+
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    var t = exportText();
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(function(){ showTip("已复制到剪贴板"); }, function(){ fallbackCopy(t); showTip("已复制到剪贴板"); });
+    } else { fallbackCopy(t); showTip("已复制到剪贴板"); }
+  });
+  function fallbackCopy(t){
+    var ta = document.createElement("textarea");
+    ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); }catch(e){}
+    document.body.removeChild(ta);
+  }
+
+  /* ---------- 存档管理 ---------- */
+  var SAVEKEY = "sg_comp_saves_v1";
+  function loadSaves(){ try{ return JSON.parse(localStorage.getItem(SAVEKEY) || "[]"); }catch(e){ return []; } }
+  function persistSaves(s){ try{ localStorage.setItem(SAVEKEY, JSON.stringify(s)); }catch(e){} }
+  function snapshot(){ return Object.keys(comp).map(function(n){ return {n:n, cnt:comp[n].cnt, field:comp[n].field}; }); }
+  function fmtTs(ts){
+    var d = new Date(ts), p = function(x){ return (x < 10 ? "0" : "") + x; };
+    return (d.getMonth() + 1) + "月" + p(d.getDate()) + "日 " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function compMeta(data){
+    var f = data.filter(function(x){ return x.field !== false; }).length;
+    var eng = 0;
+    data.forEach(function(x){ if(ENGINE.has(x.n)) eng += x.cnt; });
+    return data.length + " 名｜上场 " + f + "｜引擎 ✔ " + eng + " 张";
+  }
+  function renderSaves(){
+    var saves = loadSaves();
+    document.getElementById("saveCount").textContent = saves.length ? "（" + saves.length + "）" : "";
+    var box = document.getElementById("saves");
+    if(!saves.length){
+      box.innerHTML = '<div class="empty">还没有存档——配好后点上方「保存配置」命名保存。</div>';
+      return;
+    }
+    box.innerHTML = saves.map(function(s, i){
+      return '<div class="saverow" data-i="' + i + '">'
+        + '<div><div class="nm">' + esc(s.name) + '</div>'
+        + '<div class="meta">' + compMeta(s.data) + '｜' + fmtTs(s.ts) + '</div></div>'
+        + '<div class="acts">'
+        + '<button class="btn sm" type="button" data-act="load">载入</button>'
+        + '<button class="btn sm" type="button" data-act="over">覆盖为当前</button>'
+        + '<button class="btn sm danger" type="button" data-act="del">删除</button>'
+        + '</div></div>';
+    }).join("");
+  }
+  document.getElementById("saves").addEventListener("click", function(ev){
+    var btn = ev.target.closest("[data-act]");
+    if(!btn) return;
+    var row = btn.closest(".saverow"); if(!row) return;
+    var i = +row.dataset.i, saves = loadSaves();
+    if(!saves[i]) return;
+    var rec = saves[i];
+    if(btn.dataset.act === "load"){
+      if(Object.keys(comp).length && !confirm("载入「" + rec.name + "」将替换当前配置，继续？")) return;
+      comp = {};
+      rec.data.forEach(function(s){
+        if(byName[s.n]) comp[s.n] = {cnt:Math.min(3, Math.max(1, s.cnt || 1)), field:s.field !== false};
+      });
+      save(); renderAll(); showTip("已载入「" + rec.name + "」");
+    } else if(btn.dataset.act === "over"){
+      if(!Object.keys(comp).length){ showTip("当前配置为空"); return; }
+      if(!confirm("将当前配置覆盖到「" + rec.name + "」？")) return;
+      rec.ts = Date.now(); rec.data = snapshot();
+      persistSaves(saves); renderSaves(); showTip("已覆盖「" + rec.name + "」");
+    } else if(btn.dataset.act === "del"){
+      if(!confirm("删除存档「" + rec.name + "」？")) return;
+      saves.splice(i, 1);
+      persistSaves(saves); renderSaves(); showTip("已删除");
+    }
+  });
+  document.getElementById("saveBtn").addEventListener("click", function(){
+    if(!Object.keys(comp).length){ showTip("当前配置为空，先加几名干员"); return; }
+    var saves = loadSaves();
+    var def = saves.length ? saves[saves.length - 1].name : "配置 " + fmtTs(Date.now());
+    var name = prompt("存档名称：", def);
+    if(name === null) return;
+    name = name.trim() || def;
+    var idx = -1;
+    for(var i = 0; i < saves.length; i++){ if(saves[i].name === name){ idx = i; break; } }
+    if(idx !== -1 && !confirm("「" + name + "」已存在，覆盖该存档？")) return;
+    var rec = {name:name, ts:Date.now(), data:snapshot()};
+    if(idx !== -1) saves[idx] = rec; else saves.push(rec);
+    persistSaves(saves); renderSaves();
+    document.getElementById("savePanel").open = true;
+    showTip("已保存「" + name + "」");
+  });
+  function exportText(){
+    var lines = ["【卫戍协议·规程 阵容配置】"];
+    var f = [], b = [];
+    Object.keys(comp).forEach(function(n){
+      var it = comp[n], o = byName[n];
+      var s = n + "×" + it.cnt + (it.cnt === 3 ? "(精锐)" : "");
+      (it.field ? f : b).push(s);
+    });
+    if(f.length) lines.push("上场(" + f.length + ")：" + f.join("、"));
+    if(b.length) lines.push("整备(" + b.length + ")：" + b.join("、"));
+    lines.push("");
+    CORE_LIST.forEach(function(c){
+      var st = coreState(c);
+      if(st.count) lines.push("核心·" + c + "：" + st.count + "名 " + st.label);
+    });
+    Object.keys(MINORS).forEach(function(m){
+      var st = minorState(m);
+      if(st.count) lines.push("附·" + m + "：" + st.count + "名 " + st.label);
+    });
+    return lines.join("\n");
+  }
+
+  /* ---------- 盟约计算 ---------- */
+  function fielded(){ return Object.keys(comp).filter(function(n){ return comp[n].field; }); }
+  function benched(){ return Object.keys(comp).filter(function(n){ return !comp[n].field; }); }
+  function hasTiaohHe(){
+    return fielded().some(function(n){
+      var o = byName[n]; return o && pactsOf(o).indexOf("调和") !== -1;
+    });
+  }
+  function coreState(c){
+    var names = fielded().filter(function(n){ return coresOf(byName[n]).indexOf(c) !== -1; });
+    var count = names.length;
+    var boosted = count + (hasTiaohHe() ? 1 : 0);
+    var label, cls;
+    if(count >= 6){ label = "质变"; cls = "good"; }
+    else if(boosted >= 3){ label = "激活"; cls = count < 3 ? "mid" : "good"; }
+    else { label = "未激活"; cls = ""; }
+    return {count:count, label:label, cls:cls, boosted:boosted};
+  }
+  function minorState(m){
+    var meta = MINORS[m];
+    var names = fielded().filter(function(n){ return pactsOf(byName[n]).indexOf(m) !== -1; });
+    if(meta.bench){
+      benched().forEach(function(n){
+        if(pactsOf(byName[n]).indexOf(m) !== -1 && names.indexOf(n) === -1) names.push(n);
+      });
+    }
+    var count = names.length;
+    if(m === "独行"){
+      if(count >= 2) return {count:count, label:"失效", cls:"bad", note:"2 名以上独行失效"};
+      if(count === 1) return {count:count, label:"激活", cls:"good"};
+      return {count:count, label:"—", cls:""};
+    }
+    if(m === "绝技"){
+      var jr = fielded().filter(function(n){ return comp[n].cnt >= 3; }).length;
+      var st2 = jr >= meta.need ? "激活" : "未激活";
+      return {count:jr, label:st2, cls:st2 === "激活" ? "good" : ""};
+    }
+    var label = count >= meta.need ? "激活" : "未激活";
+    if(m === "投资人" && count >= 3) label = "激活（×2）";
+    return {count:count, label:label, cls:count >= meta.need ? "good" : "", note:meta.note};
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderLineup(){
+    var box = document.getElementById("slots");
+    var names = Object.keys(comp).sort(function(a,b){
+      var oa = byName[a], ob = byName[b];
+      var ga = oa.c ? CORE_LIST.indexOf(oa.c) : 99, gb = ob.c ? CORE_LIST.indexOf(ob.c) : 99;
+      return ga - gb || tierVal(oa.t) - tierVal(ob.t) || a.localeCompare(b);
+    });
+    if(!names.length){
+      box.innerHTML = '<div class="empty">空空如也——从右侧干员池点「加入」开始拼阵容。</div>';
+    } else {
+      box.innerHTML = names.map(function(n){
+        var it = comp[n], o = byName[n];
+        return '<div class="slot" data-n="'+esc(n)+'">'
+          + '<div class="ops">'
+          +   '<div class="stepper"><button type="button" data-act="dec">−</button><span class="cv">×'+it.cnt+'</span><button type="button" data-act="inc">＋</button></div>'
+          +   (it.cnt === 3 ? '<span class="jingrui">精锐</span>' : '')
+          +   '<button class="fieldbtn'+(it.field ? ' on' : ' bench')+'" type="button" data-act="field">'+(it.field ? "上场" : "整备")+'</button>'
+          +   '<button class="del" type="button" data-act="del" title="移除">✕</button>'
+          + '</div>'
+          + '<div class="nm" title="'+esc(o.tr)+'">'+avHtml(o.n)+esc(o.n)+'<span class="tier">'+o.t+'</span>'+roleTag(o.n)+'</div>'
+          + '<div class="pacts">'+pactsOf(o).map(function(p){ return chip(p, coresOf(o).indexOf(p) !== -1); }).join("")+'</div>'
+          + '<div class="trait">'+esc(o.tr)+'</div>'
+          + '</div>';
+      }).join("");
+    }
+    var f = fielded().length, b = benched();
+    document.getElementById("cntField").textContent = f;
+    document.getElementById("cntBench").textContent = b.length;
+    document.getElementById("cntAll").textContent = names.length;
+    document.getElementById("slotCount").textContent = names.length ? names.length + " 名" : "";
+    var eng = 0;
+    names.forEach(function(n){ if(ENGINE.has(n)) eng += comp[n].cnt; });
+    document.getElementById("cntEng").textContent = eng;
+  }
+
+  document.getElementById("slots").addEventListener("click", function(ev){
+    var nm = ev.target.closest(".nm");
+    if(nm){ var sl0 = nm.closest(".slot"); if(sl0) sl0.classList.toggle("tr-open"); return; }
+    var btn = ev.target.closest("[data-act]");
+    if(!btn) return;
+    var slot = btn.closest(".slot"); if(!slot) return;
+    var n = slot.dataset.n, act = btn.dataset.act;
+    if(act === "inc") setCnt(n, 1);
+    else if(act === "dec") setCnt(n, -1);
+    else if(act === "field") toggleField(n);
+    else if(act === "del") removeOp(n);
+  });
+
+  function renderPacts(){
+    var html = '<div class="sechead2">核心盟约 — 3人激活 / 6人质变</div><div class="pills">';
+    CORE_LIST.forEach(function(c){
+      var st = coreState(c);
+      var cls = st.cls === "good" ? "good" : st.cls === "mid" ? "mid" : "";
+      var decisive = st.count < 3 && st.boosted >= 3;
+      var pv = st.count + "名" + (decisive ? "+1" : "");
+      html += '<div class="pill ' + cls + '" title="' + esc(c + '：' + CORE_EFFECT[c] + '｜当前 ' + st.count + ' 名（3 激活 / 6 质变' + (decisive ? '；调和+1 已计入' : '') + '）') + '">'
+        + '<img class="picon" src="assets/img/pact/' + encodeURIComponent(c) + '.png" onerror="this.remove()" alt="">'
+        + '<span class="pn">' + esc(c) + '</span><span class="pv">' + pv + '</span><span class="pst">' + esc(st.label) + '</span></div>';
+    });
+    html += '</div><div class="sechead2">附盟约 — 达到激活人数即生效</div><div class="pills">';
+    Object.keys(MINORS).forEach(function(m){
+      var st = minorState(m);
+      var meta = MINORS[m];
+      var cls = st.cls === "good" ? "good" : st.cls === "bad" ? "bad" : "";
+      html += '<div class="pill ' + cls + '" title="' + esc(m + '：' + meta.note + '｜激活需 ' + meta.need + ' 人' + (meta.bench ? '（整备区可计）' : '') + '｜当前 ' + st.count + ' 名') + '">'
+        + '<img class="picon" src="assets/img/pact/' + encodeURIComponent(m) + '.png" onerror="this.remove()" alt="">'
+        + '<span class="pn">' + esc(m) + '</span><span class="pv">' + st.count + '名</span><span class="pst">' + esc(st.label) + '</span></div>';
+    });
+    html += '</div>';
+    document.getElementById("pstats").innerHTML = html;
+
+    var warns = [];
+    if(fielded().length > 8) warns.push("上场 " + fielded().length + " 名超过初始部署位（8）——超出部分会待机，记得安排轮换或腾位机制。");
+    var du = fielded().filter(function(n){ return pactsOf(byName[n]).indexOf("独行") !== -1; }).length;
+    if(du >= 2) warns.push("独行干员有 " + du + " 名在场上——独行 2 人以上时效果失效，撤到整备区一个。");
+    var noAct = CORE_LIST.filter(function(c){ return coreState(c).boosted >= 3; });
+    if(!noAct.length && fielded().length) warns.push("还没有任何核心盟约达到激活人数（3 人）——先凑齐一个再考虑铺开。");
+    document.getElementById("warnbox").innerHTML = warns.length
+      ? warns.map(function(w){ return "⚠ " + esc(w); }).join("<br>")
+      : "无异常。上层为实时计算：上场才激活核心盟约；远见/奇迹/投资人整备区可激活；调和 +1 人数。";
+  }
+
+  function renderAll(){ renderLineup(); renderPacts(); renderPool(); }
+
+  renderAll();
+  renderSaves();
+})();
+</script>
+</body>
+</html>

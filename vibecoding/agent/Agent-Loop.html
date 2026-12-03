@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent 循环 · ReAct 与 Function Calling</title>
+<style>
+  
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: "Cascadia Code", Consolas, "Microsoft YaHei", monospace;
+    padding: 24px; line-height: 1.6;
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .sub { color: var(--dim); font-size: 14.5px; margin-bottom: 20px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; margin-bottom: 14px; }
+  .nav a { color: var(--dim); text-decoration: none; border-bottom: 1px solid var(--border); padding-bottom: 1px; }
+  .nav a:hover { color: var(--user); }
+  .nav a.on { color: var(--accent); border-bottom-color: var(--accent); }
+  .note { font-size: 14px; color: var(--dim); border-left: 3px solid var(--border); padding: 6px 10px; margin-top: 10px; }
+  .layout { display: flex; gap: 24px; flex-wrap: wrap; }
+  .col { flex: 1 1 480px; min-width: 420px; }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px; margin-bottom: 16px;
+  }
+  .panel h2 { font-size: 15.5px; color: var(--dim); font-weight: normal; margin-bottom: 12px; }
+
+  /* ---- 控制区 ---- */
+  .taskinput { display: flex; gap: 8px; margin-bottom: 12px; }
+  .taskinput input {
+    flex: 1; background: var(--panel2, #0d1117); border: 1px solid var(--border);
+    color: var(--fg); padding: 8px 12px; border-radius: 6px; font: inherit; font-size: 14.5px;
+  }
+  .taskinput input:focus { outline: none; border-color: var(--user); }
+  button {
+    background: color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22)); color: var(--fg); border: 1px solid var(--border);
+    padding: 8px 16px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 14.5px;
+  }
+  button:hover { border-color: var(--dim); }
+  button.primary { background: var(--user, var(--link, var(--blue, #58a6ff))); border-color: var(--user, var(--link, var(--blue, #58a6ff))); }
+  button.primary:hover { background: var(--user, var(--link, var(--blue, #58a6ff))); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .speed { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
+  .speed > .lbl { white-space: nowrap; }
+  .speed input { accent-color: var(--accent); }
+  .mode { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .mode button.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel, #161b22)); }
+
+  /* ---- 流程图 ---- */
+  .flow { display: flex; flex-direction: column; gap: 0; align-items: stretch; }
+  .node {
+    border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 14px;
+    font-size: 14.5px; background: var(--panel2, #0d1117); transition: all .3s; position: relative;
+  }
+  .node .ttl { font-weight: bold; }
+  .node .dsc { color: var(--dim); font-size: 13px; }
+  .node.user   { border-left: 3px solid var(--user); }
+  .node.model  { border-left: 3px solid var(--model); }
+  .node.parse  { border-left: 3px solid var(--accent); }
+  .node.tool   { border-left: 3px solid var(--tool); }
+  .node.end    { border-left: 3px solid var(--dim, #8b949e); }
+  .node.active { border-color: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent); transform: scale(1.02); }
+  .node.done   { opacity: .55; }
+  .arrow {
+    text-align: center; color: var(--dim); font-size: 17.5px; padding: 2px 0;
+    transition: color .3s;
+  }
+  .arrow.active { color: var(--accent); }
+  .loopback {
+    border: 1.5px dashed var(--border); border-left: none; border-radius: 0 8px 8px 0;
+    margin: 4px 0 4px 28px; padding: 4px 10px; font-size: 13px; color: var(--dim);
+    text-align: center; transition: all .3s;
+  }
+  .loopback.active { border-color: var(--tool); color: var(--tool); }
+
+  /* ---- 对话轨迹 ---- */
+  .trace { max-height: 480px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .msg { border-radius: 8px; padding: 10px 14px; font-size: 14.5px; border: 1px solid var(--border); animation: slidein .3s; }
+  @keyframes slidein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+  .msg .who { font-size: 12px; letter-spacing: 1px; margin-bottom: 4px; }
+  .msg.u { border-left: 3px solid var(--user); }
+  .msg.u .who { color: var(--user); }
+  .msg.a { border-left: 3px solid var(--model); }
+  .msg.a .who { color: var(--model); }
+  .msg.r { border-left: 3px solid var(--tool); background: color-mix(in srgb, var(--tool, #3fb950) 6%, transparent); }
+  .msg.r .who { color: var(--tool); }
+  .msg.fin { border-left: 3px solid var(--accent); }
+  .msg.fin .who { color: var(--accent); }
+  .msg pre { white-space: pre-wrap; word-break: break-all; font-size: 14px; }
+  .msg .json { color: var(--user, #79c0ff); }
+  .counter { font-size: 13px; color: var(--dim); text-align: right; margin-top: 8px; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; }
+  th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+  th { color: var(--dim); font-weight: normal; background: var(--panel2, #0d1117); }
+  td.k { color: var(--user, #79c0ff); white-space: nowrap; }
+</style>
+  <style>
+  /* readability pass */
+  body { font-size: 18px; }
+  .nav, .nav a { font-size: 16.5px !important; }
+  .sub { font-size: 17.5px !important; }
+  .panel h2 { font-size: 17.5px !important; }
+  .card .no { font-size: 16.5px !important; font-weight: 700; }
+  .card .lead, .note { font-size: 16px !important; }
+  table { font-size: 16px !important; }
+  </style>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/taste.css">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<script src="../assets/theme.js"></script>
+<link rel="stylesheet" href="../assets/theme.css">
+</head>
+<body>
+<h1>⭕ Agent 循环 —— 同一个骨架，两种写法</h1>
+<p class="sub">Agent = LLM + 工具 + 循环。骨架不变，变的是「模型怎么表达要调用工具」：<b>Function Calling</b> 用结构化字段 <code>tool_calls</code>，<b>ReAct</b> 用自然语言 <code>Thought / Action</code>。上方按钮切换，两条路径的循环、计数、消息增长完全一致。</p>
+
+<div class="layout">
+  <div class="col">
+    <div class="panel">
+      <h2>控制台</h2>
+      <div class="mode">
+        <button id="mTool" class="on" onclick="setMode('tool')">Function Calling（结构化）</button>
+        <button id="mReact" onclick="setMode('react')">ReAct（文本协议）</button>
+      </div>
+      <div class="taskinput">
+        <input id="task" value="帮我看看这个项目是干嘛的，入口在哪？">
+        <button class="primary" id="btnRun" onclick="run()">▶ 开始演示</button>
+        <button id="btnReset" onclick="reset()">↺ 重置</button>
+      </div>
+      <div class="speed">
+        <span class="lbl">节奏</span> <input type="range" id="speed" min="1" max="10" value="6" style="width:140px">
+        <span id="speedLabel">中速</span>
+        <span style="margin-left:16px">轮数上限 <b style="color:var(--accent)">MAX_TURNS = 10</b>（防失控的保险丝）</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>循环结构（右侧消息如何流动）</h2>
+      <div class="flow">
+        <div class="node user" id="n0">
+          <div class="ttl">1 用户任务</div>
+          <div class="dsc">"帮我看看这个项目…" —— 任务只发一次；之后每一轮的工具结果也各自占一条消息</div>
+        </div>
+        <div class="arrow" id="a1">↓</div>
+        <div class="node model" id="n1">
+          <div class="ttl">2 LLM 思考 <span style="color:var(--dim);font-weight:normal">callLLM(messages)</span></div>
+          <div class="dsc">把全部历史喂给它，流式拿回输出</div>
+        </div>
+        <div class="arrow" id="a2">↓</div>
+        <div class="node parse" id="n2">
+          <div class="ttl" id="n2t">3 检查：assistant 消息里有没有 tool_calls？</div>
+          <div class="dsc" id="n2d">tool_calls 是 JSON 字段，不是自然语言里的一行 JSON —— 直接读 message.tool_calls[]</div>
+        </div>
+        <div class="arrow" id="a3">↓</div>
+        <div class="node tool" id="n4" style="display:none">
+          <div class="ttl">4 本地执行工具 <span style="color:var(--dim);font-weight:normal">TOOLS[name].run(args)</span></div>
+          <div class="dsc">list_dir / read_file / write_file / run_command —— 这一步完全在你的进程里跑，模型碰不到你的机器</div>
+        </div>
+        <div class="loopback" id="lb" style="display:none">结果包成 role:"tool" 消息（带 tool_call_id）追加进 messages ── 回到 2 再问模型</div>
+        <div class="node end" id="n5" style="display:none">
+          <div class="ttl">✔ 最终回答</div>
+          <div class="dsc" id="n5d">没有 tool_calls 了 = 模型认为信息够了，输出最终答案，循环结束</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>messages 数组随循环生长（这就是 Agent 的"记忆"）</h2>
+      <table>
+        <tr><th>#</th><th>role</th><th>内容</th><th>谁写入</th></tr>
+        <tbody id="tbl">
+        <tr><td>0</td><td class="k">system</td><td>系统提示词 + tools 声明（JSON Schema）</td><td>你（写死）</td></tr>
+        <tr><td>1</td><td class="k">user</td><td>任务描述</td><td>用户</td></tr>
+        <tr><td>2</td><td class="k">assistant</td><td>content: null · tool_calls: [{id:"call_1", function:{name:"list_dir", arguments:"{\"path\":\".\"}"}}]</td><td>模型</td></tr>
+        <tr><td>3</td><td class="k">tool</td><td>{tool_call_id:"call_1", content:"目录: agent.mjs, tools.mjs, …"}</td><td>你的代码</td></tr>
+        <tr><td>4</td><td class="k">assistant</td><td>tool_calls: [{id:"call_2", function:{name:"read_file", arguments:"{\"path\":\"README.md\"}"}}]</td><td>模型</td></tr>
+        <tr><td>5</td><td class="k">tool</td><td>{tool_call_id:"call_2", content:"（README 1200 字…）"}</td><td>你的代码</td></tr>
+        <tr><td>…</td><td class="k">…</td><td>每轮 +2 条（assistant + tool），越来越长</td><td>…</td></tr>
+        <tr><td>N</td><td class="k">assistant</td><td>content: 最终回答 · 无 tool_calls · finish_reason:"stop"</td><td>模型</td></tr>
+        </tbody>
+      </table>
+      <div class="note" id="note">
+        <b>别和 Anthropic 混着写</b>：OpenAI 的工具结果是独立的 <code>role:"tool"</code> + <code>tool_call_id</code>；
+        Anthropic 则把结果放进 <b>user</b> 消息的 <code>tool_result</code> 块。两套报文的角色和字段名都不一样。
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="panel">
+      <h2>对话轨迹（messages 的实际内容）</h2>
+      <div class="trace" id="trace"></div>
+      <div class="counter" id="counter"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let running = false;
+let mode = 'tool';
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const pace = () => 1050 - (+document.getElementById('speed').value) * 95;
+
+function esc(s){ const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// 两种写法共用同一个循环，只换「模型怎么表达要调工具」
+const TBL_TOOL = document.getElementById('tbl').innerHTML;
+const NOTE_TOOL = document.getElementById('note').innerHTML;
+const TBL_REACT = [
+  ['0','system','系统提示词 + 工具说明（纯文字，没有 JSON Schema）','你（写死）'],
+  ['1','user','任务描述','用户'],
+  ['2','assistant','Thought: 先看目录结构<br>Action: list_dir<br>Action Input: {"path":"."}','模型'],
+  ['3','user','Observation: 目录: agent.mjs, tools.mjs, …','你的代码'],
+  ['4','assistant','Thought: 读 README 看入口<br>Action: read_file<br>Action Input: {"path":"README.md"}','模型'],
+  ['5','user','Observation: （README 1200 字…）','你的代码'],
+  ['…','…','每轮 +2 条（assistant 文本 + user Observation），越来越长','…'],
+  ['N','assistant','Thought: 信息够了<br>Final Answer: 这是一个终端 AI 网关项目…','模型'],
+].map(r => '<tr><td>' + r[0] + '</td><td class="k">' + r[1] + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td></tr>').join('');
+
+const NOTE_REACT = '<b>ReAct 不是协议字段</b>：模型只是输出一段文本，你的代码用正则抓 <code>Action:</code> / <code>Action Input:</code>，再把执行结果拼成 <code>Observation:</code> 塞进一条 <b>user</b> 消息。换个模型或改一句提示词，格式就可能跑偏 —— 这正是 function calling 要解决的问题。';
+
+function setMode(m) {
+  if (running) return;
+  mode = m;
+  document.getElementById('mTool').classList.toggle('on', m === 'tool');
+  document.getElementById('mReact').classList.toggle('on', m === 'react');
+  document.getElementById('tbl').innerHTML = m === 'tool' ? TBL_TOOL : TBL_REACT;
+  document.getElementById('note').innerHTML = m === 'tool' ? NOTE_TOOL : NOTE_REACT;
+  document.getElementById('n2t').textContent = m === 'tool'
+    ? '3 检查：assistant 消息里有没有 tool_calls？'
+    : '3 检查：输出文本里有没有 Action:？';
+  document.getElementById('n2d').textContent = m === 'tool'
+    ? 'tool_calls 是 JSON 字段，不是自然语言里的一行 JSON —— 直接读 message.tool_calls[]'
+    : '不是字段，是自然语言 —— 用正则抓 Thought / Action / Action Input；抓不到就当最终答案';
+  document.getElementById('n5d').textContent = m === 'tool'
+    ? '没有 tool_calls 了 = 模型认为信息够了，输出最终答案，循环结束'
+    : '没有 Action 了 = 模型给了 Final Answer，循环结束';
+  document.getElementById('lb').textContent = m === 'tool'
+    ? '结果包成 role:"tool" 消息（带 tool_call_id）追加进 messages ── 回到 2 再问模型'
+    : 'Observation 拼成 user 消息追加进 messages ── 回到 2 再问模型';
+  reset();
+}
+
+function addMsg(cls, who, html) {
+  const t = document.getElementById('trace');
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.innerHTML = `<div class="who">${who}</div><pre>${html}</pre>`;
+  t.appendChild(d);
+  t.scrollTop = t.scrollHeight;
+  return d;
+}
+
+function setActive(...ids) {
+  document.querySelectorAll('.node,.arrow,.loopback').forEach(e => e.classList.remove('active'));
+  ids.forEach(id => {
+    const e = document.getElementById(id);
+    if (e) { e.style.display = ''; e.classList.add('active'); }
+  });
+}
+function markDone(...ids) { ids.forEach(id => document.getElementById(id)?.classList.add('done')); }
+function finishNode(id) {
+  const e = document.getElementById(id);
+  e.style.display = ''; e.classList.remove('active');
+}
+
+async function run() {
+  if (running) return;
+  if (mode === 'react') { await runReact(); return; }
+  running = true;
+  document.getElementById('btnRun').disabled = true;
+  reset(false);
+
+  const task = document.getElementById('task').value || '帮我看看这个项目';
+
+  // 1 user
+  setActive('n0','a1');
+  addMsg('u','USER · 任务', esc(task));
+  await sleep(pace()*1.2);
+
+  // 2 model turn 1
+  setActive('n1','a2');
+  await sleep(pace());
+  setActive('n2','a3');
+  await sleep(pace()*0.8);
+  setActive('n4');
+  addMsg('a','ASSISTANT · 第 1 轮','它想先看目录结构，返回一个结构化 tool_call（content 为 null）：<br><span class="json">tool_calls: [{ id:"call_1", type:"function", function:{ name:"list_dir", arguments:"{\\"path\\":\\".\\"}" } }]</span>');
+  await sleep(pace());
+  addMsg('r','TOOL 消息 · 你的代码执行后回填','{ "role":"tool", "tool_call_id":"call_1", "content":"目录: agent.mjs, tools.mjs, package.json, README.md, src/" }');
+  document.getElementById('lb').style.display='';
+  document.getElementById('lb').classList.add('active');
+  await sleep(pace()*1.3);
+  markDone('n4'); markDone('n0');
+
+  // 3 model turn 2
+  setActive('n1');
+  await sleep(pace());
+  setActive('n2');
+  await sleep(pace()*0.8);
+  setActive('n4');
+  addMsg('a','ASSISTANT · 第 2 轮','看到 README.md，决定读它：<br><span class="json">tool_calls: [{ id:"call_2", type:"function", function:{ name:"read_file", arguments:"{\\"path\\":\\"README.md\\"}" } }]</span>');
+  await sleep(pace());
+  addMsg('r','TOOL 消息','{ "role":"tool", "tool_call_id":"call_2", "content":"（README 1200 字…被截断到 4000 字符上限）" }');
+  document.getElementById('lb').classList.add('active');
+  await sleep(pace()*1.3);
+  markDone('n4'); markDone('n1');
+
+  // 4 final answer
+  setActive('n1');
+  await sleep(pace());
+  setActive('n2');
+  await sleep(pace()*0.8);
+  finishNode('n5');
+  addMsg('fin','ASSISTANT · 最终回答','这一轮没有 tool_calls（finish_reason = "stop"）→ 循环结束。<br>"这是一个终端 AI 网关项目，入口是 src/main.mjs…"<br><span style="color:var(--dim)">—— 你要写的就是"检查 tool_calls → 有就执行并回填 → 没有就收工"的那段循环。</span>');
+  document.getElementById('counter').textContent = '本次任务：2 次工具调用 · 3 次 LLM 请求 · 7 条消息（含 system）';
+  document.querySelectorAll('.node,.arrow').forEach(e => e.classList.remove('active'));
+  document.getElementById('btnRun').disabled = false;
+  running = false;
+}
+
+async function runReact() {
+  if (running) return;
+  running = true;
+  document.getElementById('btnRun').disabled = true;
+  reset(false);
+
+  const task = document.getElementById('task').value || '帮我看看这个项目';
+
+  // 1 user
+  setActive('n0','a1');
+  addMsg('u','USER · 任务', esc(task));
+  await sleep(pace()*1.2);
+
+  // 2 model turn 1
+  setActive('n1','a2');
+  await sleep(pace());
+  setActive('n2','a3');
+  await sleep(pace()*0.8);
+  setActive('n4');
+  addMsg('a','ASSISTANT · 第 1 轮（纯文本）','Thought: 先看看目录结构<br>Action: list_dir<br>Action Input: {"path": "."}<br><span style="color:var(--dim)">—— 没有任何 JSON 字段，就是一段自然语言</span>');
+  await sleep(pace());
+  addMsg('r','OBSERVATION · 写成 user 消息','正则抓到 Action = list_dir、Action Input = {"path":"."}，执行后回填：<br>Observation: 目录: agent.mjs, tools.mjs, package.json, README.md, src/');
+  document.getElementById('lb').style.display='';
+  document.getElementById('lb').classList.add('active');
+  await sleep(pace()*1.3);
+  markDone('n4'); markDone('n0');
+
+  // 3 model turn 2
+  setActive('n1');
+  await sleep(pace());
+  setActive('n2');
+  await sleep(pace()*0.8);
+  setActive('n4');
+  addMsg('a','ASSISTANT · 第 2 轮（纯文本）','Thought: 有 README.md，读一下看入口<br>Action: read_file<br>Action Input: {"path": "README.md"}');
+  await sleep(pace());
+  addMsg('r','OBSERVATION · 写成 user 消息','Observation: （README 1200 字…被截断到 4000 字符上限）');
+  document.getElementById('lb').classList.add('active');
+  await sleep(pace()*1.3);
+  markDone('n4'); markDone('n1');
+
+  // 4 final answer
+  setActive('n1');
+  await sleep(pace());
+  setActive('n2');
+  await sleep(pace()*0.8);
+  finishNode('n5');
+  addMsg('fin','ASSISTANT · 最终回答（没有 Action）','Thought: 信息够了<br>Final Answer: 这是一个终端 AI 网关项目，入口是 src/main.mjs…<br><span style="color:var(--dim)">—— 这一轮抓不到 Action:（模型给了 Final Answer）→ 循环结束。同样的计数，同样的 7 条消息。</span>');
+  document.getElementById('counter').textContent = '本次任务：2 次工具调用 · 3 次 LLM 请求 · 7 条消息（含 system）';
+  document.querySelectorAll('.node,.arrow').forEach(e => e.classList.remove('active'));
+  document.getElementById('btnRun').disabled = false;
+  running = false;
+}
+
+function reset(clearCounter = true) {
+  document.getElementById('trace').innerHTML = '';
+  if (clearCounter) document.getElementById('counter').textContent = '';
+  ['n4','n5','lb'].forEach(id => document.getElementById(id).style.display = 'none');
+  document.querySelectorAll('.node,.arrow,.loopback').forEach(e => { e.classList.remove('active','done'); });
+}
+document.getElementById('speed').addEventListener('input', e => {
+  document.getElementById('speedLabel').textContent = ['','最快','很快','快','偏快','中速','中速','偏慢','慢','很慢','最慢'][e.target.value];
+});
+if (location.hash === '#react') setMode('react');
+</script>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t05" title="报文">报文</a> · <a href="Glossary.html#t17" title="Agent 循环">Agent 循环</a> · <a href="Glossary.html#t18" title="ReAct">ReAct</a> · <a href="Glossary.html#t19" title="函数调用">函数调用</a> · <a href="Glossary.html#t20" title="工具调用">工具调用</a> · <a href="Glossary.html#t21" title="工具结果">工具结果</a> · <a href="Glossary.html#t24" title="停机原因">停机原因</a></div>
+<script src="../assets/book-data.js"></script>
+<script src="../assets/agent-book.js"></script>
+</body>
+</html>

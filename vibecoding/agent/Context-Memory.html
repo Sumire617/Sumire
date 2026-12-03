@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上下文压缩与记忆 · 工程篇 01</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/taste.css">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<script src="../assets/theme.js"></script>
+<link rel="stylesheet" href="../assets/theme.css">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · 上下文为什么会爆</div>
+<p>模型没有状态。每一轮请求都要重发整段 <code>messages</code>，所以上下文会随轮数单调增长，而不是「记住了一部分」。工具结果尤其占空间：一次目录列表、一份日志、一个长文件，可能就是几千 token。</p>
+
+<div class="panel">
+  <h2>正文 <span class="tag">为什么会爆 · 五种处理 · 压缩流水线 · 记忆分层</span></h2>
+<div class="flow">
+  <span class="node">用户任务</span><span class="arrow">→</span>
+  <span class="node">模型输出</span><span class="arrow">→</span>
+  <span class="node hot">工具结果回灌</span><span class="arrow">→</span>
+  <span class="node">下一轮再全量重发</span><span class="arrow">→</span>
+  <span class="node">上下文持续变长</span>
+</div>
+<p><b>缓存只降低重复前缀的价格，不增加窗口容量。</b>内容超过窗口，请求直接失败或被迫截断；缓存命中与否是第二层问题。</p>
+<div class="subh">02 · 五种处理方式</div>
+<table>
+  <tr><th>方式</th><th>做什么</th><th>代价</th><th>适合</th></tr>
+  <tr><td>截断</td><td>丢掉最早的消息或最长的工具结果</td><td>硬丢失，可能删掉目标与约束</td><td>临时救急；可重跑的工具结果</td></tr>
+  <tr><td>摘要压缩</td><td>把旧段交给模型总结成结构化摘要</td><td>有损、可能编造、触发缓存失效</td><td>长对话的常规手段</td></tr>
+  <tr><td>检索</td><td>把历史/文档放进外部索引，按需取回</td><td>检索不到就丢；需要 embedding 与索引</td><td>知识库、跨会话记忆</td></tr>
+  <tr><td>外部记忆</td><td>把事实写进文件、数据库、memory 工具</td><td>需要读写策略、去重与保留期</td><td>偏好、决策、项目状态</td></tr>
+  <tr><td>结构化状态</td><td>只保留 plan / todo / 变量等小状态</td><td>只能表达有限结构</td><td>长任务的进度与约束</td></tr>
+</table>
+<p>真实系统通常是组合：<b>结构化状态常驻 + 近期消息保留 + 旧段摘要 + 需要时检索</b>。</p>
+<div class="subh">03 · 一次压缩的流水线</div>
+<ol>
+  <li><b>触发</b>：按 token 水位触发，而不是按轮数。常见阈值是窗口的 70%–85%，留出本轮输出与工具结果的空间。</li>
+  <li><b>选边界</b>：在完整 turn 或完整 tool call/result 对之间切，不能把一条工具调用和它的结果拆开。</li>
+  <li><b>保留</b>：system / tools / 当前任务 / 最近 N 轮 / 未完成 plan；旧段进入摘要。</li>
+  <li><b>摘要</b>：用固定 schema，不要自由发挥：目标、约束、已做决策、改动文件、错误与修复、未完成项。</li>
+  <li><b>替换</b>：把旧段替换成一条摘要消息，再拼回近期消息；记录压缩前后的 token 数。</li>
+  <li><b>善后</b>：摘要写入外部记忆或检查点；确认新上下文能继续执行；接受一次缓存重建。</li>
+</ol>
+<pre><code>// 示意，不是某个产品的 API
+if (tokens(messages) &gt; window * 0.8) {
+  const cut = pickBoundary(messages);          // 完整 turn / tool pair
+  const old = messages.slice(0, cut);
+  const recent = messages.slice(cut);
+  const summary = await summarize(old, {
+    schema: ["goal", "decisions", "constraints",
+             "files", "errors", "open_items"]
+  });
+  messages = [system, ...tools, summaryMessage(summary), ...recent];
+}</code></pre>
+<div class="subh">04 · 摘要该写什么，不该写什么</div>
+<table>
+  <tr><th>保留</th><th>丢弃</th></tr>
+  <tr><td>用户目标与验收标准</td><td>寒暄、重复确认</td></tr>
+  <tr><td>已确定的方案与理由</td><td>被否决方案的完整推演</td></tr>
+  <tr><td>约束：版本、路径、权限、风格</td><td>原始的整段日志</td></tr>
+  <tr><td>报错原文与最终修复</td><td>已解决的中间报错</td></tr>
+  <tr><td>改过的文件、关键 diff、未完成 TODO</td><td>模型的完整思考过程</td></tr>
+  <tr><td>外部资源位置与访问方式</td><td>可随时重跑的工具输出</td></tr>
+</table>
+<div class="callout bad">
+  <span class="tag">最常见的坏摘要</span>
+  “用户想要一个项目，已经做了很多工作，继续。” —— 没有路径、没有约束、没有未完成项，压缩后模型只能重新猜。
+</div>
+<div class="subh">05 · 压缩与缓存的关系</div>
+<p>前缀缓存按字节前缀匹配。压缩会重写历史，<b>压缩点之后的缓存全部失效</b>，这是必要成本。策略是：</p>
+<ul>
+  <li>不要在每轮都压缩；攒到水位再一次做，减少缓存重建次数。</li>
+  <li>压缩后先保持新前缀稳定，不要马上又改 system 或工具列表。</li>
+  <li>把「压缩摘要」当作新的稳定前缀；后续轮次继续复用。</li>
+  <li>记录缓存命中率与压缩次数，判断是否压得太频繁。</li>
+</ul>
+<div class="subh">06 · 记忆分层</div>
+<table>
+  <tr><th>层</th><th>内容</th><th>生命周期</th><th>读写策略</th></tr>
+  <tr><td>工作记忆</td><td>当前 messages + plan</td><td>一次会话</td><td>每轮重发；压缩时摘要</td></tr>
+  <tr><td>情景记忆</td><td>这次任务发生了什么</td><td>会话 / 项目</td><td>检查点、trace、摘要文件</td></tr>
+  <tr><td>语义记忆</td><td>稳定偏好、领域知识、术语</td><td>跨会话</td><td>写入 memory / 知识库；检索取回</td></tr>
+  <tr><td>外部知识</td><td>文档、代码库、网页</td><td>外部系统</td><td>RAG；按需检索，不常驻</td></tr>
+</table>
+<p>记忆写入要有门槛：只写<b>以后还会用到、且不易从代码/文件重新推导</b>的事实。写入前查重，写入后给出来源与时间。</p>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">发布/验收前过一遍</span></h2>
+
+<table>
+  <tr><th>失败</th><th>表现</th><th>处理</th></tr>
+  <tr><td>摘要编造</td><td>出现没发生过的决策或文件名</td><td>摘要必须引用原文片段；关键事实回查</td></tr>
+  <tr><td>约束丢失</td><td>压缩后开始改错目录、用错版本</td><td>约束单独常驻，不进入摘要</td></tr>
+  <tr><td>反复压缩漂移</td><td>越压越短、越压越模糊</td><td>保留原始检查点；限制压缩层数</td></tr>
+  <tr><td>检索不到</td><td>旧事实明明存在却答不出</td><td>混合检索；保留最近原文；查询改写</td></tr>
+  <tr><td>记忆污染</td><td>过期偏好被当成当前事实</td><td>记录时间与来源；过期标记；可撤销</td></tr>
+</table>
+<div class="callout ok">
+  <span class="tag">检查表</span>
+  ① 触发阈值明确？ ② 摘要 schema 固定？ ③ 约束与未完成项常驻？ ④ 压缩后能继续执行？ ⑤ 缓存重建次数可控？ ⑥ 原始记录可回查？
+</div>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="../index.html">← 总览</a>
+    <a href="MCP.html">02 · MCP 与工具协议 →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t02" title="片段">片段</a> · <a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t11" title="前缀匹配">前缀匹配</a> · <a href="Glossary.html#t13" title="缓存写入 / 命中">缓存写入 / 命中</a> · <a href="Glossary.html#t15" title="压缩">压缩</a> · <a href="Glossary.html#t16" title="命中率">命中率</a> · <a href="Glossary.html#t20" title="工具调用">工具调用</a> · <a href="Glossary.html#t21" title="工具结果">工具结果</a> · <a href="Glossary.html#t32" title="待办清单">待办清单</a> · <a href="Glossary.html#t33" title="回灌">回灌</a> · <a href="Glossary.html#t35" title="压缩">压缩</a> · <a href="Glossary.html#t36" title="检查点">检查点</a> · <a href="Glossary.html#t37" title="检索增强">检索增强</a> · <a href="Glossary.html#t38" title="MCP">MCP</a> · <a href="Glossary.html#t40" title="trace / span">trace / span</a></div>
+<script src="../assets/book-data.js"></script>
+<script src="../assets/agent-book.js"></script>
+</div>
+</body>
+</html>

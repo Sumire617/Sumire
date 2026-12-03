@@ -1,0 +1,7 @@
+name = "cf-worker-vless"
+main = "src/worker.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[vars]
+UUID = "3b5bd8fa-da4c-41e4-ae05-ca60df1d6b59"

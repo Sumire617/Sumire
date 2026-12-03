@@ -1,0 +1,1 @@
+vless://3b5bd8fa-da4c-41e4-ae05-ca60df1d6b59@cf.1667312433.xyz:443?encryption=none&security=tls&sni=cf.1667312433.xyz&fp=chrome&alpn=http%2F1.1&type=ws&host=cf.1667312433.xyz&path=%2Fws#%E8%87%AA%E5%BB%BA-CF-Worker

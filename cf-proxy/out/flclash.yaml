@@ -1,0 +1,35 @@
+proxies:
+  - name: "自建-CF-Worker"
+    type: vless
+    server: cf.1667312433.xyz
+    port: 443
+    uuid: 3b5bd8fa-da4c-41e4-ae05-ca60df1d6b59
+    udp: false
+    tls: true
+    servername: cf.1667312433.xyz
+    client-fingerprint: chrome
+    alpn: ["http/1.1"]
+    network: ws
+    ws-opts:
+      path: "/ws"
+      headers:
+        Host: "cf.1667312433.xyz"
+
+proxy-groups:
+  - name: "节点选择"
+    type: select
+    proxies: ["自建-CF-Worker", "DIRECT"]
+
+rules:
+  - "GEOIP,CN,DIRECT"
+  - "MATCH,节点选择"
+
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter: ["*.lan", "*.local", "cf.1667312433.xyz"]
+  default-nameserver: ["223.5.5.5"]
+  nameserver: ["223.5.5.5", "119.29.29.29"]
+  proxy-server-nameserver: ["223.5.5.5", "119.29.29.29"]
