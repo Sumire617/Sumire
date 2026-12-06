@@ -1,0 +1,52 @@
+[mysqld]
+# sqlforge 本机实例 · 主库
+# 启动：mysqld --defaults-file=G:/Sumire/sqlforge/scripts/local/mysql-master.cnf
+basedir    = E:/Navicat/mysql/mysql-9.2.0-winx64
+datadir    = G:/Sumire/sqlforge/.runtime/mysql/data
+tmpdir     = G:/Sumire/sqlforge/.runtime/mysql/tmp
+secure-file-priv = G:/Sumire/sqlforge/.runtime/mysql/tmp
+port       = 3307
+bind-address = 127.0.0.1
+server-id  = 1
+socket     = G:/Sumire/sqlforge/.runtime/mysql/mysql.sock
+pid-file   = G:/Sumire/sqlforge/.runtime/mysql/mysqld.pid
+log-error  = G:/Sumire/sqlforge/.runtime/mysql/error.log
+
+# 字符集与时区
+character-set-server = utf8mb4
+collation-server     = utf8mb4_0900_ai_ci
+default-time-zone    = '+08:00'
+
+# 复制相关
+log-bin     = G:/Sumire/sqlforge/.runtime/mysql/binlog/mysql-bin
+binlog-format = ROW
+gtid-mode   = ON
+enforce-gtid-consistency = ON
+log-replica-updates = ON
+
+# InnoDB
+innodb-buffer-pool-size = 512M
+# 故意设为 64M（MySQL 8.0.30+ 内建默认是 100M）：
+# 数值小 → redo log 轮转快 → 实验里更容易观察到 redo 文件切换与 checkpoint 推进。
+# 代价是批量灌数据时可能出现 "Redo log writer is waiting for a new redo log file" 提示，属正常现象。
+innodb-redo-log-capacity = 67108864
+innodb-file-per-table   = ON
+innodb-flush-log-at-trx-commit = 1
+innodb-lock-wait-timeout = 10
+
+# 连接与诊断
+max-connections = 500
+performance-schema = ON
+local-infile = ON
+slow-query-log = ON
+long-query-time = 0.2
+log-output = FILE
+slow-query-log-file = G:/Sumire/sqlforge/.runtime/mysql/slow.log
+
+# 释放 X Protocol 端口 33060，避免与本机已有 MySQL 冲突
+mysqlx = OFF
+
+[client]
+port    = 3307
+host    = 127.0.0.1
+default-character-set = utf8mb4

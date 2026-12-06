@@ -4,14 +4,8 @@ node_modules/
 # ---- Python 运行时产物 ----
 __pycache__/
 
-# ---- 影片渲染产物（vibecoding/film）----
-# audio/ = TTS 合成音频；out/ = 静帧(out/stills)、分段 mp4 与成片
-vibecoding/film/audio/
-vibecoding/film/out/
-
 # ---- AI / 工具本地数据 ----
 .claude/
-.cursor/
 .memsearch/
 .playwright-mcp/
 .zcode/
@@ -19,11 +13,6 @@ vibecoding/film/out/
 # ---- IDE ----
 .idea/
 .vscode/
-
-# ---- 右键菜单管理器（tools/ctx-menu-manager）----
-# ctxmenu.exe = 构建产物；backups/ = 删除前的 .reg 备份与撤销日志（机器态，不入库）
-tools/ctx-menu-manager/ctxmenu.exe
-tools/ctx-menu-manager/backups/
 
 # ---- 角色卡调试台（Character）----
 # character.exe = 构建产物
@@ -39,3 +28,7 @@ Thumbs.db
 # ---- 本地私密配置 ----
 .env
 .env.*
+
+# ---- 数据库实验环境（sqlforge）----
+# 本机 MySQL/Redis 实例的数据目录、日志、binlog、dump 文件：机器态，不入库
+sqlforge/.runtime/

@@ -1,0 +1,45 @@
+[mysqld]
+# sqlforge 本机实例 · 从库
+basedir    = E:/Navicat/mysql/mysql-9.2.0-winx64
+datadir    = G:/Sumire/sqlforge/.runtime/mysql-replica/data
+tmpdir     = G:/Sumire/sqlforge/.runtime/mysql-replica/tmp
+secure-file-priv = G:/Sumire/sqlforge/.runtime/mysql-replica/tmp
+port       = 3308
+bind-address = 127.0.0.1
+server-id  = 2
+socket     = G:/Sumire/sqlforge/.runtime/mysql-replica/mysql.sock
+pid-file   = G:/Sumire/sqlforge/.runtime/mysql-replica/mysqld.pid
+log-error  = G:/Sumire/sqlforge/.runtime/mysql-replica/error.log
+
+character-set-server = utf8mb4
+collation-server     = utf8mb4_0900_ai_ci
+default-time-zone    = '+08:00'
+
+log-bin     = G:/Sumire/sqlforge/.runtime/mysql-replica/binlog/mysql-bin
+binlog-format = ROW
+gtid-mode   = ON
+enforce-gtid-consistency = ON
+relay-log   = G:/Sumire/sqlforge/.runtime/mysql-replica/relay-bin
+relay-log-recovery = ON
+log-replica-updates = ON
+read-only   = ON
+# 注意：super_read_only 不写在这里
+# 它会让连 SUPER 权限的 root 都无法修改系统表，导致初始化时的 ALTER USER 失败。
+# 改为在复制配置完成后由 start-local.ps1 执行 SET GLOBAL super_read_only=ON。
+
+innodb-buffer-pool-size = 256M
+innodb-redo-log-capacity = 67108864
+
+max-connections = 500
+performance-schema = ON
+slow-query-log = ON
+long-query-time = 0.2
+log-output = FILE
+slow-query-log-file = G:/Sumire/sqlforge/.runtime/mysql-replica/slow.log
+
+mysqlx = OFF
+
+[client]
+port    = 3308
+host    = 127.0.0.1
+default-character-set = utf8mb4

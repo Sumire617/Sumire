@@ -1,0 +1,126 @@
+name: sqlforge
+
+# 一键起实验环境：MySQL 8.0（主 + 从）+ Redis 7.4（主 + 从）
+# 启动：docker compose up -d      停止：docker compose down      重置（清数据）：docker compose down -v
+# 端口刻意避开本机已有服务：MySQL 3307 / MySQL从 3308 / Redis 6380 / Redis从 6381
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: sqlforge-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+      - --server-id=1
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --innodb-buffer-pool-size=512M
+      - --max-connections=500
+      - --slow-query-log=ON
+      - --long-query-time=0.2
+      - --log-output=FILE
+      - --slow-query-log-file=/var/log/mysql/slow.log
+      - --performance-schema=ON
+      - --local-infile=ON
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: dblab
+      TZ: Asia/Shanghai
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - mysql-logs:/var/log/mysql
+      - ./scripts/init-mysql.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot123456"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mysql-replica:
+    image: mysql:8.0
+    container_name: sqlforge-mysql-replica
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+      - --server-id=2
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --relay-log=relay-bin
+      - --read-only=ON
+      - --super-read-only=ON
+      - --slow-query-log=ON
+      - --long-query-time=0.2
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: dblab
+      TZ: Asia/Shanghai
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql-replica-data:/var/lib/mysql
+      - mysql-replica-logs:/var/log/mysql
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot123456"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: sqlforge-redis
+    restart: unless-stopped
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis-data:/data
+      - ./scripts/init-redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis-replica:
+    image: redis:7.4-alpine
+    container_name: sqlforge-redis-replica
+    restart: unless-stopped
+    command:
+      - redis-server
+      - /usr/local/etc/redis/redis.conf
+      - --replicaof
+      - redis
+      - "6379"
+      - --repl-diskless-sync
+      - "yes"
+      - --repl-diskless-sync-delay
+      - "0"
+    ports:
+      - "6381:6379"
+    volumes:
+      - redis-replica-data:/data
+      - ./scripts/init-redis.conf:/usr/local/etc/redis/redis.conf:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
+  mysql-logs:
+  mysql-replica-data:
+  mysql-replica-logs:
+  redis-data:
+  redis-replica-data:
