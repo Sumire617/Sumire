@@ -6,7 +6,7 @@
 >
 > 环境：
 > ```bash
-> mysql -h 127.0.0.1 -P 3307 -u root ''''-proot123456'''' dblab
+> mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 > redis-cli -h 127.0.0.1 -p 6380
 > ```
 > 本文件用到的表：`users`(20 万) / `orders`(100 万) / `products`(5000) / `account` / `stock` / `message_log` / `id_generator`。

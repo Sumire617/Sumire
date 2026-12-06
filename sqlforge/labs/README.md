@@ -12,7 +12,7 @@
 pwsh -File scripts/start-local.ps1
 
 # 快速自检
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "SELECT COUNT(*) FROM users;"
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "SELECT COUNT(*) FROM users;"
 redis-cli -h 127.0.0.1 -p 6380 PING
 ```
 
@@ -55,7 +55,7 @@ redis-cli -h 127.0.0.1 -p 6380 PING
 
 ```bash
 # 确认 3307 是 sqlforge 的实例
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' -e "SELECT @@datadir, @@port, @@server_id;"
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' -e "SELECT @@datadir, @@port, @@server_id;"
 # 预期：datadir 指向 G:/Sumire/sqlforge/.runtime/mysql/data，port=3307，server_id=1
 ```
 

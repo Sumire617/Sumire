@@ -206,7 +206,7 @@ AHI 是 InnoDB 在内存中为**热点页**自动构建的哈希索引：某个�
 ### 组 1：确认物理结构与表空间布局
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SELECT NAME, SPACE, ROW_FORMAT, PAGE_SIZE, FILE_SIZE, ALLOCATED_SIZE
 FROM information_schema.INNODB_TABLESPACES
 ORDER BY SPACE;
@@ -230,7 +230,7 @@ SHOW VARIABLES LIKE 'innodb_undo_tablespaces';
 ### 组 2：观察行的物理体积与索引膨胀
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SHOW TABLE STATUS FROM dblab\G
 
 SELECT table_name,
@@ -250,7 +250,7 @@ ORDER BY data_length DESC;
 ### 组 3：页分裂与碎片
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SELECT name, count, status FROM information_schema.INNODB_METRICS WHERE name LIKE '%split%';
 
 SELECT name, count FROM information_schema.INNODB_METRICS WHERE name LIKE '%page%' AND subsystem='page';
@@ -309,7 +309,7 @@ Get-Content .runtime\mysql\slow.log | Select-String -Pattern "Query_time"
 > ⚠️ 本组会**创建** `rowfmt_demo` 表（共享实验环境，会留下残留对象）。**实验结束前务必执行「组 7：清理实验残留」段**。
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 CREATE TABLE IF NOT EXISTS rowfmt_demo (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   a VARCHAR(64) NOT NULL,
@@ -334,7 +334,7 @@ WHERE TABLE_SCHEMA='dblab' AND TABLE_NAME='rowfmt_demo';
 **关键纠正**：**1900 字节根本不会触发溢出**。DYNAMIC 行格式把变长字段挪到溢出页的阈值是**页的 1/4（16KB 页 = 4096 字节）**；行内字段超过这个量才会被整体挪走、行内只留 20 字节指针（Compact 行格式则是"前 768 字节留页内 + 20 字节指针"的规则）。所以本组这两行都完整躺在页内，**行内指针机制根本没被触发**。要真正看到溢出，变长字段必须做到 **> 4096 字节**：
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 INSERT INTO rowfmt_demo (a, b, c) VALUES ('w', REPEAT('y', 5000), NULL);
 SELECT id, LENGTH(b) AS b_len FROM rowfmt_demo ORDER BY id;
 "
@@ -347,7 +347,7 @@ SELECT id, LENGTH(b) AS b_len FROM rowfmt_demo ORDER BY id;
 ### 组 6：临时表与 undo 表空间
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SELECT NAME, SPACE, ROW_FORMAT FROM information_schema.INNODB_TABLESPACES
 WHERE NAME LIKE '%undo%' OR NAME LIKE '%temporary%';
 
@@ -368,7 +368,7 @@ WHERE name IN ('trx_rseg_history_len','buffer_pool_reads','buffer_pool_read_requ
 组 5 会创建 `rowfmt_demo` 表。**共享实验环境里必须清理**，否则残留表会干扰后续的表空间、行宽与 `INNODB_TABLESPACES` 统计。
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 DROP TABLE IF EXISTS rowfmt_demo;
 
 SELECT TABLE_NAME FROM information_schema.TABLES

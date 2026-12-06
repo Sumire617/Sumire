@@ -39,7 +39,7 @@
 
 ```bash
 # 主库
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 ```
 
 ```sql
@@ -66,7 +66,7 @@ SHOW VARIABLES LIKE 'innodb_flush_log_at_trx_commit';
 
 | 操作 | 本机实例（sqlforge，推荐） | Docker（compose 版，备用） |
 |---|---|---|
-| 连接 | `mysql -h 127.0.0.1 -P 3307 -u root ''''-proot123456'''' dblab` | 同左（compose 把容器 3306 映射到宿主机 3307） |
+| 连接 | `mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab` | 同左（compose 把容器 3306 映射到宿主机 3307） |
 | 杀 mysqld | `Get-CimInstance Win32_Process -Filter "Name='mysqld.exe'" \| Where-Object { $_.CommandLine -like "*mysql-master.cnf*" } \| ForEach-Object { Stop-Process -Id $_.ProcessId -Force }` | `docker compose kill -s SIGKILL mysql` |
 | 重新启动 | `pwsh -File scripts/start-local.ps1` | `docker compose up -d mysql` |
 | 看错误日志 | `Get-Content .runtime\mysql\error.log -Tail 80` | `docker compose logs --tail 80 mysql` |
@@ -75,7 +75,7 @@ SHOW VARIABLES LIKE 'innodb_flush_log_at_trx_commit';
 | 确认实例身份 | `SELECT @@port, @@datadir;` → 应为 `3307` 与 `G:\Sumire\sqlforge\.runtime\mysql\data` | `docker compose exec mysql mysql -u root -p... -e "SELECT @@port, @@datadir;"` |
 
 > `mysql.exe` 不在 PATH 时用全路径：
-> `& 'E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysql.exe' -h 127.0.0.1 -P 3307 -u root ''''-proot123456'''' dblab`
+> `& 'E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysql.exe' -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab`
 
 ---
 
@@ -170,7 +170,7 @@ SHOW BINARY LOG STATUS;
 **操作命令**（看看从库用到哪儿了——只读从库 3308）：
 
 ```bash
-mysql -h 127.0.0.1 -P 3308 -u root '''-proot123456''' -e "SHOW REPLICA STATUS\G"
+mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' -e "SHOW REPLICA STATUS\G"
 ```
 
 **重点看从库的 `Relay_Source_Log_File` 与 `Exec_Source_Log_Pos`**。
@@ -435,7 +435,7 @@ pwsh -File scripts/start-local.ps1
 
 ```bash
 # Docker 版（备用）：容器收到 SIGTERM，mysql 会优雅退出
-docker compose exec mysql mysqladmin -u root '''-proot123456''' shutdown
+docker compose exec mysql mysqladmin -u root '-proot123456' shutdown
 docker compose stop mysql
 docker compose start mysql
 ```
@@ -472,7 +472,7 @@ SHOW ENGINE INNODB STATUS\G
 
 ```bash
 # Docker 版（备用）
-docker compose exec mysql mysqlcheck --check --all-databases -u root '''-proot123456'''
+docker compose exec mysql mysqlcheck --check --all-databases -u root '-proot123456'
 ```
 
 **预期观察**：
@@ -570,7 +570,7 @@ pwsh -File scripts/start-local.ps1
 
 # 7) 如果步骤 4 的 PURGE 导致从库复制断裂，重跑启动脚本即可重建复制
 #    从库校验：
-#    mysql -h 127.0.0.1 -P 3308 -u root ''''-proot123456'''' -e "SHOW REPLICA STATUS\G"
+#    mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' -e "SHOW REPLICA STATUS\G"
 ```
 
 **清理完成的判据**：`account` 只有 id=1、2 两行且 `balance=1000.00`、`version=0`；`XA RECOVER` 返回空集；`CHECK TABLE` 全部 `OK`；主从复制正常（`SHOW REPLICA STATUS` 里 `Replica_IO_Running: Yes`、`Replica_SQL_Running: Yes`）。

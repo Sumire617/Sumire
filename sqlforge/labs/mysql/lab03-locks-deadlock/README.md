@@ -18,7 +18,7 @@
 
 ```bash
 # 三个终端各开一个连接
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 ```
 
 | 窗口 | 角色 |
@@ -542,7 +542,7 @@ SELECT * FROM stock ORDER BY id;
 
 ```bash
 # 7) 确认没有残留的等待与活跃事务
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "SELECT COUNT(*) AS active_trx FROM information_schema.INNODB_TRX; SELECT COUNT(*) AS pending_waits FROM performance_schema.data_lock_waits;"
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "SELECT COUNT(*) AS active_trx FROM information_schema.INNODB_TRX; SELECT COUNT(*) AS pending_waits FROM performance_schema.data_lock_waits;"
 ```
 
 **清理完成的判据**：`stock` 只有 id=1、2、3 三行且 `quantity` 全为 100；`innodb_deadlock_detect` 为 `ON`；`active_trx = 0`；`pending_waits = 0`。

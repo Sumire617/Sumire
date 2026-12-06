@@ -408,7 +408,7 @@ Get-Content .runtime\mysql\error.log | Select-String -Pattern "log sequence|chec
 ### 组 2：验证 WAL —— 日志先于数据页落盘
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SHOW VARIABLES LIKE 'innodb_log_buffer_size';
 SHOW VARIABLES LIKE 'innodb_doublewrite';
 
@@ -424,7 +424,7 @@ WHERE name IN ('buffer_pool_pages_total','buffer_pool_pages_dirty','buffer_pool_
 ### 组 3：binlog 格式与内容
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SELECT @@binlog_format, @@binlog_row_image, @@sync_binlog, @@binlog_order_commits;
 SHOW BINARY LOGS;
 
@@ -441,10 +441,10 @@ SHOW BINLOG EVENTS IN 'mysql-bin.000002' LIMIT 15;
 
 ```bash
 # ① 先记下当前 binlog 位点（Position 列就是一个事件边界）
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' -e "SHOW BINARY LOG STATUS;"
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' -e "SHOW BINARY LOG STATUS;"
 
 # ② 观察一次事务在 binlog 中的事件序列
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 BEGIN;
 INSERT INTO message_log (biz_id, payload) VALUES ('2pc-demo-1', 'demo');
 COMMIT;
@@ -452,7 +452,7 @@ COMMIT;
 
 # ③ 从 ① 记下的位点开始看（位点必须是事件边界：
 #    SHOW BINARY LOG STATUS 的 Position，或上一条 SHOW BINLOG EVENTS 输出里的 Pos 列）
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' -e "SHOW BINLOG EVENTS IN 'mysql-bin.000002' FROM <①里的 Position>;"
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' -e "SHOW BINLOG EVENTS IN 'mysql-bin.000002' FROM <①里的 Position>;"
 ```
 
 > **为什么不用 `LIMIT`**：`SHOW BINLOG EVENTS IN <file> LIMIT n` 是从**文件开头**数起 n 条，在 49MB 的活跃文件上永远只能看到建表阶段的事件，**看不到刚才那个事务**。必须用 `FROM <位点>` 从文件尾往回看。**位点必须是事件边界**——随便填一个偏移会报 `ERROR 1220: Failed decoding event: Event too big`；`SHOW BINARY LOG STATUS` 的 `Position` 和 `SHOW BINLOG EVENTS` 输出的 `Pos` 列都是合法边界。
@@ -465,7 +465,7 @@ mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' -e "SHOW BINLOG EVENTS IN 
 
 ```bash
 # 会话 A：制造一个长事务并保持
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 ```
 ```sql
 BEGIN;
@@ -474,7 +474,7 @@ UPDATE account SET balance = balance + 1 WHERE id = 1;
 ```
 ```bash
 # 会话 B：观察 undo 历史链表长度
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SELECT name, count FROM information_schema.INNODB_METRICS WHERE name='trx_rseg_history_len';
 SELECT trx_id, trx_state, trx_started, trx_rows_modified FROM information_schema.INNODB_TRX;
 SELECT name, file_size, allocated_size FROM information_schema.INNODB_TABLESPACES WHERE NAME LIKE 'innodb_undo%';
@@ -488,7 +488,7 @@ SELECT name, file_size, allocated_size FROM information_schema.INNODB_TABLESPACE
 ### 组 6：复制元数据表
 
 ```bash
-mysql -h 127.0.0.1 -P 3308 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' dblab -e "
 SELECT @@server_id, @@log_bin, @@log_replica_updates;
 SHOW REPLICA STATUS\G
 

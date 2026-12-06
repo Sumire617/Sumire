@@ -468,7 +468,7 @@ EXPLAIN ANALYZE 看 actual rows / actual time（"实际走了多少"）
 ### 组 1：EXPLAIN 逐字段解读
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 EXPLAIN SELECT o.id, o.amount, u.name
 FROM orders o JOIN users u ON o.user_id = u.id
 WHERE o.status = 0
@@ -484,7 +484,7 @@ LIMIT 10;
 ### 组 2：type 的阶梯对比
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 -- const
 EXPLAIN SELECT id FROM users WHERE id = 1;
 -- eq_ref：被驱动表按主键做等值查找（右值来自另一张表的列，不是字面量）
@@ -513,7 +513,7 @@ EXPLAIN SELECT name, email FROM users;
 ### 组 3：Extra 逐条观察
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 -- Using index (覆盖索引)
 EXPLAIN SELECT user_id, created_at FROM orders WHERE user_id = 100;
 -- Using index condition (ICP)：条件无法用于范围定位，但能下推到引擎先过滤
@@ -549,7 +549,7 @@ EXPLAIN SELECT city, MIN(age) FROM users GROUP BY city;
 ### 组 4：深度分页的对比
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 -- 原始：OFFSET + LIMIT（慢）
 EXPLAIN ANALYZE SELECT * FROM orders ORDER BY id LIMIT 100000, 20;
 -- 延迟关联：只对 20 行回表
@@ -573,7 +573,7 @@ EXPLAIN ANALYZE SELECT * FROM orders WHERE id > 100000 ORDER BY id LIMIT 20;
 ### 组 5：COUNT 的三种路径
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 EXPLAIN SELECT COUNT(*) FROM orders;
 EXPLAIN SELECT COUNT(id) FROM orders;
 EXPLAIN SELECT COUNT(status) FROM orders;
@@ -590,7 +590,7 @@ WHERE table_schema='dblab' AND table_name IN ('orders','users');
 ### 组 6：sys schema 与慢日志
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SELECT query, exec_count, total_latency, avg_latency, rows_examined_avg, tmp_tables
 FROM sys.statement_analysis
 ORDER BY total_latency DESC LIMIT 10;

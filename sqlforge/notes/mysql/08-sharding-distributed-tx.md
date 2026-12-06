@@ -367,7 +367,7 @@ LIMIT 20;
 ### 组 1：观察本环境的数据倾斜（分片键选择的依据）
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 -- orders 表的 user_id 分布（热点识别）
 SELECT user_id, COUNT(*) AS cnt
 FROM orders
@@ -400,7 +400,7 @@ ORDER BY shard_id;
 ### 组 2：号段模式发号器
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SELECT * FROM id_generator;
 
 -- 模拟申请一个号段（生产中由号段服务调用）
@@ -423,7 +423,7 @@ SELECT biz_tag, max_id FROM id_generator;
 ### 组 3：模拟分片路由与跨分片查询代价
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 -- 精确路由：带分片键
 EXPLAIN SELECT * FROM orders WHERE user_id = 100;
 -- 全路由：不带分片键（模拟广播）
@@ -444,7 +444,7 @@ GROUP BY shard_id;
 ### 组 4：唯一性约束在分片下的陷阱
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 -- 单库下 uk_biz 保证唯一
 INSERT INTO message_log (biz_id, payload) VALUES ('dup-test', 'a');
 -- 再插一次 → 报错 Duplicate entry
@@ -464,7 +464,7 @@ DELETE FROM message_log WHERE biz_id='dup-test';
 ### 组 5：本地消息表模式（幂等 + 最终一致）
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 -- 模拟：业务写入 + 消息写入在同一事务
 BEGIN;
 INSERT INTO message_log (biz_id, payload) VALUES ('tx-demo-1', '{\"type\":\"order_created\",\"order_id\":1}');
@@ -487,7 +487,7 @@ DELETE FROM message_log WHERE biz_id LIKE 'tx-demo-%';
 ### 组 6：全局唯一 ID 的两种实现对比
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 -- 雪花算法的时间戳特征模拟（取近 3 个 ID，观察递增趋势）
 SELECT id, FROM_UNIXTIME(FLOOR((id >> 22) + 0)) AS ts_guess FROM orders ORDER BY id DESC LIMIT 3;
 

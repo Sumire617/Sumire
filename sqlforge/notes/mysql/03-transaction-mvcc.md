@@ -329,7 +329,7 @@ WHERE ID = <trx_mysql_thread_id>;
 ### 组 1：四种隔离级别下的三种读问题
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SELECT @@transaction_isolation AS current_level;
 
 SET SESSION TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
@@ -353,7 +353,7 @@ SELECT @@transaction_isolation;
 
 **会话 A（RR）**：
 ```sql
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 ```
 ```sql
 BEGIN;
@@ -365,7 +365,7 @@ COMMIT;
 
 **会话 B**（在 A 执行第一条 SELECT 之后）：
 ```sql
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 ```
 ```sql
 UPDATE account SET balance = 900.00 WHERE id = 1;

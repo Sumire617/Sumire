@@ -40,11 +40,16 @@ LF_ONLY_EXT = {".sh"}
 FLAG_EXT = {".md", ".sql", ".sh"}
 
 # -h<ip> / -P<port> / -p<port> / -uroot / -proot123456
+#
+# 负向断言 (?<!['\w-]) 是幂等性的关键：
+#   已经写成 '''-proot123456''' 的内容前面紧挨着单引号，不再匹配，
+#   否则每次执行都会再包一层引号（''' → '''' → ''''' …），文件被无限污染。
+#   -h / -P / -p 后面紧跟数字，和引号无关，不需要负向断言。
 RE_HOST = re.compile(r"-h(\d[\d.]*)")
 RE_PORT_UPPER = re.compile(r"-P(\d{4,5})\b")
 RE_PORT_LOWER = re.compile(r"-p(\d{4,5})\b")
-RE_USER = re.compile(r"-uroot\b")
-RE_PASS = re.compile(r"-proot123456\b")
+RE_USER = re.compile(r"(?<!['\w-])-uroot\b")
+RE_PASS = re.compile(r"(?<!['\w-])-proot123456\b")
 
 
 def fix_flags(text: str) -> str:
@@ -53,6 +58,20 @@ def fix_flags(text: str) -> str:
     text = RE_PORT_LOWER.sub(r"-p \1", text)
     text = RE_USER.sub(r"-u root", text)
     text = RE_PASS.sub(r"'-proot123456'", text)
+    return text
+
+
+def _apply(text: str, ext: str) -> str:
+    """把一段文本归一成目标形态：参数修正 + 行尾统一。"""
+    if ext in FLAG_EXT:
+        text = fix_flags(text)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    if ext in CRLF_EXT:
+        text = text.replace("\n", "\r\n")
+    elif ext in LF_ONLY_EXT:
+        pass  # .sh 保持 LF
+    else:
+        text = text.replace("\n", "\r\n")
     return text
 
 
@@ -65,16 +84,14 @@ def normalize_file(path: Path, check: bool) -> tuple[bool, str]:
 
     original = text
     notes: list[str] = []
-
-    if path.suffix.lower() in FLAG_EXT:
-        fixed = fix_flags(text)
-        if fixed != text:
-            notes.append("参数已修正")
-            text = fixed
-
-    # 行尾：先统一成 LF，再按扩展名决定目标
-    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     ext = path.suffix.lower()
+
+    fixed = fix_flags(text) if ext in FLAG_EXT else text
+    if fixed != text:
+        notes.append("参数已修正")
+        text = fixed
+
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     if ext in CRLF_EXT:
         normalized = normalized.replace("\n", "\r\n")
     elif ext in LF_ONLY_EXT:
@@ -84,6 +101,12 @@ def normalize_file(path: Path, check: bool) -> tuple[bool, str]:
     if normalized != text:
         notes.append("行尾已统一")
         text = normalized
+
+    # 幂等自检：归一一次之后再归一一次，结果必须完全一致。
+    # 不一致说明规则本身会自我放大（例如给已加引号的密码再加一层引号），
+    # 此时宁可不写盘也要报出来。
+    if _apply(text, ext) != text:
+        return False, "!! 不幂等，已跳过（规则会自我放大）"
 
     if text == original:
         return False, "无变化"

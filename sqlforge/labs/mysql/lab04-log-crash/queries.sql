@@ -43,7 +43,7 @@ SHOW BINARY LOG STATUS;
 -- ===== 步骤 4：PURGE BINARY LOGS（作用与风险） =====
 -- ⚠️ 不可逆：被删的 binlog 无法恢复；从库没消费完就 purge 会导致复制断裂。
 --    执行前务必先看从库位点：
---      mysql -h 127.0.0.1 -P 3308 -u root '''-proot123456''' -e "SHOW REPLICA STATUS\G"
+--      mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' -e "SHOW REPLICA STATUS\G"
 --    重点看 Relay_Source_Log_File / Exec_Source_Log_Pos
 --    （8.4 之前的旧列名是 Relay_Master_Log_File / Exec_Master_Log_Pos，9.x 已改名）
 SHOW BINARY LOGS;
@@ -154,7 +154,7 @@ SHOW ENGINE INNODB STATUS\G
 -- 本机实例:
 --   & 'E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysqlcheck.exe' --check --all-databases --host=127.0.0.1 --port=3307 --user=root --password=root123456
 -- Docker 版（备用）:
---   docker compose exec mysql mysqlcheck --check --all-databases -u root '''-proot123456'''
+--   docker compose exec mysql mysqlcheck --check --all-databases -u root '-proot123456'
 
 -- ===== 步骤 12：三个日志的全局视角 =====
 SHOW GLOBAL STATUS LIKE 'Innodb_os_log_written';
@@ -185,5 +185,5 @@ SHOW BINARY LOG STATUS;
 -- 6) 若实例被 kill 过，确认已恢复
 --   pwsh -File scripts/start-local.ps1
 -- 7) 若步骤 4 的 PURGE 破坏了从库复制，重建（start-local.ps1 会自动重配复制）：
---   mysql -h 127.0.0.1 -P 3308 -u root ''''-proot123456'''' -e "SHOW REPLICA STATUS\G"
+--   mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' -e "SHOW REPLICA STATUS\G"
 -- Docker 版（备用）：bash scripts/setup-mysql-replica.sh

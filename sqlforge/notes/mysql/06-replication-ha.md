@@ -316,13 +316,13 @@ mysql_query_rules:  -- 把 SELECT 路由到 hostgroup_id=1
 
 ```bash
 # 全量逻辑备份（InnoDB 一致性快照，不锁表）
-mysqldump -h 127.0.0.1 -P 3307 -u root '''-proot123456''' \
+mysqldump -h 127.0.0.1 -P 3307 -u root '-proot123456' \
   --single-transaction --quick --routines --triggers --events \
   --set-gtid-purged=OFF --default-character-set=utf8mb4 \
   dblab > dblab_dump.sql
 
 # 恢复
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab < dblab_dump.sql
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab < dblab_dump.sql
 ```
 
 - `--single-transaction`：**InnoDB 下不锁表的一致性快照**（靠 MVCC），是生产备份的标配。
@@ -422,13 +422,13 @@ START REPLICA;
 
 ```bash
 # 主库
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' -e "
 SELECT @@server_id, @@gtid_mode, @@enforce_gtid_consistency, @@binlog_format;
 SHOW BINARY LOG STATUS;
 SELECT @@global.gtid_executed;
 "
 # 从库
-mysql -h 127.0.0.1 -P 3308 -u root '''-proot123456''' -e "
+mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' -e "
 SELECT @@server_id, @@read_only, @@super_read_only;
 SHOW REPLICA STATUS\G
 "
@@ -444,17 +444,17 @@ SHOW REPLICA STATUS\G
 
 ```bash
 # 主库写入
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 INSERT INTO users (name, email, age, city) VALUES ('repl_probe','repl_probe@sqlforge.io',25,'北京');
 SELECT id, name FROM users WHERE email='repl_probe@sqlforge.io';
 "
 sleep 2
 # 从库读取
-mysql -h 127.0.0.1 -P 3308 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' dblab -e "
 SELECT id, name FROM users WHERE email='repl_probe@sqlforge.io';
 "
 # 清理
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 DELETE FROM users WHERE email='repl_probe@sqlforge.io';
 "
 ```
@@ -467,13 +467,13 @@ DELETE FROM users WHERE email='repl_probe@sqlforge.io';
 
 ```bash
 # 主库：制造一个大事务
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 BEGIN;
 UPDATE orders SET amount = amount + 1 WHERE id <= 200000;
 COMMIT;
 "
 # 立刻观察从库延迟
-mysql -h 127.0.0.1 -P 3308 -u root '''-proot123456''' -e "
+mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' -e "
 SHOW REPLICA STATUS\G
 "
 ```
@@ -485,7 +485,7 @@ SHOW REPLICA STATUS\G
 ### 组 4：并行复制的 worker 状态
 
 ```bash
-mysql -h 127.0.0.1 -P 3308 -u root '''-proot123456''' -e "
+mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' -e "
 SHOW VARIABLES LIKE 'replica_parallel_workers';
 SHOW VARIABLES LIKE 'replica_parallel_type';
 SHOW VARIABLES LIKE 'replica_preserve_commit_order';
@@ -507,7 +507,7 @@ FROM performance_schema.replication_applier_status_by_worker;
 ### 组 5：无主键表的复制灾难（识别隐患）
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SELECT t.table_name, t.table_rows
 FROM information_schema.TABLES t
 WHERE t.table_schema='dblab' AND t.table_type='BASE TABLE'
@@ -527,7 +527,7 @@ WHERE t.table_schema='dblab' AND t.table_type='BASE TABLE'
 
 ```bash
 # 逻辑备份（mysqldump 客户端不在 PATH 时用完整路径）
-"E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysqldump.exe" -h 127.0.0.1 -P 3307 -u root '''-proot123456''' \
+"E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysqldump.exe" -h 127.0.0.1 -P 3307 -u root '-proot123456' \
   --single-transaction --quick --source-data=2 --set-gtid-purged=OFF \
   --default-character-set=utf8mb4 dblab > dblab_backup.sql
 

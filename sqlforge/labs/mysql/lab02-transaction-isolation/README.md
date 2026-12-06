@@ -18,7 +18,7 @@
 
 ```bash
 # 三个终端各开一个连接（PowerShell 用全路径）
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 ```
 
 | 窗口 | 角色 | 说明 |
@@ -442,9 +442,9 @@ bash scripts/setup-mysql-replica.sh
 
 ```bash
 # 主库
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "SELECT * FROM account;"
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "SELECT * FROM account;"
 # 从库（只读）
-mysql -h 127.0.0.1 -P 3308 -u root '''-proot123456''' dblab -e "SELECT * FROM account;"
+mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' dblab -e "SELECT * FROM account;"
 ```
 
 **预期观察**：主库上未提交的值，从库**永远看不到**；主库提交后，从库经过复制延迟（通常毫秒级）也能看到。
@@ -526,7 +526,7 @@ SELECT * FROM account ORDER BY id;
 
 ```bash
 # 6) 确认没有遗留的活跃事务（窗口 C）
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "SELECT COUNT(*) AS active_trx FROM information_schema.INNODB_TRX;"
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "SELECT COUNT(*) AS active_trx FROM information_schema.INNODB_TRX;"
 ```
 
 **清理完成的判据**：`account` 表只剩 id=1、2 两行，`balance=1000.00`，`version=0`；`INNODB_TRX` 查不到本实验留下的事务。

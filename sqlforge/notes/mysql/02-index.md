@@ -250,7 +250,7 @@ ORDER BY count_star ASC;
 ### 组 1：聚簇索引与二级索引的关系（回表现象）
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SHOW INDEX FROM users;
 
 EXPLAIN SELECT id, name, email, age, city, status, created_at, updated_at
@@ -274,7 +274,7 @@ EXPLAIN SELECT id FROM users WHERE email = 'no-such-email@example.com';
 ### 组 2：最左前缀的验证
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 EXPLAIN SELECT id FROM users WHERE city='北京';
 EXPLAIN SELECT id FROM users WHERE age=30;
 EXPLAIN SELECT id FROM users WHERE city='北京' AND age=30;
@@ -300,7 +300,7 @@ EXPLAIN SELECT name, email FROM users WHERE age=30;   -- 实测 type=ALL, key=NU
 ### 组 3：索引失效清单逐条验证
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 -- (1) 函数
 EXPLAIN SELECT id FROM orders WHERE DATE(created_at)='2026-01-01';
 -- (1b) 等价改写为范围
@@ -326,7 +326,7 @@ EXPLAIN SELECT id FROM orders WHERE status=0 ORDER BY created_at DESC;
 ### 组 4：ICP（索引条件下推）
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SELECT @@optimizer_switch LIKE '%index_condition_pushdown=on%' AS icp_on;
 
 -- ① ICP 生效：created_at 在 idx_user_created 里，区间能在存储引擎层先算出来
@@ -348,7 +348,7 @@ WHERE user_id=100 AND status=0;
 ### 组 5：覆盖索引的实际收益
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 -- 覆盖索引：只扫 idx_user_created
 EXPLAIN ANALYZE SELECT user_id, created_at FROM orders WHERE user_id=100;
 -- 需要回表：额外读聚簇索引
@@ -374,7 +374,7 @@ EXPLAIN ANALYZE SELECT * FROM orders WHERE user_id=100;
 **注意量级**：本环境 `user_id=100` 只命中 5 行，绝对耗时几乎看不出差别。**覆盖索引的收益随命中行数线性放大**——换成 `status=0`（约 44 万行）再看：
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 EXPLAIN ANALYZE SELECT status, created_at FROM orders WHERE status=0;   -- 覆盖索引
 EXPLAIN ANALYZE SELECT * FROM orders WHERE status=0;                   -- 全回表
 "
@@ -387,7 +387,7 @@ EXPLAIN ANALYZE SELECT * FROM orders WHERE status=0;                   -- 全回
 ### 组 6：区分度与索引合并
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "
 SELECT
   (SELECT COUNT(DISTINCT city) FROM users)    / COUNT(*)  AS city_selectivity,
   (SELECT COUNT(DISTINCT age)   FROM users)    / COUNT(*)  AS age_selectivity,

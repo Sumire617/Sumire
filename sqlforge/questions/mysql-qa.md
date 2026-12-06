@@ -5,8 +5,8 @@
 > 验证命令的环境约定（PowerShell 下 `-h` `-P` 与值之间必须有空格，密码连写）：
 >
 > ```bash
-> mysql -h 127.0.0.1 -P 3307 -u root ''''-proot123456'''' dblab      # 主库
-> mysql -h 127.0.0.1 -P 3308 -u root ''''-proot123456'''' dblab      # 从库（super_read_only=ON）
+> mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab      # 主库
+> mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' dblab      # 从库（super_read_only=ON）
 > ```
 >
 > 本机实例实测基线（**先跑一遍再答题**，别背默认值）：
@@ -1017,7 +1017,7 @@
      - `performance_schema.replication_applier_status_by_worker`（每个 worker 的 `LAST_APPLIED_TRANSACTION` 与 `APPLYING_TRANSACTION_ORIGINAL_COMMIT_TIMESTAMP`）；
      - `performance_schema.replication_applier_status_by_coordinator` 的 `Retrieved_Gtid_Set` 与 `Applied_Gtid_Set` 的差集；
      - 主从**心跳表**（主库定期更新一行带时间戳，从库对比差值）——这是业务侧最稳的做法。
-  4. **本机可直接验证**：`mysql -h 127.0.0.1 -P 3308 -u root ''''-proot123456'''' -e "SHOW REPLICA STATUS\G"`。
+  4. **本机可直接验证**：`mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' -e "SHOW REPLICA STATUS\G"`。
   5. **告警设计**：延迟超阈值时**把该从库从读写分离池中摘除**（中间件的 health check 必须包含延迟检查）。
   6. **注意**：半同步解决的是**丢数据**，**不解决延迟**，两者不要混为一谈。
 - **追问**：心跳表方案要怎么设计才能避免"主从时钟不同步"带来的误判？

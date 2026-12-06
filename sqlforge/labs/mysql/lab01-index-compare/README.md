@@ -18,19 +18,19 @@
 
 ```bash
 # 主库（实验全部在主库做；3308 从库只读，且 DDL 会同步过去）
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 ```
 
 Windows PowerShell（`mysql.exe` 未进 PATH 时用全路径）：
 
 ```powershell
-& 'E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysql.exe' -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
+& 'E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysql.exe' -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 ```
 
 一键执行单条 SQL（bash / PowerShell 均可，PowerShell 换全路径即可）：
 
 ```bash
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "SELECT VERSION(); SELECT COUNT(*) FROM users; SELECT COUNT(*) FROM orders;"
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "SELECT VERSION(); SELECT COUNT(*) FROM users; SELECT COUNT(*) FROM orders;"
 ```
 
 ### 2.2 数据量基线（先记下来，后面对比用）
@@ -57,7 +57,7 @@ SELECT
 
 ```bash
 # bash / PowerShell 均可
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 ```
 
 ---
@@ -440,7 +440,7 @@ ANALYZE TABLE users, orders;
 
 ```bash
 # 6) 确认没有遗留的未提交事务与长事务（窗口 C）
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "SELECT trx_id, trx_mysql_thread_id, trx_state, trx_started, trx_query FROM information_schema.INNODB_TRX;"
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "SELECT trx_id, trx_mysql_thread_id, trx_state, trx_started, trx_query FROM information_schema.INNODB_TRX;"
 ```
 
 **清理完成的判据**：`information_schema.STATISTICS` 里查不到任何 `idx_lab_%`；`SHOW INDEX FROM users/orders` 与实验开始时完全一致。

@@ -7,8 +7,8 @@
 --    结尾的「清理段」可以整段执行。
 --
 -- 统一前置：每个窗口连接
---   mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
---   PowerShell: & 'E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysql.exe' -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
+--   mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
+--   PowerShell: & 'E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysql.exe' -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 -- ============================================================================
 
 USE dblab;
@@ -212,9 +212,9 @@ SHOW ENGINE INNODB STATUS\G
 -- ===== 步骤 13：跨实例交叉验证（可选，需要从库已配好） =====
 --   bash scripts/setup-mysql-replica.sh
 -- 主库
---   mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab -e "SELECT * FROM account;"
+--   mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab -e "SELECT * FROM account;"
 -- 从库（只读）
---   mysql -h 127.0.0.1 -P 3308 -u root '''-proot123456''' dblab -e "SELECT * FROM account;"
+--   mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' dblab -e "SELECT * FROM account;"
 
 -- ===== 步骤 14：把四种隔离级别串成一张表（手工填写实测结果） =====
 -- 用途：把前面 9 个场景的实测结果填进这张对照表，形成自己的「隔离级别说明书」

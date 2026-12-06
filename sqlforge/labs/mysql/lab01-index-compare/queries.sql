@@ -3,9 +3,9 @@
 -- 库：dblab    引擎：InnoDB    服务端：MySQL 9.2（本机实例）；Docker 版为 8.0
 --
 -- 用法：
---   mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab < queries.sql
+--   mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab < queries.sql
 -- PowerShell：
---   & 'E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysql.exe' -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab < queries.sql
+--   & 'E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysql.exe' -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab < queries.sql
 --
 -- ⚠️ 本文件含 DROP INDEX / CREATE INDEX 等会改变环境的语句，
 --    务必执行文件末尾的「清理段」，否则会污染共享环境。

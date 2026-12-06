@@ -42,18 +42,36 @@ function Write-Ok($msg)   { Write-Host "    [OK] $msg" -ForegroundColor Green }
 function Write-Warn2($msg){ Write-Host "    [!] $msg"  -ForegroundColor Yellow }
 
 function Start-Detached {
-    # 用 WMI 创建进程：完全不继承父进程的 stdout/stderr 句柄，
-    # 否则在终端里跑本脚本时，外层 shell 会一直等不到管道 EOF（表现为脚本"卡住"）。
+    # 静默启动：用 Start-Process -WindowStyle Hidden，并且**刻意不做任何标准流重定向**。
+    #
+    # 为什么不能加 -RedirectStandardOutput：
+    #   重定向会强制走 ProcessStartInfo(UseShellExecute=false) 路径，
+    #   CreateProcess 的 bInheritHandles 被置为 TRUE，子进程会继承父进程的标准句柄；
+    #   于是父进程的 stdout 管道在子进程存活期间一直开着，
+    #   外层 shell 等不到 EOF，脚本表现为"卡住"直到超时。
+    #   （.NET ProcessStartInfo + CreateNoWindow=true 同样踩这个坑：它把父 stdout 直接传给了子进程。）
+    #
+    # 选 Start-Process（ShellExecute 路径）的三个原因：
+    #   1) bInheritHandles=FALSE -> 子进程不持有父 stdout 管道 -> 外层命令立刻返回
+    #   2) -WindowStyle Hidden -> 以 SW_HIDE 创建新控制台 -> 不弹黑框
+    #   3) ShellExecute 分配**独立控制台** -> 关掉父终端窗口不影响服务
+    #
+    # 实测（探针 .runtime/probe_start.ps1）：外层命令 3.2 秒返回、子进程窗口 visible=0、
+    # 父进程退出后子进程仍存活。三个条件同时成立才算修好。
+    #
+    # 日志不依赖 stdout：MySQL 走 cnf 的 log-error，Redis 走 conf 的 logfile。
     param([string]$FilePath, [string]$Arguments, [string]$WorkingDirectory)
-    $cmdLine = '"{0}" {1}' -f $FilePath, $Arguments
-    $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
-        CommandLine     = $cmdLine
-        CurrentDirectory = $WorkingDirectory
-    }
-    if ($r.ReturnValue -ne 0) {
-        throw "启动失败：$FilePath（Win32_Process.Create 返回 $($r.ReturnValue)）"
-    }
-    return $r.ProcessId
+    $proc = Start-Process -FilePath $FilePath -ArgumentList $Arguments `
+                -WorkingDirectory $WorkingDirectory -WindowStyle Hidden -PassThru
+    if (-not $proc) { throw "启动失败：$FilePath" }
+    return $proc.Id
+}
+
+function Format-DefaultsFileArg {
+    # --defaults-file 的路径含空格时必须加引号，否则 mysqld 解析不出完整路径
+    param([string]$Path)
+    if ($Path -match '\s') { return "--defaults-file=`"$Path`"" }
+    return "--defaults-file=$Path"
 }
 
 function Test-Port {
@@ -118,12 +136,12 @@ if (Test-Port 3307 -TimeoutSec 2) {
 } else {
     if (-not (Test-Path "$Runtime\mysql\data\ibdata1")) {
         Write-Step "初始化 MySQL 数据目录（首次约 10~30 秒）"
-        & $MySQLDaemon "--defaults-file=$masterCnf" --initialize-insecure --console 2>&1 | ForEach-Object { Write-Host "    $_" }
+        & $MySQLDaemon (Format-DefaultsFileArg $masterCnf) --initialize-insecure --console 2>&1 | ForEach-Object { Write-Host "    $_" }
         if ($LASTEXITCODE -ne 0) { throw 'MySQL 初始化失败' }
         Write-Ok "数据目录初始化完成"
     }
     Write-Step "启动 MySQL 主库 (3307)"
-    Start-Detached -FilePath $MySQLDaemon -Arguments "--defaults-file=$masterCnf" -WorkingDirectory $Runtime | Out-Null
+    Start-Detached -FilePath $MySQLDaemon -Arguments (Format-DefaultsFileArg $masterCnf) -WorkingDirectory $Runtime | Out-Null
     if (-not (Test-Port 3307 -TimeoutSec 120)) {
         Write-Warn2 "MySQL 主库 120 秒内未就绪，日志：$Runtime\mysql\error.log"
         throw 'MySQL 主库启动失败'
@@ -155,11 +173,11 @@ if (-not $NoReplica) {
     } else {
         if (-not (Test-Path "$Runtime\mysql-replica\data\ibdata1")) {
             Write-Step "初始化 MySQL 从库数据目录"
-            & $MySQLDaemon "--defaults-file=$replicaCnf" --initialize-insecure --console 2>&1 | ForEach-Object { Write-Host "    $_" }
+            & $MySQLDaemon (Format-DefaultsFileArg $replicaCnf) --initialize-insecure --console 2>&1 | ForEach-Object { Write-Host "    $_" }
             if ($LASTEXITCODE -ne 0) { throw 'MySQL 从库初始化失败' }
         }
         Write-Step "启动 MySQL 从库 (3308)"
-        Start-Detached -FilePath $MySQLDaemon -Arguments "--defaults-file=$replicaCnf" -WorkingDirectory $Runtime | Out-Null
+        Start-Detached -FilePath $MySQLDaemon -Arguments (Format-DefaultsFileArg $replicaCnf) -WorkingDirectory $Runtime | Out-Null
         if (-not (Test-Port 3308 -TimeoutSec 120)) { throw 'MySQL 从库启动失败' }
         Write-Ok "MySQL 从库已就绪 (3308)"
     }

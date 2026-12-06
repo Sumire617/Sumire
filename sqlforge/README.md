@@ -7,7 +7,7 @@
 
 ## 一、30 秒上手
 
-```powershell
+```bash
 # 启动实验环境（MySQL 主从 + Redis 主从，幂等，重复执行安全）
 pwsh -File scripts/start-local.ps1
 
@@ -19,9 +19,9 @@ pwsh -File scripts/stop-local.ps1
 
 ```bash
 # MySQL 主库
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' dblab
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 # MySQL 从库（只读）
-mysql -h 127.0.0.1 -P 3308 -u root '''-proot123456''' dblab
+mysql -h 127.0.0.1 -P 3308 -u root '-proot123456' dblab
 # Redis 主库
 redis-cli -h 127.0.0.1 -p 6380
 # Redis 从库
@@ -151,7 +151,7 @@ sqlforge/
 
 ```bash
 docker compose logs -f mysql    # 用本机方式时改为看 .runtime/*/error.log
-mysql -h 127.0.0.1 -P 3307 -u root '''-proot123456''' -e "SHOW ENGINE INNODB STATUS\G"
+mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' -e "SHOW ENGINE INNODB STATUS\G"
 redis-cli -h 127.0.0.1 -p 6380 INFO memory
 redis-cli -h 127.0.0.1 -p 6380 SLOWLOG GET 10
 ```
@@ -199,7 +199,26 @@ redis-cli -h 127.0.0.1 -p 6380 INFO replication
 参数没加空格。写 `mysql -h 127.0.0.1 -P 3307`，不要写紧凑形式 `-h 127.0.0.1`。
 （PowerShell 会把紧凑形式在第一个小数点处拆断，`-h 127.0.0.1` 被解析成主机名 `127`。
 Redis 同理：`redis-cli -h 127.0.0.1 -p 6380` 要分开写；
-但密码 `-p` 与值不能拆开——`mysql -p root123456` 会被当成"库名"，密码必须连写成 `'''-proot123456'''`。）
+但密码 `-p` 与值不能拆开——`mysql -p root123456` 会被当成"库名"，密码必须连写成 `'-proot123456'`。）
+
+**Q: 密码到底怎么写？`'-proot123456'` 还是 `'''-proot123456'''`？**
+**用单层**：`'-proot123456'`。本套材料统一用这种写法，bash 和 PowerShell 下都成立。
+
+三引号写法只在 bash 下成立，在 PowerShell 下会**静默传错**：
+
+| 写法 | bash | PowerShell（实测） |
+|---|---|---|
+| `'-proot123456'` | ✅ mysql 收到 `-proot123456` | ✅ mysql 收到 `-proot123456` |
+| `'''-proot123456'''` | ✅ | ❌ mysql 收到 `'-proot123456'`——**多了一对单引号** |
+| `--password=root123456` | ✅ | ✅ 最保险，两边都不依赖引号 |
+
+PowerShell 的原生命令参数传递会把字符串用双引号重新包一层；
+写三引号时，多出来的那层单引号会被当成密码内容原样送进去，
+报的是 `Access denied`（而不是"参数不识别"），很容易误判成密码本身写错了。
+
+> 自证方法：`mysql --print-defaults -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab`
+> 会打印 "mysql.exe would have been started with the following arguments: ..."，
+> 能**直接看到** mysql 到底收到了什么参数。排查传参问题先跑这一条。
 
 **Q: 端口被占用怎么办？**
 改 `scripts/local/*.cnf` 里的 `port` 和对应启动脚本里的端口即可；数据目录互相独立。
@@ -234,3 +253,29 @@ Redis 同理：`redis-cli -h 127.0.0.1 -p 6380` 要分开写；
 
 > 第 3 步是大多数人卡住的地方：**报错信息里出现的是旧路径**，第一反应是"配置没改对"，
 > 实际上是 binlog 索引文件里存着旧路径。直接改 `.index` 里的路径即可（不要删文件，删了复制关系会断）。
+
+**Q: 启动脚本会弹 4 个黑框？关掉终端服务就停了？**
+都不会了，脚本已改成静默启动（`Start-Process -WindowStyle Hidden`）。
+实测结果：命令约 18 秒正常返回、4 个进程顶层窗口 `visible=0`、启动它的 shell 退出后服务照常存活。
+
+这是 Windows 进程启动的经典坑，四种写法实测对照：
+
+| 写法 | 弹黑框 | 外层命令及时返回 | 关掉终端服务还活着 |
+|---|---|---|---|
+| `Start-Process -RedirectStandardOutput x.log` | 否 | **否（挂死）** | 是 |
+| `Win32_Process.Create`（WMI） | **是** | 是 | 是 |
+| `.NET ProcessStartInfo`（`UseShellExecute=false`） | 否 | **否（挂死）** | 是 |
+| `Start-Process -WindowStyle Hidden`（本脚本采用） | 否 | 是 | 是 |
+
+两个坑的成因完全不同，值得分清：
+
+- **挂死**：一旦做标准流重定向，`CreateProcess` 的 `bInheritHandles` 会被置为 `TRUE`，
+  子进程继承父进程的 stdout **管道句柄** → 父管道在子进程存活期间永远不 EOF →
+  外层 shell 等到超时。`.NET ProcessStartInfo` 即使不重定向，也会把父 stdout 直接传给子进程，同一个坑。
+- **弹框**：WMI 创建的进程归 WMI 服务进程所有，拿不到父进程的控制台，只能新分配一个 → 黑框。
+
+解法是走 `ShellExecute` 路径（`Start-Process` 不加任何重定向即走这条路）：
+`bInheritHandles=FALSE`（不继承管道）+ `SW_HIDE`（隐藏新控制台）+ 新控制台与父终端解耦（关终端不影响服务）。
+
+日志不依赖 stdout：MySQL 走 cnf 的 `log-error`，Redis 走 conf 的 `logfile`。
+排查时直接看 `.runtime/mysql/error.log` 与 `.runtime/redis/redis.log`。
