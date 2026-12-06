@@ -29,8 +29,15 @@ redis-cli -h 127.0.0.1 -p 6381
 ```
 
 > ⚠️ **Windows PowerShell 下必须把 `-h` `-P` `-p` 和参数值用空格分开**。
-> 紧凑写法 `mysql -h 127.0.0.1 -P 3307` 会被 PowerShell 在第一个小数点处拆断，报
-> `ERROR 2005: Unknown MySQL server host '127'`。本仓库所有命令都采用空格分隔写法。
+> 紧凑写法会被 PowerShell 在第一个小数点处拆断：
+>
+> ```text
+> mysql -h127.0.0.1 -P 3307 -u root -proot123456 dblab
+> ```
+>
+> 上面这行在 PowerShell 下会把主机名解析成 `127`，报
+> `ERROR 2005: Unknown MySQL server host '127'`。
+> 本仓库所有命令都采用空格分隔写法。
 
 首次启动会自动建库建表并生成 **20 万用户 + 100 万订单 + 5000 商品**（约 30~90 秒）。
 彻底重置：`pwsh -File scripts/start-local.ps1 -Reset`
@@ -58,13 +65,21 @@ redis-cli -h 127.0.0.1 -p 6381
 | `innodb_autoinc_lock_mode` | "默认 1" | **默认 2**（8.0 起） |
 | 插入意向锁 | "与记录锁也冲突" | 只与间隙锁 / next-key 锁冲突，**与记录锁不冲突** |
 | 隐式类型转换 | "必然索引失效" | 8.0/9.2 **不再必然全表扫**（`type=index`）；根因是**列被转成数字**（`email=0` 命中全部 20 万行） |
-| `age` 单列查询 | "`key=NULL`，走全表" | 9.2 走 **`skip scan`**（`Using index for skip scan`） |
+| `age` 单列查询 | "`key=NULL`，走全表" | 9.2 走 **`skip scan`**（`Using index for skip scan`）——**但只在覆盖索引查询下成立**：`SELECT id ... WHERE age=30` 走 skip scan；`SELECT *` / `SELECT name` 要回表，直接退化成 `type=ALL` 全表扫 |
 | `LOCK_TYPE` | 列出 `GAP` / `INSERT_INTENTION` | `data_locks.LOCK_TYPE` 只有 `RECORD/TABLE/PAGES/TABLESPACE/FILE`，锁种类看 `LOCK_MODE` |
 | 1205 锁等待超时 | "必须回滚整个事务" | `innodb_rollback_on_timeout=OFF`（默认）时**只回滚那条语句** |
 | RC 间隙锁 | "RC 没有间隙锁" | 官方口径：RC 下 gap locking 对**搜索与索引扫描禁用**，仅用于外键/重复键检查 |
 | `OBJECT FREQUENCY` | 文档里这么写 | 7.4 只有 **`OBJECT FREQ`**，且非 LFU 策略报错 |
 | `hash-max-listpack-entries` | "默认 128" | 7.4 内建默认 **512**（本实验环境显式设为 128） |
 | AOF 结构 | "一个 appendonly.aof 文件" | 7.x 是 **manifest + base.rdb + incr.aof** 多段式 |
+| `SHOW REPLICA STATUS` 在主库上 | "会报错" | **返回空集、不报错**；只有旧名 `SHOW SLAVE STATUS` 才报 1064。「报错 vs 空集」正是判断"当前是不是主库"的分界 |
+| 认证插件 | "MySQL 还有 `mysql_native_password`" | 9.2 插件列表里**已完全没有**它（8.0.34 弃用 → 8.4 默认禁用 → 9.0 移除），只剩 `caching_sha2_password` / `sha256_password`；`default_authentication_plugin` 变量也已移除，改用 `authentication_policy` |
+| `innodb_log_file_size` | "决定 redo log 大小" | 9.2 **不再决定**：实测 redo 磁盘 = 32 个文件 × 2MB = 64MB = `innodb_redo_log_capacity`；`innodb_log_file_size` 还在但已名存实亡 |
+| 旧变量名 | `tx_isolation` / `expire_logs_days` | 9.2 是 `transaction_isolation` / `binlog_expire_logs_seconds`（单位由**天变秒**） |
+| Redis 配置项改名 | 老 conf 直接拷到新版 | 6.2 的 `hash-max-ziplist-entries` 在 7.x 上是**未知参数，会导致实例启动失败** → 必须改成 `hash-max-listpack-entries` |
+| Redis 小 list 编码 | "list 都是 quicklist" | 7.x 小 list 是 **`listpack`**（实测 3 元素 = listpack，200 元素 = quicklist），超过 `list-max-listpack-size`（128）才退化 |
+| `key_len` 的 VARCHAR 前缀 | "`n<256` 用 1 字节前缀，`VARCHAR(32)` utf8mb4 = **129**" | 8.0/9.2 实测**一律 2 字节前缀**：`VARCHAR(32)` utf8mb4 NOT NULL = **130**、可空 = **131**；`VARCHAR(128)` = **514**；`VARCHAR(32)` latin1 = **34**；`INT` = 4、可空 = 5 |
+| `SET ... ISOLATION LEVEL REPEATABLE-READ` | 到处这么写 | **语法错误**（`ERROR 1064 ... near '-READ'`）——`SET` 语句里关键字**必须用空格** `REPEATABLE READ`；连字符形式只出现在 `@@transaction_isolation` 的**变量值**里 |
 
 ### 审计方式
 
@@ -84,6 +99,7 @@ redis-cli -h 127.0.0.1 -p 6381
 sqlforge/
 ├── README.md                  ← 你在这里：环境、地图、用法
 ├── PLAN.md                    ← 8 周学习计划 + 两条路径（实习校招 / 社招跳槽）+ 验收标准
+├── PLAN-4weeks.md             ← 时间不够时用：8 周压成 4 周的压缩版（含 3 周/2 周/1 周兜底）
 ├── CHECKLIST.md               ← 可勾选的进度追踪表
 ├── docker-compose.yml         ← 可选：MySQL 主从 + Redis 主从（容器版）
 ├── scripts/
@@ -97,7 +113,8 @@ sqlforge/
 ├── notes/                     ← 原理笔记（先读，再做 lab，再做题）
 │   ├── 00-learning-method.md  ← 方法论：怎么学才能内化
 │   ├── mysql/                 ← 8 篇
-│   └── redis/                 ← 6 篇
+│   ├── redis/                 ← 6 篇
+│   └── 09-version-matrix.md   ← 版本口径对照表：5.7/8.0/9.2 + Redis 6.2/7.0/7.4
 ├── labs/                      ← 可动手实验（每个 lab 对应笔记的验证环节）
 │   ├── README.md              ← 实验地图与纪律
 │   ├── mysql/                 ← 4 个 lab
@@ -106,8 +123,21 @@ sqlforge/
     ├── mysql-qa.md
     ├── redis-qa.md
     ├── scenario-design.md
-    └── handwrite.md
+    ├── handwrite.md
+    └── drill-lock-mvcc-optimize.md  ← 锁/MVCC/SQL 优化专项强化 + 3 套限时模考卷
 ```
+
+### 三个入口：先按时间选，再按弱项补
+
+| 你现在的情况 | 走哪条 |
+|---|---|
+| 距离面试还有 8 周以上 | `PLAN.md` 主线，按周推进 |
+| 距离面试 ≤ 4 周 / 每天只能挤 1 小时 | `PLAN-4weeks.md`，它直接告诉你**砍什么、怎么补** |
+| 八股能背但追问就崩 | `questions/drill-lock-mvcc-optimize.md`，60+ 道追问链式专项题 + 3 套限时模考卷 |
+| 被问"你用的什么版本"答不上来 | `notes/09-version-matrix.md`，5.7/8.0/9.2 与 Redis 6.2/7.0/7.4 的口径对照 + 面经陷阱清单 |
+
+> **不要把 8 周和 4 周混着跑**：两套计划的时间分配是互斥的，混着跑必然两边都做不透。
+> 拿不准就先用 `PLAN-4weeks.md` 的「怎么用这份计划」一节判断，再回 8 周版。
 
 ---
 
@@ -196,8 +226,8 @@ redis-cli -h 127.0.0.1 -p 6380 INFO replication
 ## 七、常见问题
 
 **Q: PowerShell 报 `Unknown MySQL server host '127'`？**
-参数没加空格。写 `mysql -h 127.0.0.1 -P 3307`，不要写紧凑形式 `-h 127.0.0.1`。
-（PowerShell 会把紧凑形式在第一个小数点处拆断，`-h 127.0.0.1` 被解析成主机名 `127`。
+参数没加空格。写 `mysql -h 127.0.0.1 -P 3307`，不要写紧凑形式 `-h127.0.0.1`。
+（PowerShell 会把紧凑形式在第一个小数点处拆断，`-h127.0.0.1` 被解析成主机名 `127`。
 Redis 同理：`redis-cli -h 127.0.0.1 -p 6380` 要分开写；
 但密码 `-p` 与值不能拆开——`mysql -p root123456` 会被当成"库名"，密码必须连写成 `'-proot123456'`。）
 

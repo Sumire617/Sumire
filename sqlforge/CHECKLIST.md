@@ -23,6 +23,7 @@
 - [ ] `06-replication-ha.md` 主从复制与高可用
 - [ ] `07-sql-optimization.md` SQL 优化与执行计划
 - [ ] `08-sharding-distributed-tx.md` 分库分表与分布式事务
+- [ ] `09-version-matrix.md` 版本口径对照表（5.7/8.0/9.2 + Redis 6.2/7.0/7.4）
 
 ## 三、Redis 原理（6 篇笔记）
 
@@ -50,6 +51,7 @@
 - [ ] `redis-qa.md` 八股自测
 - [ ] `scenario-design.md` 场景设计题（能按五步结构答完）
 - [ ] `handwrite.md` 手写题（**全程不查资料**）
+- [ ] `drill-lock-mvcc-optimize.md` 锁/MVCC/SQL 优化专项强化（追问链式，不止背结论）
 
 ## 六、错题本
 

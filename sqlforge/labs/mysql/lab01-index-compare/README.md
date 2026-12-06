@@ -405,7 +405,10 @@ EXPLAIN ANALYZE SELECT city, age, name FROM users WHERE city = '北京';
 
 ## 六、清理
 
-> **必须全部执行。** 本实验只留下 1 个临时索引 `idx_lab_amount`（`idx_lab_age_city`、`idx_lab_city_age_desc` 在步骤 7、12 里已就地删除）。清理时先查残留、再按结果删除。
+> **必须全部执行。** 本实验**结束后应当剩下 0 个 `idx_lab_` 前缀的临时索引**——
+> `idx_lab_age_city`、`idx_lab_city_age_desc` 在步骤 7、12 里已就地删除，
+> `idx_lab_amount` 留到最后由你手动删（步骤 4 要靠它做对比，别提前删）。
+> 清理时先查残留、再按结果删除。
 
 ```sql
 -- 1) 先查残留（应只有 idx_lab_amount）

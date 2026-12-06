@@ -16,10 +16,26 @@
 
 ### 2.1 环境与窗口
 
-```bash
-# 三个终端各开一个连接（PowerShell 用全路径）
-mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
+本实验**必须同时有 3 个互相独立的连接**（同一个会话里无法观察并发等待关系）。
+
+**开三个窗口**（Windows）：
+
+```powershell
+# 方式一：开 3 个独立的 PowerShell 窗口（推荐，标签最清楚）
+#   方式二：Windows Terminal 里按 Ctrl+Shift+T 开 3 个标签页
+#   方式三：Navicat / DBeaver 直接开 3 个查询连接标签页
+
+# 每个窗口里都执行这一条（MySQL 客户端路径按你本机实际的改）
+& 'E:\Navicat\mysql\mysql-9.2.0-winx64\bin\mysql.exe' -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 ```
+
+**确认确实是 3 个独立连接**（每个窗口各跑一次）：
+
+```sql
+SELECT CONNECTION_ID(), NOW();
+```
+
+三个窗口必须返回**三个不同的 `CONNECTION_ID`**。
 
 | 窗口 | 角色 | 说明 |
 |---|---|---|
@@ -27,7 +43,9 @@ mysql -h 127.0.0.1 -P 3307 -u root '-proot123456' dblab
 | **B** | 读事务 / 被阻塞方 | 负责观察读到的值、被阻塞 |
 | **C** | 观察者（第三方） | 用 `INNODB_TRX` / `performance_schema` 看全局状态，不参与写 |
 
-**三个窗口必须是三个独立的连接**，同一个会话里无法观察并发的等待关系。
+> ⚠️ **Windows 下别把参数写紧凑**：`mysql -h 127.0.0.1` 会被 PowerShell 在第一个小数点处拆断，
+> 报 `ERROR 2005: Unknown MySQL server host '127'`。`-h` `-P` `-u` 与值之间**必须有空格**。
+> 密码写 `'-proot123456'`（**单层**单引号），三引号写法在 PowerShell 下会静默多传一对单引号导致 `Access denied`。
 
 ### 2.2 基线数据
 

@@ -156,6 +156,28 @@ done
 redis-cli -h 127.0.0.1 -p 6380 CONFIG SET appendfsync everysec   # 立刻改回
 ```
 
+```powershell
+# PowerShell 等价写法（`grep` 换成 Select-String）
+foreach ($p in @('always','everysec','no')) {
+  & 'E:\Redis\Redis-7.4.2-Windows-x64-msys2-with-Service\redis-cli.exe' -h 127.0.0.1 -p 6380 CONFIG SET appendfsync $p
+  & 'E:\Redis\Redis-7.4.2-Windows-x64-msys2-with-Service\redis-benchmark.exe' -h 127.0.0.1 -p 6380 -t set -n 30000 -c 20 -q |
+    Select-String 'requests per second'
+}
+& 'E:\Redis\Redis-7.4.2-Windows-x64-msys2-with-Service\redis-cli.exe' -h 127.0.0.1 -p 6380 CONFIG SET appendfsync everysec
+```
+
+> **为什么 `grep 'requests per second'` 能只留一行**：Redis 7.4 的 `-q` 会为每个测试打 5 行
+> `rps=... avg_msec=...` 进度行，但**只有最后一行**是 `SET: N requests per second, p50=X msec`
+> 这种老格式。所以这个过滤条件在 7.x 上正好留下你要的汇总行。（6.x 的 `-q` 只有一行，也照样匹配。）
+
+> ⚠️ **本步骤直接压主库 6380**：这与 lab01 步骤 11「绝不能压 6380」并不矛盾——两者目的不同。
+> lab01 是**纯吞吐对比**（`-n 100000`，噪声大），必须另起实例；
+> 本步骤要的是**同一台机器上三档 fsync 的相对差值**，重点是 `always` 明显慢，
+> 打主库反而更真实（从库只读根本压不出写入）。
+> 代价是：① 会给 6381 推一段复制流；② `redis-benchmark` 的 SET 测试会留下一个
+> `key:__rand_int__` 键——清理段第 3 步已包含删除它。
+> **不要**把 `-n` 调到十万级，6380 的 `maxmemory` 只有 128mb。
+
 **预期观察**（Redis 7.4.2 / Windows 本机实测，Linux 上 `always` 会更慢）：
 
 | `appendfsync` | 写吞吐 | p50 延迟 | 断电最多丢 |
@@ -292,6 +314,21 @@ redis-cli -h 127.0.0.1 -p 6380 SET lab:persist:crash "written-before-kill-$(date
 redis-cli -h 127.0.0.1 -p 6380 DBSIZE
 redis-cli -h 127.0.0.1 -p 6380 INFO server | grep process_id
 ```
+
+```powershell
+# PowerShell 等价写法（`$(date +%s)` 是 bash 语法，PowerShell 里会直接报错）
+$stamp = [int][double]::Parse((Get-Date -UFormat %s))
+& 'E:\Redis\Redis-7.4.2-Windows-x64-msys2-with-Service\redis-cli.exe' -h 127.0.0.1 -p 6380 SET lab:persist:crash "written-before-kill-$stamp"
+& 'E:\Redis\Redis-7.4.2-Windows-x64-msys2-with-Service\redis-cli.exe' -h 127.0.0.1 -p 6380 DBSIZE
+& 'E:\Redis\Redis-7.4.2-Windows-x64-msys2-with-Service\redis-cli.exe' -h 127.0.0.1 -p 6380 INFO server | Select-String process_id
+```
+
+> `Get-Date -UFormat %s` 返回的是 **UTC** 的 Unix 秒（实测与 `[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()`
+> 折算后一致），**不是**本机时区。
+> 写法上有个坑：PowerShell 7 返回 `1796554657`（整数），Windows PowerShell 5.1 返回
+> `1796583457.85916`（带小数）——所以**一定要用 `[int][double]::Parse(...)` 包一层**，
+> 否则 5.1 下会把这个带小数的字符串原样写进 Redis key 的值里。
+> 要毫秒级 Unix 时间戳用：`[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()`。
 
 #### 8.2 杀掉进程
 
@@ -457,6 +494,9 @@ redis-cli -h 127.0.0.1 -p 6380 CONFIG GET maxmemory-policy   # 预期：等于�
 # 3) 删除本实验的 key（SCAN 渐进遍历，不要用 KEYS）
 redis-cli -h 127.0.0.1 -p 6380 --scan --pattern 'lab:persist:*' | xargs -r redis-cli -h 127.0.0.1 -p 6380 DEL
 redis-cli -h 127.0.0.1 -p 6380 --scan --pattern 'lab:persist:*'   # 预期：无输出
+
+# 3b) 删掉步骤 4 redis-benchmark 留下的随机键（SET 测试固定用这个 key 名）
+redis-cli -h 127.0.0.1 -p 6380 DEL key:__rand_int__
 
 # 4) 确认实例健康（尤其如果中途重启过）
 redis-cli -h 127.0.0.1 -p 6380 PING

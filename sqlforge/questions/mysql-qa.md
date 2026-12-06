@@ -406,7 +406,7 @@
      WHERE trx_started < NOW() - INTERVAL 60 SECOND
      ORDER BY trx_started;
      ```
-     配合 `performance_schema.data_locks` 看锁了什么，以及 `trx_rseg_history_len`（undo 历史长度）。
+     配合 `performance_schema.data_locks` 看锁了什么，以及 undo 历史长度（**9.2 里 `INNODB_TRX` 没有 `trx_rseg_history_len` 列**，要从 `INNODB_METRICS` 或 `SHOW ENGINE INNODB STATUS` 的 `History list length` 取）。
   6. **治理**：应用层设置事务超时；连接池借出连接前检查；把 RPC/发消息移出事务；批处理分批提交。
 - **追问**：为什么 `trx_rows_modified` 很大的事务比"运行时间长但改得少"的事务更危险？
 
@@ -529,7 +529,7 @@
   3. **实验脚本（两个会话）**：
      ```sql
      -- 会话 A
-     SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE-READ;
+     SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ;   -- ⚠️ 必须用空格；写成 REPEATABLE-READ 会报 ERROR 1064
      START TRANSACTION;
      SELECT * FROM account WHERE id = 1;          -- 第一次快照读，创建 read view
      -- 会话 B
@@ -562,7 +562,8 @@
   2. **purge 的回收条件**：undo 版本只有在**没有任何 read view 需要它**时才能被清理——具体条件是：该版本对应的修改事务已提交，且**所有活跃的 read view 的 `trx_id` 都比它新**（即没有活跃事务还需要看到它）。
   3. **RC 为什么回收更快**：RC 的 read view 生命周期是"一条语句"，旧的 view 很快失效 → 满足 purge 条件的事务更多 → undo 回收更快。RR 的 read view 跟随整个事务 → 长事务会一直卡住 purge。
   4. **`INSERT_UNDO` 的特殊性**：它对应的行已不存在（被删掉了），其 undo 不能被别的版本链引用 → 更容易被清理。
-  5. **观测**：`SHOW ENGINE INNODB STATUS` 的 `History list length`；`SELECT trx_rseg_history_len FROM information_schema.INNODB_TRX;`；`information_schema.INNODB_METRICS` 里 `trx_rseg_history_len`。
+  5. **观测**：`SHOW ENGINE INNODB STATUS` 的 `History list length`；`SELECT name, count FROM information_schema.INNODB_METRICS WHERE name = 'trx_rseg_history_len';`。
+     > ⚠️ **9.2 的 `information_schema.INNODB_TRX` 里没有 `trx_rseg_history_len` 列**（本机 `DESCRIBE` 实测确认），写 `SELECT trx_rseg_history_len FROM information_schema.INNODB_TRX;` 会报 `ERROR 1054 Unknown column`。正确来源是 `INNODB_METRICS` 或 `SHOW ENGINE INNODB STATUS` 的 `History list length`。
   6. **后果**：history list length 持续增长 = 有长事务或 purge 跟不上 = 表空间膨胀 + 历史版本链变长 → 查询变慢。
 - **追问**：为什么 `TRUNCATE TABLE` 在 MySQL 8.0 里比 `DELETE` 更快？它对 undo 和 binlog 分别有什么影响？
 
@@ -1153,8 +1154,9 @@
 - **难度**：★★★☆☆　**频率**：中
 - **参考答案要点**：
   1. **`key_len` = 实际用于定位的索引列的字节和**（不是索引总宽度）。
-  2. **计算规则**：定长类型按固定长度（`INT` 4、`BIGINT` 8、`DATE` 3、`DATETIME` 5、`TIMESTAMP` 4）；变长类型（`VARCHAR(n)`）= 长度前缀（`n < 256` 时 1 字节，否则 2 字节）+ `n` 字节（`utf8mb4` 下按最大 4 字节/字符算）＋字符集带来的额外开销；`NULL` 列 +1 字节（记录头里的 NULL 位）。
-  3. **举例**：`VARCHAR(64)` utf8mb4 → 2 + 64×4 = 258 字节（因为 64×4=256 ≥ 256，长度前缀 2 字节）；`VARCHAR(32)` utf8mb4 → 1 + 32×4 = 129 字节。
+  2. **计算规则（8.0 / 9.2 实测）**：定长类型按固定长度（`INT` 4、`BIGINT` 8、`TINYINT` 1、`DATE` 3、`DATETIME` 5、`TIMESTAMP` 4、`DECIMAL(10,2)` 5）；`VARCHAR(n)` = **长度前缀 2 字节（固定，不看 n 大小）** + `n × 最大字节/字符`（`utf8mb4` 按 4、`latin1` 按 1）；`CHAR(n)` = `n × 最大字节/字符`（无长度前缀）；**可空列再 +1 字节**（记录头里的 NULL 位）。
+  3. **举例（本机 9.2 实测）**：`VARCHAR(32)` utf8mb4 NOT NULL → 2 + 32×4 = **130**；同一列可空 → **131**；`VARCHAR(128)` utf8mb4 NOT NULL → 2 + 128×4 = **514**；`VARCHAR(32)` latin1 NOT NULL → 2 + 32×1 = **34**；`INT` NOT NULL → **4**、可空 → **5**；`DATETIME` NOT NULL → **5**。
+     > ⚠️ **常见资料说「`VARCHAR(32)` utf8mb4 = 1 + 32×4 = 129」（长度前缀 1 字节）—— 9.2 实测是 130**。MySQL 8.0+ 的 `key_len` 计算里 VARCHAR 长度前缀**一律按 2 字节**，与最大字节数是否超过 255 无关（「n<256 用 1 字节」是 5.7 口径）。写错这一条，整张 `key_len` 对照表都会偏 1。
   4. **能反映列数**：比较 `key_len` 与单列索引的宽度，就能推断出用了几列——这是判断"联合索引只用到第一列"的最直接信号。
   5. **不等于"覆盖索引"**：`key_len` 只说明**定位**用了多少列，`Extra` 的 `Using index` 才说明**取列**不用回表。
   6. **验证**：`EXPLAIN SELECT ...;` 读 `key_len` 列；对照 `SHOW INDEX FROM t;` 的 `Sub_part`（前缀索引长度）。

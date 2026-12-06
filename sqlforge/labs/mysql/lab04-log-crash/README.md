@@ -160,6 +160,15 @@ SHOW BINARY LOG STATUS;
 
 ### 步骤 4：`PURGE BINARY LOGS` ——作用与风险
 
+> 🚨 **动手前必读（这是本实验唯一不可逆的操作）**
+>
+> `PURGE BINARY LOGS` **删掉的 binlog 无法恢复**。如果它删到了从库还没消费的日志，
+> 复制会**当场断裂**（从库报 `Could not find first log file name in binary log index file`
+> / `Got fatal error 1013`），只能重跑 `pwsh -File scripts/start-local.ps1` 重建复制。
+>
+> **执行顺序必须是：先查从库位点 → 确认从库已追上 → 再 PURGE。**
+> 下面的「风险」小节讲得更细，但**别等读到那里再回头看**——命令就在风险说明的前面。
+
 **操作命令**（窗口 A，先看位点）：
 
 ```sql

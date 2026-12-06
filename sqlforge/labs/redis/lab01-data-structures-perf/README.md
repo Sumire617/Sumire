@@ -416,34 +416,71 @@ redis-cli -h 127.0.0.1 -p 6380 CONFIG SET enable-debug-command local
 
 #### 11.2 起独立实例（6399）
 
-```bash
-# Linux / macOS
-redis-server --port 6399 --save '' --appendonly no --daemonize yes --dir /tmp/redis-bench
+**Linux / macOS**
 
-# Windows（MSYS2 版）：在新开的终端窗口里前台运行，窗口保持开着直到压测结束
-# redis-server.exe --port 6399 --save "" --appendonly no --dir D:/tmp/redis-bench
+```bash
+redis-server --port 6399 --save '' --appendonly no --daemonize yes --dir /tmp/redis-bench
 ```
+
+**Windows（本机 MSYS2 版）**：分两步，**先建目录再起进程**——`redis-server` 的 `--dir`
+指向的目录**不会自动创建**，目录不存在时它会直接 `Fatal error, can't open config file` 退出。
+
+```powershell
+# ① 建工作目录（幂等，已存在会直接跳过）
+New-Item -ItemType Directory -Force -Path 'D:\tmp\redis-bench' | Out-Null
+
+# ② 前台启动，窗口保持开着直到压测结束
+& 'E:\Redis\Redis-7.4.2-Windows-x64-msys2-with-Service\redis-server.exe' `
+    --port 6399 --save '' --appendonly no --dir 'D:\tmp\redis-bench'
+```
+
+> **关于 `--save ''`**：Windows PowerShell 5.1 和 PowerShell 7 **都会把空字符串参数直接丢掉**，
+> 传给 redis-server 的实际是 `--save --appendonly no`。这没关系——Redis 自己的参数解析规定：
+> `--save` 后面只有当下一个 token **不以 `-` 开头**时才当作它的值，否则视为「不设保存点」。
+> 实测启动后 `INFO` 里 `save` 为空、`appendonly:no`，正是想要的结果。
+>
+> 验证方式：新开一个终端跑 `redis-cli -p 6399 CONFIG GET save appendonly`，
+> 应看到 `save` 为空串、`appendonly` 为 `no`。
 
 #### 11.3 压测
 
 ```bash
+# Linux / macOS
 redis-benchmark -h 127.0.0.1 -p 6399 -t set,get,hset,lpush,zadd,sadd -n 100000 -c 50 -q
+
+# Windows（redis-benchmark.exe 与 redis-server.exe 同目录）
+& 'E:\Redis\Redis-7.4.2-Windows-x64-msys2-with-Service\redis-benchmark.exe' `
+    -h 127.0.0.1 -p 6399 -t set,get,hset,lpush,zadd,sadd -n 100000 -c 50 -q
 ```
 
-**预期观察**（输出格式，数值随机器差异大）：
+**预期观察**（Redis **7.4** 的 `-q` 输出格式）：
 
 ```
-SET: 27285.13 requests per second, p50=1.383 msec
-GET: 26631.16 requests per second, p50=1.399 msec
-LPUSH: 26560.42 requests per second, p50=1.439 msec
-SADD: 28735.63 requests per second, p50=1.303 msec
-HSET: 28694.40 requests per second, p50=1.327 msec
-ZADD: 30165.91 requests per second, p50=1.183 msec
+SET: rps=0.0 (overall: 0.0) avg_msec=-nan (overall: -nan)
+SET: rps=13219.1 (overall: 13166.7) avg_msec=3.253 (overall: 3.253)
+SET: rps=15191.2 (overall: 14176.9) avg_msec=2.794 (overall: 3.007)
+SET: rps=15460.0 (overall: 14602.9) avg_msec=2.854 (overall: 2.953)
+SET: rps=15888.4 (overall: 14924.3) avg_msec=2.782 (overall: 2.908)
+SET: 14947.68 requests per second, p50=2.879 msec      ← ★ 每个测试的最终汇总行，看这一行
+
+GET: 17406.44 requests per second, p50=2.551 msec
+LPUSH: 18148.82 requests per second, p50=2.463 msec
+SADD: 18621.97 requests per second, p50=2.415 msec
+HSET: 19743.34 requests per second, p50=2.111 msec
+ZADD: 18281.54 requests per second, p50=2.455 msec
 ```
+
+> ⚠️ **7.4 的 `-q` 不是「安静」模式**：每个测试会先吐 5 行 `rps=... avg_msec=...` 的分段进度行，
+> **最后一行**才是 `XXX: N requests per second, p50=X msec` 的汇总。
+> 老版本（6.x）的 `-q` 只吐最后那一行。看到一堆 `rps=` 别慌——**只读最后一行**。
+>
+> 数值随机器差异大（本机实测 1.5~2 万 rps、p50 约 2.5ms），**关键看量级和横向对比**，不要对绝对值。
+> 另外 `redis-benchmark` 的 SET 测试**只用一个随机 key**（`key:__rand_int__`）反复覆盖，
+> 不会像你担心的那样灌进几万个 key；但 GET 测试会先写满 key 空间再读。
 
 **证明了什么**：
-1. 这些命令**都是 O(1)**，所以 QPS 基本同一量级（2~3 万）。**"选哪个命令更快"是伪命题**；真正的差距在**内存占用**（步骤 9）和**功能**（能不能按分数排序）。
-2. `-p 50` 的 p50 延迟 ≈ 1.4ms，说明单客户端串行时 RTT 才 1ms 出头；QPS 上不去是**客户端/单机 CPU** 瓶颈，不是 Redis 内部。
+1. 这些命令**都是 O(1)**，所以 QPS 基本同一量级（本机实测 1.5~2 万，机器不同会差几倍）。**"选哪个命令更快"是伪命题**；真正的差距在**内存占用**（步骤 9）和**功能**（能不能按分数排序）。
+2. `-c 50`（50 并发客户端）下 p50 延迟约 2.5ms，换算成单客户端串行 RTT 才 1ms 出头；QPS 上不去是**客户端/单机 CPU** 瓶颈，不是 Redis 内部。
 3. 命令复杂度（`O(1)` vs `O(log N)` vs `O(N)`）才是决定性差异：
 
 ```bash
@@ -456,12 +493,21 @@ redis-benchmark -h 127.0.0.1 -p 6399 -t zadd,zrange,incr,incrby -n 100000 -c 50 
 #### 11.4 压测完关掉独立实例
 
 ```bash
-# Linux/macOS
-redis-cli -p 6399 shutdown nosave
-# Windows：关掉那个前台窗口，或 taskkill /F /IM redis-server.exe（会同时杀掉 6380/6381，注意！）
+# Linux/macOS / Windows 通用：走协议关，不会误杀别的实例
+redis-cli -h 127.0.0.1 -p 6399 shutdown nosave
 ```
 
-> Windows 上多个实例都是同一个 `redis-server.exe`，`taskkill /IM` 会**一次全杀**。请优先关闭对应窗口；实在要杀，用 `taskkill /F /PID <pid>`，`pid` 从 `INFO server` 的 `process_id` 取。
+Windows 也可以直接关掉那个前台窗口。
+
+> ⚠️ **不要用 `taskkill /F /IM redis-server.exe`**：Windows 上 6380 / 6381 / 6399 都是同一个
+> `redis-server.exe`，`/IM` 会**一次全杀**，连你的实验主从一起干掉。
+> 实在要按进程杀，用 `taskkill /F /PID <pid>`，`pid` 从 `redis-cli -p 6399 INFO server` 的
+> `process_id` 取；或者用 PowerShell 按命令行精确匹配：
+> ```powershell
+> Get-CimInstance Win32_Process -Filter "Name='redis-server.exe'" |
+>   Where-Object { $_.CommandLine -like '*--port 6399*' } |
+>   ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+> ```
 
 ---
 

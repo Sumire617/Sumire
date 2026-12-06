@@ -494,7 +494,7 @@ ORDER BY trx_started;
 
 **Q: 什么是长事务？危害是什么？怎么发现？**
 
-长事务 = 持续时间长的事务（常见阈值 60 秒）。危害：undo 无法 purge 导致表空间膨胀、锁长期不释放阻塞他人、主从延迟（大事务 binlog 回放慢）、回滚代价高。发现：`information_schema.INNODB_TRX` 按 `trx_started` 排序 + `TIMESTAMPDIFF`；配合 `performance_schema.data_locks` 看它锁了什么；`trx_rseg_history_len` 看 undo 堆积。
+长事务 = 持续时间长的事务（常见阈值 60 秒）。危害：undo 无法 purge 导致表空间膨胀、锁长期不释放阻塞他人、主从延迟（大事务 binlog 回放慢）、回滚代价高。发现：`information_schema.INNODB_TRX` 按 `trx_started` 排序 + `TIMESTAMPDIFF`；配合 `performance_schema.data_locks` 看它锁了什么；undo 堆积看 `INNODB_METRICS` 里的 `trx_rseg_history_len`（**注意：9.2 的 `INNODB_TRX` 里没有这一列**，直接查会报 `ERROR 1054 Unknown column`）或 `SHOW ENGINE INNODB STATUS` 的 `History list length`。
 
 **Q: `ROLLBACK` 和 `ROLLBACK TO SAVEPOINT` 有什么区别？**
 
