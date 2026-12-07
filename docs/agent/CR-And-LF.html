@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CR 与 LF —— 电传打字机的两个动作</title>
+<style>
+  :root{
+  --paper:#f5f0e1;
+  --ink:#1a1a1a;
+  --line-h: 22px;
+  --rail-w: 28px;
+}
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;background:var(--bg);color:var(--fg);
+       font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.65}
+  h1{font-size: 26.5px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size: 17px;margin-bottom:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+  .card h2{font-size: 18.5px;margin:0 0 12px;font-weight:600}
+  .card h2 .tag{font-weight:400;color:var(--dim);font-size: 16px;margin-left:6px}
+
+  .preset{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+  button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;
+         padding:8px 15px;font-size: 17px;cursor:pointer;font-family:inherit;transition:.15s}
+  button:hover:not(:disabled){border-color:var(--blue);color:var(--blue)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.primary{background:var(--user, var(--link, var(--blue, #58a6ff)));border-color:var(--user, var(--link, var(--blue, #58a6ff)));color:#fff}
+  button.primary:hover:not(:disabled){background:var(--user, var(--link, var(--blue, #58a6ff)));border-color:var(--user, var(--link, var(--blue, #58a6ff)));color:#fff}
+  button.pick.active{border-color:var(--orange);color:var(--orange);background:color-mix(in srgb, var(--accent) 16%, var(--panel, #161b22))}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:16px;align-items:start}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+
+  /* ══════════ 打字机 ══════════ */
+  .tw{background:var(--panel2, #0d1117);border:1px solid var(--line);border-radius:8px;padding:14px}
+  .machine{position:relative;width:100%;max-width:470px;margin:0 auto}
+
+  /* 纸窗：纸从下往上走 */
+  .slot{
+    position:relative;height:172px;overflow:hidden;
+    background:var(--panel2, #0d1117);border:1px solid var(--line);border-radius:3px;
+    border-top:4px solid color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22));              /* 上方压着滚筒，纸从这里钻出去 */
+  }
+  .paper{
+    position:absolute;left:0;right:0;top:0;
+    background:var(--paper);
+    font-family:var(--mono);font-size: 20px;line-height:var(--line-h);
+    padding:6px 0 0 calc(var(--rail-w) + 6px);
+    transition:transform .6s cubic-bezier(.3,1.1,.5,1);
+    will-change:transform;
+  }
+  .pl{height:var(--line-h);white-space:pre;color:var(--ink)}
+
+  /* 打印线：机器上固定不动的一条基准线 */
+  .printline{
+    position:absolute;left:var(--rail-w);right:0;height:var(--line-h);
+    background:color-mix(in srgb, var(--user, var(--link, #58a6ff)) 13%, transparent);border-left:1px solid color-mix(in srgb, var(--user, var(--link, #58a6ff)) 50%, transparent);
+    z-index:4;pointer-events:none;
+  }
+
+  /* 字车轨道（机器左侧的导轨） */
+  .rail{
+    position:absolute;left:0;top:0;bottom:0;width:var(--rail-w);
+    background:var(--panel2, #0d1117);border-right:1px solid color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22));z-index:6;
+  }
+  /* 打字针：唯一的活动部件 —— 沿打印线横向滑动（CR 让它滑回最左）
+     宽度严格 = 1 个字符格(CH_W=9px)；落点圆点在**行的下方空隙**里，绝不遮挡字符 */
+  .needle{
+    position:absolute;width:9px;height:var(--line-h);z-index:7;
+    transition:left .45s cubic-bezier(.4,1.1,.6,1);
+  }
+  /* 落点圆点：落在行与行之间的行距空隙中 */
+  .needle .tip{
+    position:absolute;left:50%;bottom:-9px;width:7px;height:7px;margin-left:-3.5px;
+    background:var(--red);border-radius:50%;box-shadow:0 0 9px color-mix(in srgb, var(--err, var(--bad, #f85149)) 95%, transparent);
+    transition:transform .12s;
+  }
+  /* 针杆：从上方探入，止于字符上沿之前（半透明，避免压字） */
+  .needle .rod{
+    position:absolute;left:50%;top:-8px;width:2px;height:8px;margin-left:-1px;
+    background:linear-gradient(180deg,color-mix(in srgb, var(--err, var(--bad, #f85149)) 0%, transparent),color-mix(in srgb, var(--err, var(--bad, #f85149)) 75%, transparent));border-radius:1px;
+  }
+  .needle.strike .tip{transform:scale(1.85)}
+  .needle.strike .rod{background:linear-gradient(180deg,color-mix(in srgb, var(--err, var(--bad, #f85149)) 20%, transparent),var(--err, var(--bad, #f85149)))}
+
+  /* 滚筒 */
+  .platen{position:relative;width:100%;max-width:470px;height:26px;margin:10px auto 0;
+    background:linear-gradient(180deg,color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22)),var(--panel, #161b22));border:1px solid color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 26%, var(--panel, #161b22));border-radius:13px;overflow:hidden}
+  .platen .knob{position:absolute;top:2px;width:20px;height:20px;border-radius:50%;
+    background:radial-gradient(circle at 36% 32%,color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 32%, var(--panel, #161b22)),var(--panel, #161b22));border:2px solid color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 32%, var(--panel, #161b22));
+    transition:transform .6s cubic-bezier(.3,1.1,.5,1)}
+  .platen .knob.l{left:10px} .platen .knob.r{right:10px}
+  .platen .rim{position:absolute;left:0;right:0;top:11px;height:2px;background:color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 32%, var(--panel, #161b22))}
+
+  .mech{display:flex;justify-content:center;gap:22px;margin-top:12px;font-size: 15.5px;
+        color:var(--dim);font-family:var(--mono);flex-wrap:wrap}
+  .mech span{display:flex;align-items:center;gap:5px}
+
+  /* ══════════ 字节流 ══════════ */
+  .stream{background:var(--panel2, #0d1117);border:1px solid var(--line);border-radius:6px;padding:11px 13px;
+          font-family:var(--mono);font-size: 17px;min-height:44px;display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+  .tok{padding:2px 8px;border-radius:4px;background:color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22));color:var(--dim);white-space:pre;transition:.2s}
+  .tok.ch{background:var(--panel, #161b22);color:var(--fg)}
+  .tok.cr{background:color-mix(in srgb, var(--err, var(--bad, var(--err, var(--bad, #f85149)))) 22%, var(--panel, #161b22));color:var(--err, var(--bad, #f85149));font-weight:700}
+  .tok.lf{background:color-mix(in srgb, var(--tool, var(--tool, #3fb950)) 24%, var(--panel, #161b22));color:var(--tool, var(--tool, #3fb950));font-weight:700}
+  .tok.now{outline:2px solid var(--orange);outline-offset:1px}
+  .tok.done{opacity:.4}
+
+  /* ══════════ 解说 ══════════ */
+  #narr{background:var(--panel2);border-left:3px solid var(--orange);border-radius:4px;
+        padding:11px 14px;font-size: 17px;min-height:110px}
+  #narr b{color:var(--orange)}
+  #narr .k{font-family:var(--mono);background:color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22));padding:2px 7px;border-radius:3px;
+           color:var(--purple);display:inline-block;margin-top:8px;font-size: 16px}
+
+  .gauges{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+  .gauge{background:var(--panel2, #0d1117);border:1px solid var(--line);border-radius:6px;padding:8px 11px}
+  .gauge .lab{font-size: 14.5px;color:var(--dim);font-family:var(--mono)}
+  .gauge .val{font-size: 24px;font-weight:700;font-family:var(--mono);margin-top:1px}
+  .gauge.x .val{color:var(--blue)}
+  .gauge.y .val{color:var(--green)}
+
+  table{width:100%;border-collapse:collapse;font-size: 17px}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:500;font-size: 16px}
+  td code{font-family:var(--mono);background:color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22));padding:1px 5px;border-radius:3px;font-size: 16px}
+  .c-cr{color:var(--err, var(--bad, #f85149));font-weight:600}
+  .c-lf{color:var(--tool, var(--tool, #3fb950));font-weight:600}
+
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size: 16px;color:var(--dim);margin-top:10px}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+
+  .hint{font-size: 16.5px;color:var(--dim);background:var(--panel2);border-left:3px solid var(--blue);
+        border-radius:4px;padding:9px 12px;margin-top:12px}
+  .hint b{color:var(--fg)}
+  .hint.warn{border-left-color:var(--orange)}
+</style>
+  <style>
+  /* readability pass */
+  body { font-size: 18px; }
+  .nav, .nav a { font-size: 16.5px !important; }
+  .sub { font-size: 17.5px !important; }
+  .panel h2 { font-size: 17.5px !important; }
+  .card .no { font-size: 16.5px !important; font-weight: 700; }
+  .card .lead, .note { font-size: 16px !important; }
+  table { font-size: 16px !important; }
+  </style>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+
+<h1>🖨️ CR 与 LF —— 一台电传打字机的两个动作</h1>
+<div class="sub">
+  <code>\r</code> 回车 ＝ 打印头滑回<b>最左端</b>（X 归零）· <code>\n</code> 走纸 ＝ <b>纸往上走一行</b>（Y+1）。两者正交，互不代劳。<br>
+  <span style="color:var(--dim)">本页用的是<b>电传打字机</b>模型：打印头横向移动、纸纵向移动。机械打字机正好相反（字车带着纸横向走）。</span>
+</div>
+
+<div class="card">
+  <h2>核心演示 <span class="tag">打字机 × 字节流 × 叙述，三者联动</span></h2>
+  <div class="preset">
+    <span style="font-size: 17px;color:var(--dim)">动作序列：</span>
+    <button class="pick" data-p="crlf">1 CR + LF（<code style="font-family:var(--mono)">\r\n</code>）</button>
+    <button class="pick" data-p="lf">2 只有 LF（<code style="font-family:var(--mono)">\n</code>）</button>
+    <button class="pick" data-p="cr">3 只有 CR（<code style="font-family:var(--mono)">\r</code>）</button>
+    <button class="pick" data-p="lf2">4 LF 两次（<code style="font-family:var(--mono)">\n\n</code>）</button>
+  </div>
+  <div class="controls">
+    <button id="btnRun" class="primary">▶ 发送序列</button>
+    <button id="btnStep">⏭ 单步</button>
+    <button id="btnReset">↺ 重置</button>
+    <span style="width:1px;height:22px;background:var(--line);margin:0 4px"></span>
+    <label style="font-size: 16.5px;color:var(--dim);display:flex;align-items:center;gap:6px;cursor:pointer">
+      <input type="checkbox" id="slow" checked> 慢速
+    </label>
+  </div>
+  <div class="grid">
+    <div>
+      <div class="tw">
+        <div class="machine" id="machine">
+          <div class="slot">
+            <div class="paper" id="paper"></div>
+          </div>
+          <div class="printline" id="printline"></div>
+          <div class="rail"></div>
+          <div class="needle" id="needle" style="left:34px">
+            <div class="rod"></div><div class="tip"></div>
+          </div>
+        </div>
+        <div class="platen">
+          <div class="knob l" id="knobL"></div>
+          <div class="rim"></div>
+          <div class="knob r" id="knobR"></div>
+        </div>
+        <div class="mech">
+          <span><b class="c-lf">LF 走纸</b><span>↕</span>滚筒转 → 纸向上</span>
+          <span><b class="c-cr">CR 回车</b><span>↤</span>打印头滑回最左</span>
+        </div>
+      </div>
+      <div class="stream" id="stream" style="margin-top:12px"><span style="color:var(--dim);font-size: 16px">—</span></div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--panel, #161b22);border:1px solid var(--border, #30363d)"></i>字符（0x41…）</span>
+        <span><i class="dot" style="background:color-mix(in srgb, var(--err, var(--bad, #f85149)) 22%, var(--panel, #161b22))"></i>CR 0x0D 回车</span>
+        <span><i class="dot" style="background:color-mix(in srgb, var(--tool, #3fb950) 24%, var(--panel, #161b22))"></i>LF 0x0A 走纸</span>
+      </div>
+    </div>
+    <div>
+      <div id="narr">选一个序列，点「发送序列」。</div>
+      <div class="gauges">
+        <div class="gauge x"><div class="lab">字车横向 X（列）</div><div class="val" id="gx">0</div></div>
+        <div class="gauge y"><div class="lab">纸张纵向 Y（行）</div><div class="val" id="gy">0</div></div>
+      </div>
+      <div class="hint warn" style="margin-top:12px">
+        <b>为什么 <code>\n</code> 之后还要 CR？</b><br>
+        LF 只是把纸挪了一行，<b>打印头还停在原来的列</b>。想从行首开始写，必须先 CR 把它拉回最左。
+        只有 LF 的话，每行都会往右缩进一格 —— 这就是<b>阶梯效应</b>（选 2 看效果）。
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>要点 <span class="tag">两个动作 · 一次历史选择</span></h2>
+  <table>
+    <tr><th>字符</th><th>名字</th><th>机械动作</th><th>轴</th></tr>
+    <tr><td class="c-cr"><code>\r</code></td>
+        <td>CR<span style="color:var(--dim);font-size: 14.5px"> Carriage Return</span></td>
+        <td>打印头滑回<b>最左端</b></td><td><b>X</b> 归零</td></tr>
+    <tr><td class="c-lf"><code>\n</code></td>
+        <td>LF<span style="color:var(--dim);font-size: 14.5px"> Line Feed</span></td>
+        <td>滚筒转，<b>纸往上走一行</b></td><td><b>Y</b> +1</td></tr>
+  </table>
+  <table style="margin-top:16px">
+    <tr><th>系统</th><th>行尾</th><th>理由</th></tr>
+    <tr><td>电传打字机</td><td class="c-cr"><code>\r\n</code></td><td>机械上就是两条独立指令</td></tr>
+    <tr><td>Unix</td><td class="c-lf"><code>\n</code></td><td>抽象成一个概念；tty 输出用 ONLCR 把 <code>\n</code> 补成 <code>\r\n</code></td></tr>
+    <tr><td>DOS / Windows</td><td class="c-cr"><code>\r\n</code></td><td>继承下来，兼容老打印机</td></tr>
+    <tr><td>HTTP / SMTP</td><td class="c-cr"><code>\r\n</code></td><td>HTTP/1.x 与 SMTP 强制；HTTP/2 是二进制帧</td></tr>
+    <tr><td>SSE 规范</td><td>三者皆可</td><td><code>crlf / cr / lf</code> 都收</td></tr>
+  </table>
+  <div class="hint warn">
+    <b>和流式报文的关系</b>：服务端若用 <code>\r\n</code>，你按 <code>\n</code> 切开后每行末尾都会剩一个 <code>\r</code>；
+    <code>[DONE]</code> 之类的字符串比较会直接失败。见 <a href="Stream.html" style="color:var(--blue)">Stream 页</a> 第 6 行代码。
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  纸面模型（两个轴完全独立，与真实打字机一致）
+//    row —— 纵向，由滚筒(LF)改变
+//    col —— 横向，由字车移动(打印字符)与 CR 改变
+// ═══════════════════════════════════════════════════════════
+const LINE_H  = 22;
+const CH_W    = 9;      // 等宽字符宽
+const PAD_TOP = 6;      // .paper 的 padding-top
+const RAIL_W  = 28;
+const SLOT_H  = 172;
+const PRINT_Y = SLOT_H - LINE_H - 6;   // 打印线位置（靠近窗口底部）
+const ROWS    = 24;
+
+const SEQS = {
+  crlf:{ name:'CR + LF（\\r\\n）', toks:['A','CR','LF','B'] },
+  lf:  { name:'只有 LF（\\n）',    toks:['A','LF','B'] },
+  cr:  { name:'只有 CR（\\r）',    toks:['A','CR','B'] },
+  lf2: { name:'LF 两次（\\n\\n）', toks:['A','LF','LF','B'] },
+};
+const TK = {
+  A:{txt:'A',cls:'ch',hex:'0x41'}, B:{txt:'B',cls:'ch',hex:'0x42'},
+  CR:{txt:'CR',cls:'cr',hex:'0x0D'}, LF:{txt:'LF',cls:'lf',hex:'0x0A'},
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+let seq='crlf', i=0, row=0, col=0;
+let rows=[];            // 每行文字
+let rot=0;              // 滚筒旋转角
+let playing=false, timer=null;
+
+// ── 纸的位移：让「当前行」恰好落在打印线上 ──
+function paperTranslateY() {
+  return PRINT_Y - PAD_TOP - row * LINE_H;
+}
+
+function resetState() {
+  stop();
+  i=0; row=0; col=0; rot=0;
+  rows = Array.from({length:ROWS}, () => '');
+  render();
+  renderStream(-1);
+  $('narr').innerHTML = '准备发送：<b>' + SEQS[seq].name + '</b><br>点「发送序列」或「单步」。';
+  setBtn(true);
+}
+function setBtn(en){ $('btnRun').disabled=!en; $('btnStep').disabled=!en; }
+
+// ═══════════════════════════════════════════════════════════
+//  渲染
+// ═══════════════════════════════════════════════════════════
+function render() {
+  // 纸
+  $('paper').style.transform = `translateY(${paperTranslateY()}px)`;
+  let html = '';
+  for (let r = 0; r < rows.length; r++) {
+    // 高亮当前行（它正停在打印线上）
+    const mark = (r === row) ? '<span style="opacity:.001"></span>' : '';
+    html += `<div class="pl">${esc(rows[r] || '')}${mark}</div>`;
+  }
+  $('paper').innerHTML = html;
+
+  // 打印线（固定在窗口上，不随纸动）
+  $('printline').style.top = PRINT_Y + 'px';
+  // 打印头：纵向固定在打印线上，横向随 col 滑动（CR 会让它滑回最左）
+  const n = $('needle');
+  n.style.top = PRINT_Y + 'px';
+  n.style.left = (RAIL_W + 2 + col * CH_W) + 'px';
+  // 滚筒
+  $('knobL').style.transform = `rotate(${rot}deg)`;
+  $('knobR').style.transform = `rotate(${rot}deg)`;
+  // 读数
+  $('gx').textContent = col;
+  $('gy').textContent = row;
+}
+
+function renderStream(nowIdx) {
+  const host = $('stream'); host.innerHTML='';
+  SEQS[seq].toks.forEach((t,idx)=>{
+    const m = TK[t];
+    const s = document.createElement('span');
+    s.className = 'tok ' + m.cls + (idx===nowIdx?' now':'') + (nowIdx>=0 && idx<nowIdx?' done':'');
+    s.textContent = m.txt; s.title = m.hex;
+    host.appendChild(s);
+  });
+}
+
+function strike(){
+  const n = $('needle');
+  n.classList.add('strike');
+  setTimeout(()=>n.classList.remove('strike'), 130);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  单步
+// ═══════════════════════════════════════════════════════════
+function step() {
+  const toks = SEQS[seq].toks;
+  if (i >= toks.length) { stop(); return false; }
+  const t = toks[i];
+  renderStream(i);
+
+  if (t === 'CR') {
+    const from = col;
+    col = 0;                       // ← 只有横向归零，纸一动不动
+    render();
+    const over = rows[row]
+      ? `<br><span class="k">⚠ 这一行已经有内容（${esc(rows[row])}），下一个字会打在它上面 —— 覆盖</span>`
+      : '';
+    $('narr').innerHTML =
+      `<b class="c-cr">收到 CR（0x0D）→ 回车</b><br>` +
+      `打印头从第 <b>${from}</b> 列滑回<b>最左端</b>（X：${from} → 0）。` +
+      `<span class="k">纸没有动 —— CR 只管横向（Y 仍是 ${row}）</span>` + over;
+  } else if (t === 'LF') {
+    const wasCol = col;
+    row++;                         // ← 只有纵向 +1，字车横向不动
+    rot += 90;
+    if (row >= rows.length - 2) rows.push('');
+    render();
+    $('narr').innerHTML =
+      `<b class="c-lf">收到 LF（0x0A）→ 走纸</b><br>` +
+      `滚筒转一格，<b>纸往上走一行</b>（Y：${row-1} → ${row}）。` +
+      `<span class="k">打印头横向仍在第 ${wasCol} 列${wasCol>0
+        ? ' ⚠ 没回行首 → 下一个字会右移（阶梯效应）'
+        : ' ✓ 正好在行首'}</span>`;
+  } else {
+    const arr = (rows[row] || '').split('');
+    while (arr.length < col) arr.push(' ');
+    if (col < arr.length) arr[col] = t; else arr.push(t);
+    rows[row] = arr.join('');
+    strike();
+    const atRow = row, atCol = col;
+    col++;                         // 打字后字车右移一格
+    render();
+    $('narr').innerHTML =
+      `<b>打下「${t}」（${TK[t].hex}）</b><br>` +
+      `落在第 ${atRow} 行第 ${atCol} 列，打印头右移一格（X：${atCol} → ${col}）。` +
+      `<span class="k">纸没动 —— 打字靠打印头横向移动</span>`;
+  }
+
+  i++;
+  if (i >= toks.length) {
+    $('narr').innerHTML += '<br><b style="color:var(--green)">✓ 序列发送完毕</b>';
+    stop(); return false;
+  }
+  return true;
+}
+
+function play(){
+  if (playing) return;
+  playing = true; setBtn(false);
+  const d = $('slow').checked ? 1500 : 520;
+  const tick = () => { if (!playing) return; if (step()) timer = setTimeout(tick, d); };
+  tick();
+}
+function stop(){ playing=false; clearTimeout(timer); setBtn(true); }
+
+// ═══════════════════════════════════════════════════════════
+document.querySelectorAll('.pick').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('.pick').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    seq = b.dataset.p; resetState();
+  };
+});
+$('btnRun').onclick   = ()=>{ if(i===0) resetState(); play(); };
+$('btnStep').onclick  = ()=>{ if(i===0) resetState(); step(); };
+$('btnReset').onclick = resetState;
+
+document.querySelector('.pick[data-p="crlf"]').classList.add('active');
+resetState();
+
+// ── 调试钩子：?seq=crlf&steps=4（自动截图自检用）──
+{
+  const q = new URLSearchParams(location.search);
+  const qs = q.get('seq');
+  if (qs && SEQS[qs]) {
+    seq = qs;
+    document.querySelectorAll('.pick').forEach(x =>
+      x.classList.toggle('active', x.dataset.p === qs));
+    resetState();
+    const n = parseInt(q.get('steps') || '0', 10);
+    for (let k = 0; k < n; k++) { if (!step()) break; }
+    stop();
+  }
+  // ?probe=1 → 把几何信息写进 title，供 --dump-dom 读取
+  if (q.get('probe')) {
+    const nr = document.getElementById('needle').getBoundingClientRect();
+    const sl = document.querySelector('.slot').getBoundingClientRect();
+    const chars = [];
+    document.querySelectorAll('.paper .pl').forEach((el, r) => {
+      if (el.textContent.trim()) {
+        const b = el.getBoundingClientRect();
+        chars.push(`r${r}="${el.textContent}"@y${Math.round(b.top - sl.top)}`);
+      }
+    });
+    const info = {
+      row, col,
+      paperRows: rows.filter(x => x !== ''),
+      needleX: Math.round(nr.left - sl.left), needleY: Math.round(nr.top - sl.top),
+      needleW: Math.round(nr.width), charW: CH_W,
+      printY: PRINT_Y, slotH: SLOT_H,
+      visibleChars: chars,
+    };
+    // 双通道输出：title + 一个可见的 pre（dump-dom 一定能读到）
+    document.title = 'PROBE:' + JSON.stringify(info);
+    const out = document.createElement('pre');
+    out.id = 'probeOut';
+    out.style.cssText = 'position:fixed;left:-9999px';
+    out.textContent = '@@PROBE@@' + JSON.stringify(info) + '@@END@@';
+    document.body.appendChild(out);
+  }
+}
+</script>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t04" title="回车 / 换行">回车 / 换行</a> · <a href="Glossary.html#t05" title="报文">报文</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</body>
+</html>

@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SSE 缓冲区切行 —— chunk → buf → 完整行（OpenAI 报文）</title>
+<style>
+  
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: var(--bg); color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    line-height: 1.6;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--dim); font-size: 14.5px; margin-bottom: 20px; }
+  .wrap { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 1000px) { .wrap { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 14px 16px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15.5px; margin: 0 0 12px; color: var(--fg); font-weight: 600; }
+  .card h2 .tag { font-weight: 400; color: var(--dim); font-size: 13px; margin-left: 6px; }
+
+  .nav { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; margin-bottom: 14px; }
+  .nav a { color: var(--dim); text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 1px; }
+  .nav a:hover { color: var(--user); }
+  .nav a.on { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── 控制条 ── */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+  button {
+    background: var(--panel2); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 7px 14px; font-size: 14.5px; cursor: pointer;
+    font-family: inherit; transition: .15s;
+  }
+  button:hover:not(:disabled) { border-color: var(--user); color: var(--user); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--user, var(--link, var(--blue, #58a6ff))); border-color: var(--user, var(--link, var(--blue, #58a6ff))); color: #fff; }
+  button.primary:hover:not(:disabled) { background: var(--user, var(--link, var(--blue, #58a6ff))); border-color: var(--user, var(--link, var(--blue, #58a6ff))); color: #fff; }
+  button.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel, #161b22)); }
+  .crlfbox {
+    font-size: 14px; color: var(--dim); display: flex; align-items: center;
+    gap: 6px; cursor: pointer; margin-left: 4px;
+  }
+  .crlfbox input { accent-color: var(--accent); }
+
+  /* ── 代码块 ── */
+  pre {
+    background: var(--panel2, #0d1117); border: 1px solid var(--line); border-radius: 6px;
+    padding: 12px 14px; overflow-x: auto; font-family: var(--mono);
+    font-size: 14px; line-height: 1.75; margin: 0;
+  }
+  .code-line { display: block; padding: 1px 4px; border-radius: 3px; transition: background .2s; }
+  .code-line.hot { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
+  .code-line.hot2 { background: color-mix(in srgb, var(--user, var(--link, #58a6ff)) 15%, transparent); box-shadow: inset 2px 0 0 var(--user); }
+  .c-kw { color: var(--err, var(--bad, #f85149)); } .c-fn { color: var(--model, var(--mechanism, #d2a8ff)); } .c-str { color: var(--code-fg, #a5d6ff); }
+  .c-num { color: var(--user, #79c0ff); } .c-cm { color: var(--dim, #8b949e); } .c-op { color: var(--err, var(--bad, #f85149)); }
+
+  /* ── 数据流三栏 ── */
+  .stage { position: relative; }
+  .box {
+    border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px;
+    background: var(--panel2); margin-bottom: 10px; transition: .25s;
+  }
+  .box.hot { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel, #161b22)); box-shadow: 0 0 0 1px var(--accent); }
+  .box-title {
+    font-size: 12px; color: var(--dim); text-transform: uppercase;
+    letter-spacing: .06em; margin-bottom: 8px; font-family: var(--mono);
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .box-title .meta { text-transform: none; letter-spacing: 0; color: var(--chip); white-space: nowrap; }
+
+  /* 字节条 */
+  .bytes { display: flex; flex-wrap: wrap; gap: 2px; font-family: var(--mono); font-size: 12px; }
+  .byt {
+    padding: 2px 4px; border-radius: 3px; background: color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22)); color: var(--dim);
+    white-space: pre; transition: .2s;
+  }
+  .byt.asc  { background: color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22)); color: var(--dim, #9fb6cf); }
+  .byt.lead { background: color-mix(in srgb, var(--user, var(--link, var(--blue, #58a6ff))) 20%, var(--panel, #161b22)); color: var(--user, #79c0ff); }
+  .byt.cont { background: color-mix(in srgb, var(--model, var(--mechanism, var(--model, var(--mechanism, #d2a8ff)))) 20%, var(--panel, #161b22)); color: var(--chip); }
+  .byt.nl   { background: color-mix(in srgb, var(--tool, var(--tool, #3fb950)) 24%, var(--panel, #161b22)); color: var(--ok); font-weight: 700; }
+  .byt.cr   { background: color-mix(in srgb, var(--err, var(--bad, var(--err, var(--bad, #f85149)))) 22%, var(--panel, #161b22)); color: var(--err, var(--bad, #f85149)); font-weight: 700; }
+  .byt.new { animation: pop .4s ease-out; }
+  @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+  .decoded {
+    margin-top: 8px; font-size: 13px; color: var(--dim);
+    border-top: 1px dashed var(--line); padding-top: 6px; word-break: break-all;
+  }
+  .decoded b { color: var(--chip); font-weight: 400; }
+  .decoded .warn { color: var(--accent); }
+
+  /* 行列表 */
+  .lines { font-family: var(--mono); font-size: 13px; }
+  .ln {
+    padding: 3px 6px; border-radius: 4px; margin-bottom: 3px;
+    background: color-mix(in srgb, var(--tool, var(--tool, #3fb950)) 18%, var(--panel2, #0d1117)); border-left: 2px solid var(--ok);
+    color: var(--tool, var(--tool, #3fb950)); overflow-x: auto; white-space: pre;
+  }
+  .ln.new { animation: slide .35s ease-out; }
+  @keyframes slide { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+  .placeholder { color: var(--dim); font-size: 13px; }
+
+  /* 残留 buf */
+  .leftover {
+    font-family: var(--mono); font-size: 13px; padding: 6px 8px; border-radius: 4px;
+    background: color-mix(in srgb, var(--accent) 16%, var(--panel, #161b22)); border: 1px dashed var(--accent); color: var(--accent);
+    min-height: 30px; white-space: pre-wrap; word-break: break-all;
+  }
+  .leftover.empty { background: var(--panel, #161b22); border-color: var(--line); color: var(--dim); border-style: solid; }
+
+  /* ── 统计 ── */
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  .stat .n { font-size: 22px; font-weight: 700; font-family: var(--mono); color: var(--user); }
+  .stat .n.warn { color: var(--accent); }
+  .stat .l { font-size: 12px; color: var(--dim); margin-top: 2px; }
+
+  /* ── 日志 ── */
+  .log { font-family: var(--mono); font-size: 13px; max-height: 260px; overflow-y: auto; }
+  .log div { padding: 3px 6px; border-radius: 3px; margin-bottom: 2px; border-left: 2px solid transparent; }
+  .log .l-chunk { color: var(--user); border-left-color: var(--user); background: color-mix(in srgb, var(--user, var(--link, #58a6ff)) 7.000000000000001%, transparent); }
+  .log .l-split { color: var(--accent); border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .log .l-line { color: var(--tool, var(--tool, #3fb950)); }
+  .log .l-dim { color: var(--dim); }
+  .log .l-err { color: var(--bad); border-left-color: var(--bad); background: color-mix(in srgb, var(--err, var(--bad, #f85149)) 9%, transparent); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--dim); margin-top: 10px; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  .hint {
+    font-size: 14px; color: var(--dim); background: var(--panel2);
+    border-left: 3px solid var(--user); border-radius: 4px; padding: 9px 12px; margin-top: 12px;
+  }
+  .hint b { color: var(--fg); }
+  .hint.warn { border-left-color: var(--accent); }
+  .hint.warn b { color: var(--accent); }
+  .kbd {
+    font-family: var(--mono); font-size: 12px; background: color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22));
+    border: 1px solid var(--line); border-radius: 3px; padding: 1px 5px; color: var(--fg);
+  }
+</style>
+  <style>
+  /* readability pass */
+  body { font-size: 18px; }
+  .nav, .nav a { font-size: 16.5px !important; }
+  .sub { font-size: 17.5px !important; }
+  .panel h2 { font-size: 17.5px !important; }
+  .card .no { font-size: 16.5px !important; font-weight: 700; }
+  .card .lead, .note { font-size: 16px !important; }
+  table { font-size: 16px !important; }
+  </style>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+
+<h1>🧩 SSE 缓冲区切行 —— chunk → buf → 完整行</h1>
+<div class="sub">
+  网络给的是<b>字节</b>，不是字符。这里逐片喂进 <code>TextDecoder</code>，
+  攒在 <code>buf</code> 里，切出完整行才拿去解析。<br>
+  报文 = <b>OpenAI Chat Completions</b> 的 SSE，
+  每帧形如 <code>data: {...}</code> + 空行，以 <code>data: [DONE]</code> 收尾。<br>
+  <span style="color:var(--dim)">注：Ollama 原生 <code>/api/chat</code> 是 NDJSON，不是 SSE。</span>
+</div>
+
+<div class="card">
+  <h2>核心演示 <span class="tag">代码 × 数据流 × 操作日志，三者联动</span></h2>
+  <div class="controls">
+  <button id="btnRun" class="primary">▶ 开始演示</button>
+  <button id="btnStep">⏭ 单步</button>
+  <button id="btnReset">↺ 重置</button>
+  <span style="width:1px;height:22px;background:var(--line);margin:0 4px"></span>
+  <span style="font-size: 16.5px;color:var(--dim)">切分模式：</span>
+  <button id="btnIntact" class="active">1 本地直连（每片 = 一个完整事件）</button>
+  <button id="btnChopped">2 真实网络（每 40 <b>字节</b>切一刀）</button>
+  <label class="crlfbox">
+    <input type="checkbox" id="crlf"> 服务器用 CRLF（<code>\r\n</code>）
+  </label>
+</div>
+  <div class="wrap">
+    <div>
+      <h2 style="font-size:15px;margin:2px 0 10px;color:var(--dim);font-weight:500">执行中的代码 <span style="color:var(--accent)">高亮行 = 正在执行</span></h2>
+      <pre id="code"><span class="code-line" data-l="1"><span class="c-kw">for await</span> (<span class="c-kw">const</span> chunk <span class="c-kw">of</span> body) {        <span class="c-cm">// chunk 是 Uint8Array</span></span><span class="code-line" data-l="2">  buf <span class="c-op">+=</span> dec.<span class="c-fn">decode</span>(chunk, { stream: <span class="c-kw">true</span> });  <span class="c-cm">// 字节 → 文本，允许半个汉字</span></span><span class="code-line" data-l="3">  <span class="c-kw">const</span> parts <span class="c-op">=</span> buf.<span class="c-fn">split</span>(<span class="c-str">'\n'</span>);</span><span class="code-line" data-l="4">  buf <span class="c-op">=</span> parts.<span class="c-fn">pop</span>();                       <span class="c-cm">// 最后一段可能不完整，留到下一块</span></span><span class="code-line" data-l="5">  <span class="c-kw">for</span> (<span class="c-kw">let</span> line <span class="c-kw">of</span> parts) {</span><span class="code-line" data-l="6">    <span class="c-kw">if</span> (line.<span class="c-fn">endsWith</span>(<span class="c-str">'\r'</span>)) line <span class="c-op">=</span> line.<span class="c-fn">slice</span>(<span class="c-num">0</span>, <span class="c-op">-</span><span class="c-num">1</span>); <span class="c-cm">// 兼容 CRLF</span></span><span class="code-line" data-l="7">    <span class="c-kw">if</span> (line <span class="c-op">===</span> <span class="c-str">''</span>) <span class="c-kw">continue</span>;             <span class="c-cm">// 空行 = SSE 帧分隔</span></span><span class="code-line" data-l="8">    <span class="c-fn">handle</span>(line);                          <span class="c-cm">// "data: …" / "[DONE]"</span></span><span class="code-line" data-l="9">  }</span><span class="code-line" data-l="10">}</span></pre>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--user)"></i>网络来的 chunk</span>
+        <span><i class="dot" style="background:var(--accent)"></i>留在 buf 的半行</span>
+        <span><i class="dot" style="background:var(--ok)"></i>完整行（可解析）</span>
+      </div>
+      <div class="legend" style="margin-top:6px">
+        <span><i class="dot" style="background:color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22))"></i>ASCII</span>
+        <span><i class="dot" style="background:color-mix(in srgb, var(--user, var(--link, var(--blue, #58a6ff))) 20%, var(--panel, #161b22))"></i>UTF-8 首字节</span>
+        <span><i class="dot" style="background:color-mix(in srgb, var(--model, var(--mechanism, var(--model, var(--mechanism, #d2a8ff)))) 20%, var(--panel, #161b22))"></i>UTF-8 续字节</span>
+        <span><i class="dot" style="background:color-mix(in srgb, var(--tool, var(--tool, #3fb950)) 24%, var(--panel, #161b22))"></i>\n</span>
+        <span><i class="dot" style="background:color-mix(in srgb, var(--err, var(--bad, var(--err, var(--bad, #f85149)))) 22%, var(--panel, #161b22))"></i>\r</span>
+      </div>
+    </div>
+    <div>
+      <h2 style="font-size:15px;margin:2px 0 10px;color:var(--dim);font-weight:500">数据流 <span style="color:var(--accent)">三个变量如何变化</span></h2>
+      <div class="stage">
+
+        <div class="box" id="boxChunk">
+          <div class="box-title">网络 chunk（本次到达，原始字节）<span class="meta" id="chunkMeta">等待…</span></div>
+          <div id="chunkBytes"><span class="placeholder">—</span></div>
+        </div>
+
+        <div class="box" id="boxBuf">
+          <div class="box-title">buf（未完成的半行，等下一块来拼）<span class="meta" id="bufMeta">0 字符</span></div>
+          <div class="leftover empty" id="bufContent">（空）</div>
+        </div>
+
+        <div class="box" id="boxLines">
+          <div class="box-title">完整行 → handle(line)<span class="meta" id="lineMeta">0 行 data</span></div>
+          <div class="lines" id="lineList"><span class="placeholder">—</span></div>
+        </div>
+
+      </div>
+    </div>
+      <h2 style="font-size:15px;margin:2px 0 10px;color:var(--dim);font-weight:500">操作日志 <span style="color:var(--accent)">每步发生了什么</span></h2>
+      <div class="log" id="log"><div class="l-dim">点击「开始演示」…</div></div>
+    </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>要点 <span class="tag">直连 vs 切碎，两个数字见分晓</span></h2>
+  <div class="stats">
+        <div class="stat"><div class="n" id="sChunk">0</div><div class="l">收到 chunk 数</div></div>
+        <div class="stat"><div class="n" id="sBytes">0</div><div class="l">收到总字节</div></div>
+        <div class="stat"><div class="n" id="sLine">0</div><div class="l">data 行（handle 次数）</div></div>
+        <div class="stat"><div class="n" id="sBlank">0</div><div class="l">空行（帧分隔，跳过）</div></div>
+        <div class="stat"><div class="n warn" id="sBufMax">0</div><div class="l">buf 最大长度（字符）</div></div>
+        <div class="stat"><div class="n warn" id="sMid">0</div><div class="l">切在字符中间（次）</div></div>
+      </div>
+      <div class="hint" id="statHint">
+  <div class="hint" id="statHint"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  1. 报文：OpenAI Chat Completions 的 SSE 线格式
+//     为可读性裁掉了 id / object / model / index 等字段，
+//     帧结构（data: 前缀 + 空行分隔）与真实报文一致。
+// ═══════════════════════════════════════════════════════════
+const PIECES = ['你', '好', '，', '世界', '！'];
+
+const enc = new TextEncoder();
+
+function buildWire() {
+  const EOL = $('crlf').checked ? '\r\n' : '\n';
+  let out = '';
+  for (const p of PIECES) {
+    out += 'data: ' + JSON.stringify({ choices: [{ delta: { content: p } }] }) + EOL + EOL;
+  }
+  out += 'data: [DONE]' + EOL + EOL;
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  2. 两种切分方式（都作用于「字节」，不是字符）
+// ═══════════════════════════════════════════════════════════
+// 模式 1：每一刀恰好落在空行（帧边界）。LF 是 0A 0A，CRLF 是 0D 0A 0D 0A。
+function splitIntact(bytes) {
+  const out = [];
+  let start = 0;
+  for (let i = 0; i + 1 < bytes.length; i++) {
+    if (bytes[i] === 10 && bytes[i + 1] === 10) {
+      out.push(bytes.slice(start, i + 2)); start = i + 2; i++; continue;
+    }
+    if (i + 3 < bytes.length && bytes[i] === 13 && bytes[i + 1] === 10 &&
+        bytes[i + 2] === 13 && bytes[i + 3] === 10) {
+      out.push(bytes.slice(start, i + 4)); start = i + 4; i += 3;
+    }
+  }
+  if (start < bytes.length) out.push(bytes.slice(start));
+  return out;
+}
+
+// 模式 2：每 n 个字节切一刀（真实网络 / 代理的任意切分）
+function splitChopped(bytes, n) {
+  const out = [];
+  for (let i = 0; i < bytes.length; i += n) out.push(bytes.slice(i, i + n));
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  3. 状态
+// ═══════════════════════════════════════════════════════════
+let MODE = 'intact';
+let chunks = [], idx = 0, buf = '', dec = null, lineCount = 0;
+let stats = { chunk: 0, bytes: 0, line: 0, blank: 0, bufMax: 0, mid: 0 };
+let timer = null, running = false;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// ═══════════════════════════════════════════════════════════
+//  4. 字节工具
+// ═══════════════════════════════════════════════════════════
+// 这片末尾有几个字节属于「还没写完的 UTF-8 字符」
+function trailingIncomplete(b) {
+  let cont = 0;
+  for (let k = 1; k <= 3; k++) {
+    const v = b[b.length - k];
+    if (v === undefined) return 0;
+    if ((v & 0xC0) === 0x80) { cont++; continue; }
+    let need;
+    if (v < 0x80) return 0;
+    else if ((v & 0xE0) === 0xC0) need = 2;
+    else if ((v & 0xF0) === 0xE0) need = 3;
+    else if ((v & 0xF8) === 0xF0) need = 4;
+    else return 0;
+    return (cont + 1) < need ? cont + 1 : 0;
+  }
+  return 0;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  5. 渲染
+// ═══════════════════════════════════════════════════════════
+function hot(lines, cls = 'hot') {
+  document.querySelectorAll('.code-line').forEach(el => el.classList.remove('hot', 'hot2'));
+  (Array.isArray(lines) ? lines : [lines]).forEach(n => {
+    const el = document.querySelector(`.code-line[data-l="${n}"]`);
+    if (el) el.classList.add(cls);
+  });
+}
+function hotAdd(n, cls = 'hot2') {
+  const el = document.querySelector(`.code-line[data-l="${n}"]`);
+  if (el) el.classList.add(cls);
+}
+
+function log(msg, cls = 'l-dim') {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.textContent = msg;
+  $('log').appendChild(d);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+
+function pulse(id) {
+  const el = $(id);
+  el.classList.add('hot');
+  setTimeout(() => el.classList.remove('hot'), 420);
+}
+
+function renderBytes(bytes, animate) {
+  const host = $('chunkBytes');
+  host.innerHTML = '';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'bytes';
+  bytes.forEach((b, i) => {
+    const s = document.createElement('span');
+    let cls = 'byt ';
+    if (b === 10) cls += 'nl';
+    else if (b === 13) cls += 'cr';
+    else if (b < 0x80) cls += 'asc';
+    else if ((b & 0xC0) === 0x80) cls += 'cont';
+    else cls += 'lead';
+    if (animate) cls += ' new';
+    s.className = cls;
+    s.textContent = b === 10 ? '\\n'
+                 : b === 13 ? '\\r'
+                 : b === 32 ? '␣'
+                 : b < 0x80 ? String.fromCharCode(b)
+                 : b.toString(16).toUpperCase().padStart(2, '0');
+    s.title = `#${i} = 0x${b.toString(16).toUpperCase().padStart(2, '0')}${b >= 0x80 ? ' (UTF-8)' : ''}`;
+    wrap.appendChild(s);
+  });
+  host.appendChild(wrap);
+
+  const pending = trailingIncomplete(bytes);
+  const startsCont = (bytes[0] & 0xC0) === 0x80;
+  const preview = new TextDecoder('utf-8').decode(bytes, { stream: true });
+
+  $('chunkMeta').textContent = `${bytes.length} 字节`;
+
+  const d = document.createElement('div');
+  d.className = 'decoded';
+  let shown = preview.replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+  if (shown.length > 160) shown = shown.slice(0, 160) + '…';
+  let warn = '';
+  if (startsCont) warn += ' ⚠ 开头是上一个汉字的续字节，单独解码会出 �';
+  if (pending) warn += ` ✂ 末尾 ${pending} 字节属于下一个汉字，单独解码会丢`;
+  d.innerHTML = '本片单独解码 → <b>' + esc(shown) + '</b>' +
+                (warn ? '<span class="warn">' + warn + '</span>' : '');
+  host.appendChild(d);
+}
+
+function renderBuf() {
+  const el = $('bufContent');
+  if (buf.length === 0) {
+    el.className = 'leftover empty';
+    el.textContent = '（空）';
+  } else {
+    let shown = buf.replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+    if (shown.length > 160) shown = shown.slice(0, 160) + '…';
+    el.className = 'leftover';
+    el.textContent = shown;
+  }
+  $('bufMeta').textContent = `${buf.length} 字符 / ${enc.encode(buf).length} 字节`;
+}
+
+function renderLines(newLines) {
+  const host = $('lineList');
+  if (host.querySelector('.placeholder')) host.innerHTML = '';
+  newLines.forEach(t => {
+    const d = document.createElement('div');
+    d.className = 'ln new';
+    d.textContent = t;
+    if (t === 'data: [DONE]') {
+      d.style.background = 'color-mix(in srgb, var(--user, var(--link, var(--blue, #58a6ff))) 20%, var(--panel, #161b22))';
+      d.style.borderLeftColor = 'var(--user)';
+      d.style.color = 'var(--user, #79c0ff)';
+    }
+    host.appendChild(d);
+  });
+  $('lineMeta').textContent = lineCount + ' 行 data';
+}
+
+function renderStats() {
+  $('sChunk').textContent = stats.chunk;
+  $('sBytes').textContent = stats.bytes;
+  $('sLine').textContent = stats.line;
+  $('sBlank').textContent = stats.blank;
+  $('sBufMax').textContent = stats.bufMax;
+  $('sMid').textContent = stats.mid;
+}
+
+function setHint() {
+  const h = $('statHint');
+  if (MODE === 'intact') {
+    h.className = 'hint';
+    h.innerHTML = '<b>模式 1</b>：每片恰好是一个完整事件，每片末尾都落在帧边界 —— 残留 <code>buf</code> 恒为 0，' +
+                  '看起来这段代码「没在干活」。';
+  } else {
+    h.className = 'hint warn';
+    h.innerHTML = '<b>模式 2</b>：每 40 字节定长切分，行会被拦腰切开，汉字也会 —— ' +
+                  '「切在字符中间」和残留 <code>buf</code> 才是 <code>{stream:true}</code> 与 <code>pop()</code> 存在的理由。';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  6. 单步执行一次循环体
+// ═══════════════════════════════════════════════════════════
+function step() {
+  if (idx >= chunks.length) { endStream(); return false; }
+
+  const chunk = chunks[idx++];
+  stats.chunk++;
+  stats.bytes += chunk.length;
+
+  // ── L1: 取到 chunk ──
+  hot(1);
+  pulse('boxChunk');
+  const pending = trailingIncomplete(chunk);
+  const startsCont = (chunk[0] & 0xC0) === 0x80;
+  if (pending) stats.mid++;
+  log(
+    `#${stats.chunk} chunk 到达：${chunk.length} 字节` +
+    (pending ? `（末尾 ${pending} 字节把汉字切成两半）` : '') +
+    (startsCont ? '（开头接着上一个汉字的剩余字节）' : ''),
+    (pending || startsCont) ? 'l-split' : 'l-chunk'
+  );
+  renderBytes(chunk, true);
+
+  // ── L2: buf += decode(chunk) ──
+  hot(2);
+  buf += dec.decode(chunk, { stream: true });
+  pulse('boxBuf');
+
+  // ── L3: split('\n') ──
+  hot(3);
+  const parts = buf.split('\n');
+
+  // ── L4: 最后一段永远是「不完整的」，扔回 buf ──
+  hot(4);
+  const leftover = parts.pop();
+  buf = leftover;
+  stats.bufMax = Math.max(stats.bufMax, buf.length);
+  renderBuf();
+  log(`split('\\n') → ${parts.length} 条完整行 + 1 段残留（${buf.length} 字符留在 buf）`,
+      parts.length ? 'l-dim' : 'l-split');
+
+  // ── L5-L8: 逐行处理 ──
+  let stripped = 0, blank = 0, handled = 0;
+  const newLines = [];
+  if (parts.length) {
+    hot(5);
+    for (let raw of parts) {
+      let line = raw;
+      if (line.endsWith('\r')) { line = line.slice(0, -1); stripped++; }
+      if (line === '') { blank++; stats.blank++; continue; }
+      handled++; stats.line++; lineCount++;
+      newLines.push(line);
+      const short = line.length > 68 ? line.slice(0, 68) + '…' : line;
+      if (line === 'data: [DONE]') log('handle(line): "data: [DONE]" → 流结束哨兵', 'l-line');
+      else log('handle(line): ' + short, 'l-line');
+    }
+    if (stripped) hotAdd(6);
+    if (blank) hotAdd(7);
+    if (handled) hotAdd(8);
+    renderLines(newLines);
+  } else {
+    log('没有完整行可处理（整块都是半行，全在 buf 里等着）', 'l-dim');
+  }
+
+  renderStats();
+
+  if (idx >= chunks.length) { endStream(); return false; }
+  return true;
+}
+
+function endStream() {
+  log('── 流结束（for await 退出循环）──', 'l-dim');
+  hot(10, 'hot2');
+  if (buf.length) {
+    log(`⚠ 结束时 buf 还剩 ${buf.length} 字符没被处理：最后一行缺少换行符`, 'l-err');
+  }
+  stop();
+}
+
+// ── 自动播放 ──
+function play() {
+  if (running) return;
+  running = true;
+  $('btnRun').disabled = true;
+  $('btnStep').disabled = true;
+  const tick = () => {
+    if (!running) return;
+    const more = step();
+    if (more) timer = setTimeout(tick, MODE === 'intact' ? 900 : 460);
+  };
+  tick();
+}
+
+function stop() {
+  running = false;
+  clearTimeout(timer);
+  $('btnRun').disabled = false;
+  $('btnStep').disabled = false;
+}
+
+function reset() {
+  stop();
+  dec = new TextDecoder('utf-8');
+  const bytes = enc.encode(buildWire());
+  chunks = MODE === 'intact' ? splitIntact(bytes) : splitChopped(bytes, 40);
+  idx = 0; buf = ''; lineCount = 0;
+  stats = { chunk: 0, bytes: 0, line: 0, blank: 0, bufMax: 0, mid: 0 };
+
+  renderStats();
+  renderBuf();
+  $('chunkBytes').innerHTML = '<span class="placeholder">—</span>';
+  $('chunkMeta').textContent = '等待…';
+  $('lineList').innerHTML = '<span class="placeholder">—</span>';
+  $('lineMeta').textContent = '0 行 data';
+  $('log').innerHTML = '';
+  document.querySelectorAll('.code-line').forEach(el => el.classList.remove('hot', 'hot2'));
+  setHint();
+
+  log(`已准备 ${chunks.length} 个 chunk（模式：${MODE === 'intact' ? '1 本地直连' : '2 真实网络 40 字节/片'}；行尾：${$('crlf').checked ? 'CRLF' : 'LF'}）`, 'l-dim');
+  log(`线格式共 ${bytes.length} 字节，${PIECES.length + 1} 个事件（含 [DONE]）`, 'l-dim');
+  if (MODE === 'intact') {
+    log('每片都切在帧边界 → 每片都能解析出完整行，buf 每次都清空', 'l-dim');
+  } else {
+    log('40 字节定长切分 → 汉字和行都会被切断，必须靠 buf 续上', 'l-split');
+  }
+  if ($('crlf').checked) {
+    log('行尾是 CRLF：每行末尾带 \\r，第 6 行代码负责剥掉它；不剥的话 "[DONE]" 比较会失败', 'l-split');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  7. 绑定
+// ═══════════════════════════════════════════════════════════
+$('btnRun').onclick = () => { if (idx === 0) reset(); play(); };
+$('btnStep').onclick = () => { if (idx === 0) reset(); step(); };
+$('btnReset').onclick = reset;
+
+$('btnIntact').onclick = () => {
+  MODE = 'intact';
+  $('btnIntact').classList.add('active');
+  $('btnChopped').classList.remove('active');
+  reset();
+};
+$('btnChopped').onclick = () => {
+  MODE = 'chopped';
+  $('btnChopped').classList.add('active');
+  $('btnIntact').classList.remove('active');
+  reset();
+};
+$('crlf').addEventListener('change', reset);
+
+reset();
+</script>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t02" title="片段">片段</a> · <a href="Glossary.html#t03" title="缓冲区切行">缓冲区切行</a> · <a href="Glossary.html#t05" title="报文">报文</a> · <a href="Glossary.html#t07" title="终止帧">终止帧</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</body>
+</html>

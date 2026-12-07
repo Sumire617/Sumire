@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卫戍协议·规程｜模式与玩法</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="topnav">
+  <div class="brand"><span class="sys">S.W.E.E.P. // STRONGHOLD</span><b>卫戍协议·规程</b></div>
+  <ol>
+    <li><a class="active" href="index.html">模式与玩法</a></li>
+    <li><a href="pacts.html">盟约发育</a></li>
+    <li><a href="comp.html">阵容配置</a></li>
+    <li><a href="operators.html">干员图鉴</a></li>
+    <li><a href="strategies.html">策略一览</a></li>
+    <li><a href="bosses.html">假想敌</a></li>
+  </ol>
+</nav>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="sysline">STRONGHOLD PROTOCOL // 规程赛季常驻</div>
+  <h1>卫戍协议：模式与玩法</h1>
+  <p class="lede">塔防 × 自走棋：每回合休整期买干员、买装备、升本，然后自动战斗。胜负手不在干员练度，而在 <b>盟约叠层速度</b> 与 <b>升本节奏</b>——前期卖血发育是机制设计，中后期难度陡增，最后一个回合杀 Boss。</p>
+  <div class="loop">
+    <div class="stage"><div class="t">休整期</div><div class="d">招募 / 三合一 / 装备 / 升本</div></div>
+    <div class="chev">&gt;&gt;</div>
+    <div class="stage"><div class="t">作战期</div><div class="d">全自动战斗</div></div>
+    <div class="chev">&gt;&gt;</div>
+    <div class="stage"><div class="t">联防期</div><div class="d">联机接盘残敌，不叠层</div></div>
+    <div class="chev">&gt;&gt;</div>
+    <div class="stage"><div class="t">领袖轮</div><div class="d">第 14 回合（标准第 9 回合）</div></div>
+  </div>
+  <div class="herometa">
+    <span>数据源 <b>PRTS 盟约记录「干员数据库」</b></span>
+    <span>核对日期 <b>2026-12-03</b></span><span>补丁 <b>调整 1.0.1（12-02）</b></span>
+    <span class="warn">平衡补丁后以游戏内数值为准</span>
+  </div>
+</header>
+
+<section id="s1">
+  <div class="sechead"><span class="no">01</span><h2>模式机制速览</h2></div>
+  <p class="sub">规程常驻赛季的规则底座</p>
+  <ul class="plain">
+    <li><b>流程</b>：休整期（招募 / 三同名合成精锐 / 装备 / 升本）→ 作战期（全自动）→ 联防期（联机，失败者的残敌由成功者接盘，联防期不叠层）。</li>
+    <li><b>调度中心（商店）1~6 阶</b>：等级决定刷出干员的等阶；三个同名初始干员自动晋升 1 名精锐干员（等阶 +1，且临时刷新 3 名高一阶免费干员三选一——白嫖商店刷新的来源）。</li>
+    <li><b>自选干员</b>：第Ⅴ、Ⅵ阶各有 6 个自选槽位，开局各选 0~2 名、合计至多 4 名六星/五星；自选干员没有特质，其所属核心盟约被 ban 时不能选。</li>
+    <li><b>助战</b>：缺口干员可用同名助战补位，上限 30 名；不补位的由系统原型干员顶替。</li>
+    <li><b>核心盟约（激活需 3 人）</b>：炎 / 萨尔贡 / 维多利亚 / 谢拉格 / 阿戈尔 / 叙拉古 / 卡西米尔 / 乌萨斯 / 伊比利亚 / 莱塔尼亚（规程现役十盟约；<a href="pacts.html#latelan">拉特兰</a>本季不在池）。</li>
+    <li><b>附加盟约（激活 1~3 人）</b>：精准 / 迅捷 / 灵巧 / 奇迹 / 远见 / 投资人 / 突袭 / 不屈 / 坚守 / 助力 / 协防 / 聚合 / 奥术 / 独行 / 绝技 / 调和。</li>
+    <li><b>激活才叠层</b>：场上同盟约人数达标（图标变绿）后才开始叠层数；一名干员可带 1 个核心盟约 + 1~2 个附加盟约（双户口是阵容灵活性的关键）。</li>
+    <li><b>叠层上限</b>：每名叠层干员的特质自带「每回合/每场至多 N 层」上限，精锐化后上限和单次层数翻倍——同一张叠层卡多张上场=上限叠加。</li>
+    <li><b>临时层数</b>：乌萨斯等盟约存在「临时层数」，需要特质卡转化为固定层数。</li>
+    <li><b>难度与回合</b>：标准模拟共 9 回合（第 9 回合即领袖轮）；险境/绝境/终极最多 13 个常规回合 + 领袖轮（第 14 回合）。击败领袖后若叠层数达标还会进「隐秘核心回合」的隐藏 Boss 战。</li>
+    <li><b>2026-11-08 常驻化要点</b>：单人取消决策超时（可慢慢想）；开局盟约二选一；新增合成装备（两小件自动合大件）；赛季分开放期（可拿蚀刻章）/ 修订期（仅单人）/ 终止期。</li>
+    <li><b>2026-12-02 调整 1.0.1</b>：炎 6 人元素附伤 6%→20%、敌方元素恢复 +(40+0.3×层)%→+(80+1.5×层)%；萨尔贡 6 人流沙技能期伤害 (800+4×层)→(1200+8×层)/秒；卡西米尔 6 人真伤 65%→55%；叙拉古 6 人改为隐匿+概率真伤+恐惧；谢拉格 6 人改为每 25 秒寒风致寒。<b>敌人不再获得攻速/移速加成</b>；移除「左手」泰特斯·白杨；大批预设干员盟约/特质调整（详见<a href="operators.html">干员图鉴</a>），矩/乌有暂离，新增镜匠/截云/诗怀雅。</li>
+  </ul>
+  <div class="callout">想看某个盟约怎么发育、谁是核心叠层卡？去 <a href="pacts.html">盟约发育</a>；查干员的盟约归属和特质？去 <a href="operators.html">干员图鉴</a>。</div>
+</section>
+
+<section id="s2">
+  <div class="sechead"><span class="no">02</span><h2>通用发育框架</h2></div>
+  <p class="sub">先记这个，所有阵容都是往里面套</p>
+  <div class="tw"><table class="narrow">
+    <thead><tr><th>阶段</th><th>回合（以险境+为例）</th><th>该做什么</th></tr></thead>
+    <tbody>
+      <tr><td><b>过渡</b></td><td>1-3</td><td>不急着凑大盟约；抓 2/2 小盟约（精准/灵巧/迅捷/坚守/助力）保血；<b>留对子</b>；第 3 回合升 2 本</td></tr>
+      <tr><td><b>定型</b></td><td>4-6</td><td>速升 3~4 本；结合 ban 位 + 发牌 + 自选六星<b>锁定本局盟约方向</b>；凑 3 人大盟约或 2 人小盟约</td></tr>
+      <tr><td><b>叠层</b></td><td>7-9</td><td>最关键！找「叠层引擎」+ 5 本大 C；难度暴增段，层数没起来一漏就是十几个大盾</td></tr>
+      <tr><td><b>质变</b></td><td>10-13</td><td>凑 6 人大盟约或维持 3+2+3 小羁绊（通常优于硬凑 6+2）；终端 C 上毕业装</td></tr>
+      <tr><td><b>Boss</b></td><td>14（标准为 9）</td><td>针对性重摆阵型，输出对轴 Boss 机制（见<a href="bosses.html">假想敌</a>页）；领袖轮不叠层，层数在前面堆完</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>经济三条铁律</h3>
+  <ol class="steps">
+    <li>优先升 5 本，把关键叠层卡/核心 C 放在 5 阶自选位——6 阶卡很难刷出来；</li>
+    <li><b>冻结（锁栏位）</b>留住核心干员和好装备，防止被刷新掉；</li>
+    <li>卖干员只返 1 块资金——资金不跨回合（坎诺特利滚利除外），多余的钱优先在场上有投资人时买卖变现，或买 1 费干员（至简/真理）当存钱罐。</li>
+  </ol>
+
+  <h3 id="s21">2.1 利息流（坎诺特「利滚利」）怎么配阵容</h3>
+  <p>利息流 = 坎诺特策略（资金跨回合继承，剩 ≥5 块每回合 +1，需累计消耗资金 100 解锁）。本质是<b>「钱 → 层数」的转换效率</b>，优先选引擎直接吃资金的阵容：</p>
+  <div class="tw"><table class="narrow">
+    <thead><tr><th>适配度</th><th>阵容</th><th>吃钱方式</th></tr></thead>
+    <tbody>
+      <tr><td><span class="ok">★★★</span></td><td><b>炎买卖流</b></td><td>夕/风絮按购买次数叠层（不看等阶，3~4 本买卖便宜货效率最高）；获得时件配投资人 ×2/×3；另有<b>溯光星源</b>（每消耗 3 资金+层）直接吃花销</td></tr>
+      <tr><td><span class="ok">★★★</span></td><td><b>谢拉格+投资人雪猎流</b></td><td>雪猎「获得时」+4/+8，投资人 ×3 一次买入最多 24 层；凛御银灰自带投资人户口；攒钱全砸雪猎</td></tr>
+      <tr><td><span class="ok">★★☆</span></td><td><b>伊比利亚售价流</b></td><td>棘刺/旅骨按场上干员售价总和叠层——钱买温蒂（售价 3/6）摆场上就是燃料</td></tr>
+      <tr><td><span class="ok">★★☆</span></td><td><b>卡西米尔焰尾流</b></td><td>焰尾按整备区手牌数叠层——攒钱一波爆买堆手牌=叠层爆发</td></tr>
+      <tr><td><span class="fn">✗</span></td><td>萨尔贡 / 乌萨斯 / 莱塔尼亚 / 阿戈尔</td><td>引擎吃开技能/击杀/部署，不直接吃钱，坎诺特只能白嫖利息，换 Pith/变形者更值</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><b>利息流运营要点</b>：每回合花到剩 5 块附近才是在吃利息（全存=白丢）；升本资金每回合 -1，可故意晚升本等折扣；攒钱期间冻结锁引擎卡/对子；前期比平时更弱，坚守/助力保血别省。炎买卖流配坎诺特时找不到杜遥夜定向——本质是「发到炎/投资人组件就转买卖流，没发到就滑向谢拉格雪猎流」，两条路共用投资人+奇迹/远见的经济底子，切换成本很低。</div>
+</section>
+
+<section id="s3">
+  <div class="sechead"><span class="no">03</span><h2>上手要领</h2></div>
+  <p class="sub">装备、技能预设、避坑——开打前后各过一遍</p>
+
+  <h3>装备优先级</h3>
+  <ul class="plain">
+    <li><b>输出神装</b>：动能轰击弩（「羊刀」= 动能单手弩+人事部文档合成，单体 C 攻速毕业）、双模机械臂（弱点伤害，C 通用）、精准狙击镜、可靠怀表（快速启动，注意 -25% 攻速）</li>
+    <li><b>阵营毕业装</b>：谢拉格不融冰（冻结体系）、维式重锤全系（维专属批发）、阿戈尔重刃（阿必买）、炎国短刀（炎 C）、奥术法阵（沉默 5 秒 + 反折射）</li>
+    <li><b>生存/功能</b>：M3 茧甲（复活）、聚合急救箱、迅捷作战粮（补初动）、瓶装烈性反应（对元素爆发目标 +30%）</li>
+    <li><b>合成装备（11-08 新增）</b>：天马之耀、不退者卫护系统、驱逐者防暴装备、动能轰击弩、汲取者之镰——注意小件别乱买占格子</li>
+    <li><b>经济/找牌小件</b>：盟约之币、见钱眼开/精打细算玩偶、定期存折（12-02 起获取时先给 1 资金）、驮兽储蓄罐、紧急调度券、寻呼模块、信标、人事部记录/推荐信</li>
+  </ul>
+
+  <h3>技能预设速查（物资调配处，开打前改好）</h3>
+  <ul class="plain">
+    <li>异客（默认即可，特质是经济向）｜ 灵知 2（大范围冰冻）｜ 初雪 2 ｜ 荒芜拉普兰德 2（防傀影）｜ 蕾缪安 3 ｜ 幽灵鲨 1（防晕漏阻挡）｜ 砾 1（早点死多叠不屈）｜ 安洁莉娜 2（配叙拉古）｜ 佩佩 3（眩晕触发叠层特质）｜ 锏默认 3</li>
+    <li>等阶升降后技能会<b>重置</b>，升过本的干员记得重新检查</li>
+    <li>前期会出现的小干员尽量调成短 CD / 强力击类技能；借来的助战同样要配技能</li>
+  </ul>
+
+  <div class="tape" aria-hidden="true"></div>
+  <h3>新手避坑清单</h3>
+  <ol class="steps">
+    <li><b>前期漏怪是机制设计</b>——卖血发育别慌，前期队友能兜底，发育不起来后期一漏十几个大盾谁都救不了；</li>
+    <li>核心 5 本自选位放关键卡，别指望 6 本商店刷出来；</li>
+    <li>开打前：物资调配处改技能 + 借助战（缺的高阶干员优先借，上限 30 名）；</li>
+    <li>盟约人数没凑够（图标没变绿）叠层<b>不生效</b>——先凑人数再谈叠层；</li>
+    <li>叠层卡精锐化后单次层数和上限都翻倍——<b>同名叠层卡多张上场=上限叠加</b>，拿对子优先给引擎卡；</li>
+    <li>3+2+3 的小羁绊通常优于硬凑 6+2；双户口干员（烛煌/锏/复奏/卡涅利安/薇薇安娜等）是凑羁绊的万能积木；</li>
+    <li>多数阵容停在 4~5 本最舒服，别无脑升 6；</li>
+    <li>善用冻结存核心，卖卡只返 1 块（温蒂/海沫这类自带高售价的是例外）；</li>
+    <li>蚀刻章只有<b>开放期</b>能拿，别拖到修订期。</li>
+  </ol>
+</section>
+
+<section id="s10">
+  <div class="sechead"><span class="no">10</span><h2>参考来源</h2></div>
+  <ul class="plain">
+    <li><a href="https://prts.wiki/w/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%C2%B7%E8%A7%84%E7%A8%8B/PRTS%E7%9B%9F%E7%BA%A6%E8%AE%B0%E5%BD%95" target="_blank" rel="noopener">PRTS Wiki · 卫戍协议·规程/PRTS盟约记录</a>——各盟约现役干员名单与特质（干员数据库）、盟约/策略/装备/敌方数值，2026-12-03 核对</li>
+    <li><a href="https://prts.wiki/w/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%C2%B7%E8%A7%84%E7%A8%8B/%E6%9B%B4%E6%96%B0%E8%AE%B0%E5%BD%95" target="_blank" rel="noopener">PRTS Wiki · 更新记录</a>——2026-12-02「调整 1.0.1」完整改动</li>
+    <li><a href="https://ak.hypergryph.com/news/6239" target="_blank" rel="noopener">明日方舟官网 · 12月02日版本更新公告</a>——卫戍协议调整官方原文</li>
+    <li><a href="https://closure.wiki/zh-cn/stronghold-protocol/3" target="_blank" rel="noopener">Closure Wiki · 卫戍协议:规程</a></li>
+    <li><a href="http://ak.mooncell.wiki/w/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE/%E5%B8%AE%E5%8A%A9" target="_blank" rel="noopener">PRTS · 卫戍协议/帮助</a>——回合时长/部署顺序/手牌区规则</li>
+    <li>NGA「大家一起来分享好用的策略大小盟约组合吧」（2026-11-11，现行套路）、「3.27 平衡性调整详细版」</li>
+    <li>巴哈姆特「盟约上下差异整理&相关细节」（各阵营深度思路；干员名单为盟约赛季，已按规程名单校订）</li>
+    <li>2026-11-08 常驻化更新说明（自选干员 / 赛季制 / 合成装备 / 新盟约）</li>
+  </ul>
+  <footer>本站为社区攻略整理，数值随平衡补丁变动，以游戏内为准。框架与思路比数值更耐用。<br>G:\Sumire\vibecoding\projects\arknights ｜ 初版 2026-11-15 ｜ 更新 2026-12-03（调整 1.0.1）</footer>
+</section>
+
+</div>
+</body>
+</html>

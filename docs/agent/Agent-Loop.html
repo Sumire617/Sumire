@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent 循环 · ReAct 与 Function Calling</title>
+<style>
+  :root{
+    --loop-h: 46px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;background:var(--bg);color:var(--fg);
+       font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.65}
+  h1{font-size: 26.5px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size: 17px;margin-bottom:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+  .card h2{font-size: 18.5px;margin:0 0 12px;font-weight:600}
+  .card h2 .tag{font-weight:400;color:var(--dim);font-size: 16px;margin-left:6px}
+
+  .preset{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+  button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;
+         padding:8px 15px;font-size: 17px;cursor:pointer;font-family:inherit;transition:.15s}
+  button:hover:not(:disabled){border-color:var(--blue);color:var(--blue)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.primary{background:var(--user, var(--link, var(--blue, #58a6ff)));border-color:var(--user, var(--link, var(--blue, #58a6ff)));color:#fff}
+  button.primary:hover:not(:disabled){background:var(--user, var(--link, var(--blue, #58a6ff)));border-color:var(--user, var(--link, var(--blue, #58a6ff)));color:#fff}
+  button.pick.active{border-color:var(--orange);color:var(--orange);background:color-mix(in srgb, var(--accent) 16%, var(--panel, #161b22))}
+  button.mode.on{border-color:var(--orange);color:var(--orange);background:color-mix(in srgb, var(--accent) 16%, var(--panel, #161b22))}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:16px;align-items:start}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+
+  /* ══════════ 循环流程图 ══════════ */
+  .flow{background:var(--panel2, #0d1117);border:1px solid var(--line);border-radius:8px;padding:12px}
+  .node{
+    border:1.5px solid var(--line);border-left:3px solid var(--line);border-radius:6px;
+    padding:8px 12px;font-size: 17px;transition:.2s;position:relative;
+  }
+  .node .ttl{font-weight:600}
+  .node .dsc{color:var(--dim);font-size: 15.5px}
+  .node.user   {border-left-color:var(--user)}
+  .node.model  {border-left-color:var(--model)}
+  .node.parse  {border-left-color:var(--cyan)}
+  .node.tool   {border-left-color:var(--tool)}
+  .node.end    {border-left-color:var(--dim)}
+  .node.active {border-color:var(--orange);box-shadow:0 0 12px color-mix(in srgb, var(--accent) 30%, transparent);transform:scale(1.02)}
+  .node.done   {opacity:.45}
+  .arrow{text-align:center;color:var(--dim);font-size: 17px;padding:2px 0;transition:.2s}
+  .arrow.active{color:var(--orange)}
+  .loopback{
+    border:1.5px dashed var(--line);border-left:none;border-radius:0 6px 6px 0;
+    margin:2px 0 2px 14px;padding:3px 10px;font-size: 15.5px;color:var(--dim);
+    text-align:center;transition:.2s;
+  }
+  .loopback.active{border-color:var(--tool);color:var(--tool)}
+
+  /* ══════════ 消息轨迹 ══════════ */
+  .trace{margin-top:12px;background:var(--panel2, #0d1117);border:1px solid var(--line);border-radius:6px;
+         padding:10px 12px;font-family:var(--mono);font-size: 16px;max-height:300px;overflow-y:auto;
+         display:flex;flex-direction:column;gap:8px}
+  .msg{border-radius:5px;padding:6px 10px;border:1px solid var(--line);animation:slidein .25s}
+  @keyframes slidein{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+  .msg .who{font-size: 13px;color:var(--dim);margin-bottom:2px}
+  .msg.u{border-left:3px solid var(--user)}
+  .msg.u .who{color:var(--user)}
+  .msg.a{border-left:3px solid var(--model)}
+  .msg.a .who{color:var(--model)}
+  .msg.r{border-left:3px solid var(--tool)}
+  .msg.r .who{color:var(--tool)}
+  .msg.fin{border-left:3px solid var(--orange)}
+  .msg.fin .who{color:var(--orange)}
+  .msg pre{white-space:pre-wrap;word-break:break-all;font-size: 15.5px;margin:0}
+  .msg .json{color:var(--blue)}
+
+  /* ══════════ 解说 ══════════ */
+  #narr{background:var(--panel2);border-left:3px solid var(--orange);border-radius:4px;
+        padding:11px 14px;font-size: 17px;min-height:130px}
+  #narr b{color:var(--orange)}
+  #narr .k{font-family:var(--mono);background:color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22));padding:2px 7px;border-radius:3px;
+           color:var(--purple);display:inline-block;margin-top:8px;font-size: 16px}
+
+  .gauges{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  @media(max-width:560px){.gauges{grid-template-columns:repeat(2,1fr)}}
+  .gauge{background:var(--panel2, #0d1117);border:1px solid var(--line);border-radius:6px;padding:8px 11px}
+  .gauge .lab{font-size: 14.5px;color:var(--dim);font-family:var(--mono)}
+  .gauge .val{font-size: 24px;font-weight:700;font-family:var(--mono);margin-top:1px}
+  .gauge.msgs .val{color:var(--blue)}
+  .gauge.calls .val{color:var(--tool)}
+  .gauge.llms .val{color:var(--model)}
+
+  table{width:100%;border-collapse:collapse;font-size: 17px}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:500;font-size: 16px}
+  td code{font-family:var(--mono);background:color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22));padding:1px 5px;border-radius:3px;font-size: 16px}
+  .c-tool{color:var(--tool, #3fb950);font-weight:600}
+  .c-model{color:var(--model, #d2a8ff);font-weight:600}
+  .c-user{color:var(--user, #58a6ff);font-weight:600}
+
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size: 16px;color:var(--dim);margin-top:10px}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+
+  .hint{font-size: 16.5px;color:var(--dim);background:var(--panel2);border-left:3px solid var(--blue);
+        border-radius:4px;padding:9px 12px;margin-top:12px}
+  .hint b{color:var(--fg)}
+  .hint.warn{border-left-color:var(--orange)}
+</style>
+  <style>
+  /* readability pass */
+  body { font-size: 18px; }
+  .nav, .nav a { font-size: 16.5px !important; }
+  .sub { font-size: 17.5px !important; }
+  .panel h2 { font-size: 17.5px !important; }
+  .card .no { font-size: 16.5px !important; font-weight: 700; }
+  .card .lead, .note { font-size: 16px !important; }
+  table { font-size: 16px !important; }
+  </style>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+
+<h1>⭕ Agent 循环 —— 同一个骨架，两种写法</h1>
+<div class="sub">
+  Agent = LLM + 工具 + 循环。骨架不变，变的是「模型怎么表达要调用工具」：<b>Function Calling</b> 用结构化字段 <code>tool_calls</code>，<b>ReAct</b> 用自然语言 <code>Thought / Action</code>。<br>
+  <span style="color:var(--dim)">点上方按钮切换写法，按「单步」走一遍循环：消息一条条长出来，计数一格格跳，两条路径完全一致。</span>
+</div>
+
+<div class="card">
+  <h2>核心演示 <span class="tag">模式 × 脚本 × 单步，三者联动</span></h2>
+  <div class="preset">
+    <span style="font-size: 17px;color:var(--dim)">写法：</span>
+    <button class="mode on" data-m="tool" id="mTool">Function Calling（结构化）</button>
+    <button class="mode" data-m="react" id="mReact">ReAct（文本协议）</button>
+  </div>
+  <div class="preset">
+    <span style="font-size: 17px;color:var(--dim)">任务脚本：</span>
+    <button class="pick active" data-p="two">1 两轮工具 + 最终答案</button>
+    <button class="pick" data-p="one">2 一轮工具就够</button>
+    <button class="pick" data-p="zero">3 零工具（直接答）</button>
+  </div>
+  <div class="controls">
+    <button id="btnRun" class="primary">▶ 自动演示</button>
+    <button id="btnStep">⏭ 单步</button>
+    <button id="btnReset">↺ 重置</button>
+    <span style="width:1px;height:22px;background:var(--line);margin:0 4px"></span>
+    <label style="font-size: 16.5px;color:var(--dim);display:flex;align-items:center;gap:6px;cursor:pointer">
+      <input type="checkbox" id="slow" checked> 慢速
+    </label>
+  </div>
+  <div class="grid">
+    <div>
+      <div class="flow" id="flow">
+        <div class="node user" id="n0">
+          <div class="ttl">1 用户任务</div>
+          <div class="dsc">任务只发一次；之后每轮的工具结果各自占一条消息</div>
+        </div>
+        <div class="arrow" id="a1">↓</div>
+        <div class="node model" id="n1">
+          <div class="ttl">2 LLM 思考 <span style="color:var(--dim);font-weight:400;font-size: 15.5px">callLLM(messages)</span></div>
+          <div class="dsc">把全部历史喂给它，流式拿回输出</div>
+        </div>
+        <div class="arrow" id="a2">↓</div>
+        <div class="node parse" id="n2">
+          <div class="ttl" id="n2t">3 检查：assistant 消息里有没有 tool_calls？</div>
+          <div class="dsc" id="n2d">tool_calls 是 JSON 字段 —— 直接读 message.tool_calls[]</div>
+        </div>
+        <div class="arrow" id="a3">↓</div>
+        <div class="node tool" id="n4" style="display:none">
+          <div class="ttl">4 本地执行工具 <span style="color:var(--dim);font-weight:400;font-size: 15.5px">TOOLS[name].run(args)</span></div>
+          <div class="dsc">这一步完全在你的进程里跑，模型碰不到你的机器</div>
+        </div>
+        <div class="loopback" id="lb" style="display:none">结果回填进 messages ── 回到 2 再问模型</div>
+        <div class="node end" id="n5" style="display:none">
+          <div class="ttl">✔ 最终回答</div>
+          <div class="dsc" id="n5d">没有 tool_calls 了 = 信息够了，输出最终答案，循环结束</div>
+        </div>
+      </div>
+      <div class="trace" id="trace"><span style="color:var(--dim);font-size: 16px">— 按「单步」开始，messages 会在这里一条条长出来 —</span></div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--user, #58a6ff)"></i>user / Observation</span>
+        <span><i class="dot" style="background:var(--model, #d2a8ff)"></i>assistant</span>
+        <span><i class="dot" style="background:var(--tool, #3fb950)"></i>tool 结果</span>
+        <span><i class="dot" style="background:var(--orange)"></i>最终回答</span>
+      </div>
+    </div>
+    <div>
+      <div id="narr">选一个任务脚本，点「单步」开始走循环。</div>
+      <div class="gauges">
+        <div class="gauge msgs"><div class="lab">messages（含 system）</div><div class="val" id="gm">1</div></div>
+        <div class="gauge calls"><div class="lab">工具调用</div><div class="val" id="gc">0</div></div>
+        <div class="gauge llms"><div class="lab">LLM 请求</div><div class="val" id="gl">0</div></div>
+      </div>
+      <div class="hint warn" style="margin-top:12px">
+        <b>循环什么时候停？</b><br>
+        不是固定轮数，而是<b>检查这一步的输出</b>：抓不到「要调工具」的信号，就当最终答案，收工。
+        第 3 步的判断逻辑，就是整个循环里你唯一要写的判断。
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>要点 <span class="tag">两种写法 · 一份骨架 · 三个计数</span></h2>
+  <table>
+    <tr><th>写法</th><th>模型怎么表达</th><th>宿主怎么解析</th><th>循环里的角色</th></tr>
+    <tr>
+      <td class="c-model">Function Calling</td>
+      <td>结构化字段 <code>tool_calls: [{name, arguments}]</code>，<code>content</code> 常为 null</td>
+      <td>直接读 <code>message.tool_calls[]</code>，零解析成本</td>
+      <td>每轮请求附加 tools 声明（JSON Schema）</td>
+    </tr>
+    <tr>
+      <td class="c-model">ReAct</td>
+      <td>自然语言 <code>Thought / Action / Action Input</code>，纯文本一段</td>
+      <td>正则抓 <code>Action:</code>，抓不到就当最终答案</td>
+      <td>system 里用文字描述工具，无 Schema</td>
+    </tr>
+  </table>
+  <table style="margin-top:16px">
+    <tr><th>#</th><th>角色</th><th>两种写法下的消息内容</th><th>谁写入</th></tr>
+    <tr><td>0</td><td class="c-user">system</td><td>Function：提示词 + tools 声明（Schema）｜ReAct：提示词 + 文字工具说明</td><td>你（写死）</td></tr>
+    <tr><td>1</td><td class="c-user">user</td><td>任务描述（只发一次）</td><td>用户</td></tr>
+    <tr><td>2</td><td class="c-model">assistant</td><td>Function：<code>tool_calls:[{id, name, arguments}]</code>｜ReAct：<code>Thought / Action / Action Input</code> 文本</td><td>模型</td></tr>
+    <tr><td>3</td><td class="c-tool">tool / user</td><td>Function：<code>role:"tool"</code> + <code>tool_call_id</code>｜ReAct：<code>Observation: …</code> 拼进 user 消息</td><td>你的代码</td></tr>
+    <tr><td>…</td><td>—</td><td>每轮 +2 条，越滚越长，这就是 Agent 的「记忆」</td><td>循环</td></tr>
+    <tr><td>N</td><td class="c-model">assistant</td><td>Function：<code>content</code> 最终答案、无 tool_calls｜ReAct：<code>Final Answer: …</code></td><td>模型</td></tr>
+  </table>
+  <div class="hint warn">
+    <b>别和 Anthropic 混着写</b>：OpenAI 的工具结果是独立的 <code>role:"tool"</code> + <code>tool_call_id</code>；
+    Anthropic 则把结果放进 <b>user</b> 消息的 <code>tool_result</code> 块。两套报文的角色和字段名都不一样。
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  Agent 循环模型（与 CR-And-LF 同构：单步引擎 + 叙述联动）
+//  mode  —— tool（Function Calling） / react（ReAct 文本协议）
+//  每步推进一个阶段，messages / 工具调用 / LLM 请求三个计数同步跳
+// ═══════════════════════════════════════════════════════════
+let mode = 'tool';
+let seq = 'two';
+let i = 0;
+let msgs = 1, calls = 0, llms = 0;   // 计数：system 已占 1 条
+let playing = false, timer = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+// 三种任务脚本：决定循环里有几个「工具轮」
+// 每个阶段：{ id, node 高亮目标, 叙述生成器 }
+// 三种任务脚本：决定循环里有几个「工具轮」。
+// 结构约定：llm 步骤产出助手消息；若下一步是 call，说明模型本轮要调工具
+// （消息内容取自 call 步骤的 name/args）；若 llm 是最后一步，则产出最终答案。
+const SEQS = {
+  two: {
+    name: '两轮工具 + 最终答案',
+    steps: [
+      { s:'user', text:'帮我看看这个项目是干嘛的，入口在哪？' },
+      { s:'llm' }, { s:'call', name:'list_dir', args:'{"path":"."}', result:'目录: agent.mjs, tools.mjs, package.json, README.md, src/', thought:'先看目录结构' },
+      { s:'llm' }, { s:'call', name:'read_file', args:'{"path":"README.md"}', result:'（README 1200 字…被截断到 4000 字符上限）', thought:'读 README 看入口' },
+      { s:'llm', text:'这是一个终端 AI 网关项目，入口是 src/main.mjs…' },
+    ],
+  },
+  one: {
+    name: '一轮工具就够',
+    steps: [
+      { s:'user', text:'这个项目是干嘛的？' },
+      { s:'llm' }, { s:'call', name:'read_file', args:'{"path":"README.md"}', result:'（README 1200 字…被截断到 4000 字符上限）', thought:'读 README 看用途' },
+      { s:'llm', text:'这是一个终端 AI 网关项目，入口是 src/main.mjs…' },
+    ],
+  },
+  zero: {
+    name: '零工具（直接答）',
+    steps: [
+      { s:'user', text:'你好，介绍一下你自己' },
+      { s:'llm', text:'我是跑在终端里的 AI 助手，可以读文件、跑命令、回答问题。' },
+    ],
+  },
+};
+
+const NODE_OF = { user:'n0', llm:'n1', parse:'n2', call:'n4', final:'n5' };
+const ARROW_OF = { user:['a1'], llm:['a2'], parse:['a3'], call:[], final:[] };
+
+// ── 渲染：节点高亮 + 轨迹 + 计数 ──
+function render(active) {
+  document.querySelectorAll('.node,.arrow,.loopback').forEach(e => e.classList.remove('active'));
+  const ids = active ? [NODE_OF[active.s], ...(ARROW_OF[active.s]||[])] : [];
+  ids.forEach(id => { const e = $(id); if (e) e.classList.add('active'); });
+  $('gm').textContent = msgs;
+  $('gc').textContent = calls;
+  $('gl').textContent = llms;
+}
+
+function addMsg(cls, who, html) {
+  const t = $('trace');
+  const hint = t.querySelector('span[style]');
+  if (hint) hint.remove();
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.innerHTML = `<div class="who">${who}</div><pre>${html}</pre>`;
+  t.appendChild(d);
+  t.scrollTop = t.scrollHeight;
+}
+
+function renderStream() {
+  $('lb').style.display = calls > 0 ? '' : 'none';
+}
+
+// ── 两种写法的消息内容 ──
+// kind: 'req'（本轮要调工具，内容取自后续 call 步骤）/ 'ans'（最终答案）
+function msgHtml(mode2, kind, step, nxt) {
+  if (mode2 === 'tool') {
+    if (kind === 'req') {
+      return `<span class="json">tool_calls: [{ id:"call_${calls+1}", type:"function", function:{ name:"${nxt.name}", arguments:"${nxt.args}" } }]</span>`;
+    }
+    return `这一轮没有 tool_calls（finish_reason = "stop"）→ 循环结束。<br>"${step.text}"`;
+  }
+  if (kind === 'req') {
+    return `Thought: ${nxt.thought || '看看项目结构'}<br>Action: ${nxt.name}<br>Action Input: ${nxt.args}<br><span style="color:var(--dim)">—— 没有任何 JSON 字段，就是一段自然语言</span>`;
+  }
+  return `Thought: 信息够了<br>Final Answer: ${step.text}<br><span style="color:var(--dim)">—— 这一轮抓不到 Action: → 循环结束</span>`;
+}
+function toolMsgHtml(mode2, step) {
+  return mode2 === 'tool'
+    ? `{ "role":"tool", "tool_call_id":"call_${calls}", "content":"${step.result}" }`
+    : `Observation: ${step.result}`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  单步
+// ═══════════════════════════════════════════════════════════
+function step() {
+  const steps = SEQS[seq].steps;
+  if (i >= steps.length) { stop(); return false; }
+  const st = steps[i];
+  const nxt = steps[i+1];
+
+  if (st.s === 'user') {
+    msgs++;
+    addMsg('u', 'USER · 任务', esc(st.text));
+    render({ s:'user' });
+    $('narr').innerHTML =
+      `<b class="c-user">步骤 1 · 用户任务入列</b><br>` +
+      `把任务写进 messages（条数：1 → ${msgs}）。<span class="k">任务只发这一次，循环里不再出现</span>`;
+  } else if (st.s === 'llm') {
+    llms++;
+    const round = Math.ceil(i / 2);
+    const isLast = !(nxt && nxt.s === 'call');
+    if (isLast) {
+      // 最后一轮：没有要调工具 → 最终答案
+      msgs++;
+      addMsg('fin', 'ASSISTANT · 最终回答', msgHtml(mode, 'ans', st));
+      $('n5').style.display = '';
+      render({ s:'llm' });
+      $('narr').innerHTML =
+        `<b>步骤 · 检查：没有要调工具了 → 收工</b><br>` +
+        `${mode === 'tool'
+          ? '<code>tool_calls</code> 为空，模型认为信息够了，输出最终答案。'
+          : '抓不到 <code>Action:</code>，模型给了 <code>Final Answer:</code>。'}
+        <span class="k">循环结束：${llms} 次 LLM 请求 · ${calls} 次工具调用 · ${msgs} 条消息（含 system）</span>`;
+      i++; stop(); return false;
+    }
+    // 本轮要调工具：助手消息里带出结构化请求
+    msgs++;
+    addMsg('a', 'ASSISTANT · 第 ' + round + ' 次请求', msgHtml(mode, 'req', st, nxt));
+    render({ s:'llm' });
+    $('narr').innerHTML =
+      `<b>步骤 · LLM 思考（第 ${llms} 次请求）</b><br>` +
+      `把<b>整个 messages 数组</b>重新喂给模型，拿回输出：${mode === 'tool'
+        ? '返回结构化 <code>tool_calls</code>'
+        : '返回一段含 <code>Action:</code> 的自然语言'}。` +
+      `<span class="k">第 ${llms} 次请求，历史越来越长（见 Context 页）</span>`;
+  } else if (st.s === 'call') {
+    calls++;
+    const who = mode === 'tool' ? 'TOOL 消息 · 你的代码执行后回填' : 'OBSERVATION · 写成 user 消息';
+    addMsg('r', who, toolMsgHtml(mode, st));
+    msgs++;
+    renderStream();
+    render({ s:'call' });
+    $('narr').innerHTML =
+      `<b>步骤 · 检查 → 执行 → 回填</b><br>` +
+      `${mode === 'tool'
+        ? '<code>tool_calls</code> 是结构化字段，直接读出来；'
+        : '正则抓到 <code>Action:</code> 与 <code>Action Input:</code>，'}
+      调用 <b>${st.name}</b>（本地执行，模型碰不到你的机器），结果作为一条新消息追加。` +
+      `<span class="k">messages → ${msgs} 条 · 工具调用 ${calls} 次 · 然后回到第 2 步</span>`;
+  }
+
+  i++;
+  if (i >= steps.length) { stop(); return false; }
+  return true;
+}
+
+function setBtn(en){ $('btnRun').disabled=!en; $('btnStep').disabled=!en; }
+
+function resetState() {
+  stop();
+  i=0; msgs=1; calls=0; llms=0;
+  $('trace').innerHTML = '<span style="color:var(--dim);font-size: 16px">— 按「单步」开始，messages 会在这里一条条长出来 —</span>';
+  ['n4','n5','lb'].forEach(id => $(id).style.display = 'none');
+  document.querySelectorAll('.node,.arrow,.loopback').forEach(e => e.classList.remove('active','done'));
+  render(null);
+  $('narr').innerHTML = '准备演示：<b>' + (mode==='tool'?'Function Calling':'ReAct') + '</b> · <b>' + SEQS[seq].name + '</b><br>点「单步」或「自动演示」。';
+  setBtn(true);
+}
+
+function play(){
+  if (playing) return;
+  playing = true; setBtn(false);
+  const d = $('slow').checked ? 1500 : 550;
+  const tick = () => { if (!playing) return; if (step()) timer = setTimeout(tick, d); };
+  tick();
+}
+function stop(){ playing=false; clearTimeout(timer); setBtn(true); }
+
+// ═══════════════════════════════════════════════════════════
+//  模式切换（保留原页教学核心：两条路径同构）
+// ═══════════════════════════════════════════════════════════
+function setMode(m) {
+  if (playing) return;
+  mode = m;
+  $('mTool').classList.toggle('on', m === 'tool');
+  $('mReact').classList.toggle('on', m === 'react');
+  $('n2t').textContent = m === 'tool'
+    ? '3 检查：assistant 消息里有没有 tool_calls？'
+    : '3 检查：输出文本里有没有 Action:？';
+  $('n2d').textContent = m === 'tool'
+    ? 'tool_calls 是 JSON 字段，不是自然语言里的一行 JSON —— 直接读 message.tool_calls[]'
+    : '不是字段，是自然语言 —— 用正则抓 Thought / Action / Action Input；抓不到就当最终答案';
+  $('n5d').textContent = m === 'tool'
+    ? '没有 tool_calls 了 = 模型认为信息够了，输出最终答案，循环结束'
+    : '没有 Action 了 = 模型给了 Final Answer，循环结束';
+  $('lb').textContent = m === 'tool'
+    ? '结果包成 role:"tool" 消息（带 tool_call_id）追加进 messages ── 回到 2 再问模型'
+    : 'Observation 拼成 user 消息追加进 messages ── 回到 2 再问模型';
+  resetState();
+}
+
+document.querySelectorAll('.mode').forEach(b=>{
+  b.onclick = ()=> setMode(b.dataset.m);
+});
+document.querySelectorAll('.pick').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('.pick').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    seq = b.dataset.p; resetState();
+  };
+});
+$('btnRun').onclick   = ()=>{ if(i===0) resetState(); play(); };
+$('btnStep').onclick  = ()=>{ if(i===0) resetState(); step(); };
+$('btnReset').onclick = resetState;
+
+resetState();
+
+// ── 调试钩子：?mode=react&seq=one&steps=4（自动截图自检用）──
+{
+  const q = new URLSearchParams(location.search);
+  const qm = q.get('mode');
+  if (qm === 'tool' || qm === 'react') {
+    document.querySelectorAll('.mode').forEach(x => x.classList.toggle('on', x.dataset.m === qm));
+    setMode(qm);
+  }
+  const qs = q.get('seq');
+  if (qs && SEQS[qs]) {
+    document.querySelectorAll('.pick').forEach(x =>
+      x.classList.toggle('active', x.dataset.p === qs));
+    seq = qs; resetState();
+    const n = parseInt(q.get('steps') || '0', 10);
+    for (let k = 0; k < n; k++) { if (!step()) break; }
+    stop();
+  }
+  // ?probe=1 → 把计数信息写进 title + 隐藏 pre，供 --dump-dom 读取
+  if (q.get('probe')) {
+    const info = {
+      mode, seq, i, msgs, calls, llms,
+      steps: SEQS[seq].steps.length,
+      finalNodeVisible: $('n5').style.display !== 'none',
+    };
+    document.title = 'PROBE:' + JSON.stringify(info);
+    const out = document.createElement('pre');
+    out.id = 'probeOut';
+    out.style.cssText = 'position:fixed;left:-9999px';
+    out.textContent = '@@PROBE@@' + JSON.stringify(info) + '@@END@@';
+    document.body.appendChild(out);
+  }
+}
+</script>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t05" title="报文">报文</a> · <a href="Glossary.html#t17" title="Agent 循环">Agent 循环</a> · <a href="Glossary.html#t18" title="ReAct">ReAct</a> · <a href="Glossary.html#t19" title="函数调用">函数调用</a> · <a href="Glossary.html#t20" title="工具调用">工具调用</a> · <a href="Glossary.html#t21" title="工具结果">工具结果</a> · <a href="Glossary.html#t24" title="停机原因">停机原因</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</body>
+</html>

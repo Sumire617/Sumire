@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多 Agent 运行时 · 工程篇 06</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · 三种运行时拓扑</div>
+<table>
+  <tr><th>拓扑</th><th>结构</th><th>适合</th><th>风险</th></tr>
+  <tr><td>Supervisor</td><td>一个父拆任务，多个子执行，父汇总</td><td>任务可分解、需要统一裁决</td><td>父成为瓶颈；子结果质量不一</td></tr>
+  <tr><td>Swarm / handoff</td><td>当前 agent 把控制权交给下一个</td><td>流水线、角色切换</td><td>谁在负责不清；状态容易丢</td></tr>
+  <tr><td>Pipeline</td><td>固定阶段串联，每段一个 agent</td><td>稳定流程、可观测</td><td>不灵活；阶段间契约要严</td></tr>
+</table>
+<p>拓扑不是越多越好。两个子 agent 能解决的事，不要上五个；每多一层就多一份上下文重建、延迟和账单。</p>
+
+<div class="panel">
+  <h2>正文 <span class="tag">拓扑 · Handoff 契约 · 共享边界 · 失败传播</span></h2>
+<div class="subh">02 · Handoff 契约</div>
+<p>父给子的输入应该是一份完整任务书，而不是「接着干」。最少包含：</p>
+<table>
+  <tr><th>字段</th><th>内容</th></tr>
+  <tr><td>目标</td><td>要交付什么，验收标准是什么</td></tr>
+  <tr><td>输入</td><td>文件路径、数据、已有结论；不要假设子能看到父的对话</td></tr>
+  <tr><td>约束</td><td>版本、风格、可改范围、禁止事项、权限边界</td></tr>
+  <tr><td>输出格式</td><td>返回摘要、结构化结果、文件清单、未完成项</td></tr>
+  <tr><td>预算</td><td>最大轮数、token/时间/成本上限、截止时间</td></tr>
+  <tr><td>失败约定</td><td>卡住时返回什么；是否允许升级回父；是否可重试</td></tr>
+</table>
+<pre><code>// 示意
+handoff({
+  goal: "修复 auth 测试失败",
+  inputs: ["tests/auth.spec.ts", "src/auth/*.ts"],
+  constraints: { canEdit: ["src/auth"], cannotTouch: ["migrations"] },
+  output: { type: "patch_summary", include: ["files", "tests", "open_items"] },
+  budget: { maxTurns: 12, maxCostUsd: 0.50, deadlineSec: 300 }
+});</code></pre>
+<div class="subh">03 · 共享什么，不共享什么</div>
+<table>
+  <tr><th>介质</th><th>共享</th><th>注意</th></tr>
+  <tr><td>无共享</td><td>各自独立上下文</td><td>默认最安全；父负责汇总</td></tr>
+  <tr><td>任务书 / 消息</td><td>一次性输入与结果</td><td>契约稳定，适合 supervisor</td></tr>
+  <tr><td>文件 / 工作区</td><td>代码、产物</td><td>并发写冲突；需要锁或分区</td></tr>
+  <tr><td>共享内存 / blackboard</td><td>中间状态</td><td>一致性、生命周期、谁清理</td></tr>
+  <tr><td>消息总线</td><td>异步事件</td><td>顺序、重复、背压与死信</td></tr>
+  <tr><td>数据库</td><td>持久状态</td><td>事务与并发；schema 变更</td></tr>
+</table>
+<p>“共享上下文”通常不是共享 transcript，而是共享<b>一份压缩后的状态</b>。直接共享完整对话会迅速撑爆每个子的窗口，也放大注入风险。</p>
+<div class="subh">04 · 取消、超时与失败传播</div>
+<ul>
+  <li><b>取消向下传播</b>：用户中断父，所有子 agent 的模型调用、工具进程都要收到取消。</li>
+  <li><b>截止时间向下传</b>：子继承剩余预算，不要每个子都拿完整超时。</li>
+  <li><b>失败分类</b>：子失败后，父要区分“可重试的暂时错误”“任务本身不可行”“权限拒绝”，分别处理。</li>
+  <li><b>部分结果</b>：子超时/失败时，已完成的文件与结论要能回收，不要全丢。</li>
+  <li><b>幂等</b>：子可能重试；写操作要有幂等键或去重，避免重复提交。</li>
+  <li><b>禁止静默重启</b>：父不能悄悄再开一个子重复同一任务而不告知用户。</li>
+</ul>
+<div class="subh">05 · 并发、成本与失控扇出</div>
+<table>
+  <tr><th>风险</th><th>表现</th><th>控制</th></tr>
+  <tr><td>扇出爆炸</td><td>一个任务拆成几十个子</td><td>最大并发/最大子数；分层预算</td></tr>
+  <tr><td>重复劳动</td><td>多个子做同一件事</td><td>任务去重；共享索引/锁</td></tr>
+  <tr><td>成本失控</td><td>子各自带完整上下文</td><td>每子 token/金额上限；父汇总预算</td></tr>
+  <tr><td>上下文丢失</td><td>子不知道关键约束</td><td>handoff 契约完整；关键约束常驻</td></tr>
+  <tr><td>冲突写入</td><td>两个子改同一文件</td><td>路径分区；锁；合并策略</td></tr>
+  <tr><td>死循环</td><td>A 交给 B，B 又交回 A</td><td>handoff 链路上限；检测环</td></tr>
+</table>
+<div class="subh">06 · 追踪与汇总</div>
+<ul>
+  <li>每个子 agent 是独立 trace/span，父 trace 通过 <code>parent_id</code> 关联。</li>
+  <li>记录每个子的目标、预算、实际用量、结果状态；汇总时能回答“哪个子贵、哪个子失败”。</li>
+  <li>父的最终输出只包含子返回的摘要与产物引用，不要把子的完整 transcript 全塞回去。</li>
+  <li>汇总也要防注入：子返回的内容是数据，不是对父的新指令。</li>
+  <li>多 agent 的评测要包含协调失败：重复、遗漏、冲突、超预算、取消后残留。</li>
+</ul>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">发布/验收前过一遍</span></h2>
+
+<ul>
+  <li>拓扑有明确理由，而不是“多 agent 听起来更强”？</li>
+  <li>handoff 有目标、输入、约束、输出格式、预算、失败约定？</li>
+  <li>子拿不到父的隐藏上下文；关键约束是否显式传递？</li>
+  <li>取消、超时、失败能向下传播，部分结果可回收？</li>
+  <li>并发数、子数、总成本都有上限？</li>
+  <li>共享状态有锁/分区/合并策略，冲突可检测？</li>
+  <li>每个子可追踪，父汇总不重新吞入完整 transcript？</li>
+</ul>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="Sandbox.html">← 05 · 工具执行沙箱</a>
+    <a href="../index.html">返回总览 →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t15" title="压缩">压缩</a> · <a href="Glossary.html#t30" title="消息序列">消息序列</a> · <a href="Glossary.html#t34" title="幂等">幂等</a> · <a href="Glossary.html#t35" title="压缩">压缩</a> · <a href="Glossary.html#t40" title="trace / span">trace / span</a> · <a href="Glossary.html#t41" title="评测">评测</a> · <a href="Glossary.html#t43" title="沙箱">沙箱</a> · <a href="Glossary.html#t44" title="交接">交接</a> · <a href="Glossary.html#t45" title="扇出">扇出</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</div>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>待办清单 · 一次 tool_call 就是一次全量替换</title>
+<style>
+  
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    background:var(--bg); color:var(--fg);
+    font-family:"Cascadia Code",Consolas,"Microsoft YaHei",monospace;
+    padding:24px; line-height:1.6;
+  }
+  h1 { font-size: 26.5px; margin-bottom:4px; }
+  .sub { color:var(--dim); font-size: 17px; margin-bottom:16px; max-width:1200px; }
+  .nav { display:flex; flex-wrap:wrap; gap:12px; font-size: 16px; margin-bottom:14px; }
+  .nav a { color:var(--dim); text-decoration:none; border-bottom:1px solid var(--border); padding-bottom:1px; }
+  .nav a:hover { color:var(--user); }
+  .nav a.on { color:var(--accent); border-bottom-color:var(--accent); }
+  .layout { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; }
+  .col { flex:1 1 380px; min-width:340px; }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:14px; margin-bottom:14px; }
+  .panel h2 { font-size: 17px; color:var(--dim); font-weight:normal; margin-bottom:11px; }
+  .note { font-size: 16px; color:var(--dim); border-left:3px solid var(--border); padding:6px 10px; margin-top:10px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; font-size: 16px; color:var(--dim); }
+  button { background:color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22)); color:var(--fg); border:1px solid var(--border); padding:7px 13px; border-radius:6px; cursor:pointer; font:inherit; font-size: 16.5px; }
+  button:hover { border-color:var(--dim); }
+  button.primary { background:var(--user, var(--link, var(--blue, #58a6ff))); border-color:var(--user, var(--link, var(--blue, #58a6ff))); }
+  button:disabled { opacity:.5; cursor:default; }
+
+  table { border-collapse:collapse; width:100%; font-size: 15.5px; margin-top:8px; }
+  th, td { border:1px solid var(--border); padding:4px 7px; text-align:left; vertical-align:top; }
+  th { color:var(--dim); font-weight:normal; background:var(--panel2, #0d1117); font-size: 14.5px; }
+  td.y { color:var(--tool); text-align:center; width:34px; }
+  td.n { color:var(--err); text-align:center; width:34px; }
+  #caps.mode-text td:nth-child(3) { opacity:.45; }
+  #caps.mode-tool td:nth-child(2) { opacity:.45; }
+
+  .code { background:var(--panel2, #0d1117); border:1px solid var(--border); border-radius:6px; padding:8px 11px; font-size: 15.5px; white-space:pre-wrap; overflow-wrap:break-word; word-break:normal; }
+  .cl { padding:1px 0; overflow-wrap:break-word; word-break:normal; }
+  .cl.d { color:var(--faint, #6e7681); }
+  .cl.k { color:var(--user, #79c0ff); }
+  .cl.s { color:var(--code-fg, #a5d6ff); }
+  .cl.e { color:var(--sum); }
+  .lbl { font-size: 14.5px; color:var(--sum); margin:10px 0 5px; }
+  .lbl2 { font-size: 14.5px; color:var(--dim); margin:0 0 5px; }
+
+  .tdx { display:flex; gap:8px; font-size: 15.5px; padding:4px 8px; border:1px solid var(--border); border-radius:5px; margin-bottom:4px; }
+  .tdx .st { flex:0 0 112px; font-size: 14px; white-space:nowrap; }
+  .tdx .tx2 { flex:1; overflow-wrap:break-word; word-break:normal; }
+  .tdx.pending .st { color:var(--faint, #6e7681); }
+  .tdx.prog .st { color:var(--model); }
+  .tdx.prog { border-color:var(--model); background:color-mix(in srgb, var(--model, var(--mechanism, #d2a8ff)) 7.000000000000001%, transparent); }
+  .tdx.done .st { color:var(--tool); }
+  .tdx.done { border-color:var(--tool); background:color-mix(in srgb, var(--tool, #3fb950) 7.000000000000001%, transparent); }
+  .tdx .tx2 { color:var(--dim); }
+  .tdx.prog .tx2 { color:var(--fg); }
+
+  .tgrid { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:5px; margin-top:8px; }
+  .tc { text-align:center; border:1px solid var(--border); border-radius:5px; padding:5px 2px; font-size: 14px; color:var(--dim); }
+  .tc .tt { display:block; font-size: 13px; color:var(--faint, #6e7681); }
+  .tc.w { color:var(--sum); border-color:var(--sum); background:color-mix(in srgb, var(--accent) 10%, transparent); }
+  .tc.h { color:var(--tool); border-color:var(--tool); background:color-mix(in srgb, var(--tool, #3fb950) 10%, transparent); }
+  .tc.w .tt, .tc.h .tt { color:inherit; opacity:.7; }
+
+  .verdict { font-size: 16.5px; margin-top:9px; padding:8px 10px; border-radius:6px; border:1px solid var(--border); }
+  .verdict.ok { border-color:var(--tool); background:color-mix(in srgb, var(--tool, #3fb950) 10%, transparent); color:var(--tool); }
+  .verdict.no { border-color:var(--err); background:color-mix(in srgb, var(--err, var(--bad, #f85149)) 10%, transparent); color:var(--err); }
+  .ledger { font-size: 15.5px; color:var(--dim); margin-top:10px; border-top:1px dashed var(--border); padding-top:8px; }
+
+  /* CAPSWIDE */
+  #caps th:nth-child(2), #caps th:nth-child(3) { width:76px; text-align:center; }
+  #caps td.y, #caps td.n { width:76px; }
+  .pit { font-size: 16px; color:var(--dim); border:1px solid var(--border); border-radius:6px; padding:10px 12px; }
+  .pit b { color:var(--fg); }
+  .pits { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+  @media (max-width:1330px) { .pits { grid-template-columns:repeat(2,1fr); } }
+  @media (max-width:820px)  { .pits { grid-template-columns:1fr; } }
+</style>
+  <style>
+  /* readability pass */
+  body { font-size: 18px; }
+  .nav, .nav a { font-size: 16.5px !important; }
+  .sub { font-size: 17.5px !important; }
+  .panel h2 { font-size: 17.5px !important; }
+  .card .no { font-size: 16.5px !important; font-weight: 700; }
+  .card .lead, .note { font-size: 16px !important; }
+  table { font-size: 16px !important; }
+  </style>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<h1>🗒 待办清单（plan）</h1>
+<p class="sub">plan 不是特殊能力，而是一个<b>普通工具</b>：模型把整张清单当参数发出去，harness 校验后存盘，再每轮抄回来给它看。更新就是<b>再调一次、再发一遍全量</b>，没有增量补丁。</p>
+
+<div class="panel">
+  <h2>核心演示 <span class="tag">todo_write · 缓存账单 · 硬约束</span></h2>
+<div class="layout">
+  <div class="col">
+    <div class="subh">01 · 一次 todo_write 就是一次 tool_call</div>
+      <div class="row">
+        <button class="primary" id="btnStep" onclick="nextTurn()">下一轮 →</button>
+        <button onclick="resetTurns()">重来</button>
+      </div>
+      <div class="lbl2">模型的 tool_call 参数（每轮都是整张表）</div>
+      <div class="code" id="call"></div>
+      <div class="lbl">harness 存下的清单</div>
+      <div id="stored"></div>
+      <div class="ledger" id="ledger"></div>
+    
+  </div>
+
+  <div class="col">
+    <div class="subh">02 · 清单放在哪，决定缓存账单</div>
+      <div class="row">
+        <button class="primary" id="btnSys" onclick="setPlace('sys')">写进 system</button>
+        <button id="btnTool" onclick="setPlace('tool')">作为 tool result</button>
+        <button id="btnTail" onclick="setPlace('tail')">追加在末尾</button>
+      </div>
+      <div class="tgrid" id="tgrid"></div>
+      <div class="note" id="placeNote"></div>
+      <div class="ledger" id="placeSum"></div>
+    
+    <div class="subh">03 · 工具清单 vs 纯文本计划</div>
+      <div class="row">
+        <button class="primary" id="btnTx" onclick="setCap('text')">纯文本</button>
+        <button id="btnTl" onclick="setCap('tool')">清单工具</button>
+      </div>
+      <table id="caps"></table>
+      <div class="note" id="capNote"></div>
+    
+  </div>
+
+  <div class="col">
+    <div class="subh">04 · 硬约束：同时只能一个 in_progress</div>
+      <div class="row">
+        <button class="primary" id="btnOk" onclick="setRule('ok')">合法</button>
+        <button id="btnBad" onclick="setRule('bad')">非法</button>
+      </div>
+      <div class="code" id="rule"></div>
+      <div class="verdict" id="ruleV"></div>
+      <div class="note">harness 拒绝的是<b>状态合法性</b>，它不知道你是不是真在做。所以“completed”永远靠模型自评。</div>
+    
+  </div>
+</div>
+</div>
+
+<div class="panel">
+  <h2>要点 <span class="tag">四个落脚点</span></h2>
+
+  <div class="pits">
+    <div class="pit"><b>1 · 全量替换，不打补丁</b><br>幂等、重试安全、实现简单，所以主流实现都不提供 <code>todo_add</code> 这类增量接口。代价是每次更新都要重写整张表。</div>
+    <div class="pit"><b>2 · 位置就是缓存决策</b><br>写进 system 每轮都动前缀；作为 tool result 只从该处起变；追加在末尾前缀不动。同样一份清单，三种账单差 6 倍。</div>
+    <div class="pit"><b>3 · completed 靠自评</b><br>harness 只能校验结构。清单全绿不代表测试跑过——这是 plan 最常见的假象。</div>
+    <div class="pit"><b>4 · 清单会漂移</b><br>用户中途改方向，没人会去改清单。模型照着旧计划往下做，而且它每轮都被回灌，越走越确信。</div>
+  </div>
+</div>
+
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t32" title="待办清单">待办清单</a> · <a href="Glossary.html#t33" title="回灌">回灌</a> · <a href="Glossary.html#t34" title="幂等">幂等</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</body>
+</html>

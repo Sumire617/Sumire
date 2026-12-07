@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>可靠性、可观测性与评测 · 工程篇 03</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · 失败分类</div>
+<table>
+  <tr><th>层</th><th>典型失败</th><th>能否重试</th><th>处理</th></tr>
+  <tr><td>网络 / 厂商</td><td>429、5xx、连接超时、流中断</td><td>通常可以</td><td>退避 + jitter；尊重 Retry-After</td></tr>
+  <tr><td>模型输出</td><td>工具参数 JSON 不合法、缺字段</td><td>有限次</td><td>校验 + 带错误的修复请求</td></tr>
+  <tr><td>工具</td><td>命令失败、文件不存在、测试挂</td><td>看语义</td><td>把结果回灌给模型；不要盲目重跑写操作</td></tr>
+  <tr><td>策略</td><td>权限拒绝、审批超时</td><td>不应自动重试</td><td>告知用户；换路径或请求批准</td></tr>
+  <tr><td>任务</td><td>目标矛盾、信息不足</td><td>不应重试</td><td>停下来澄清；重试不会产生新信息</td></tr>
+</table>
+<div class="subh">02 · 重试与超时</div>
+<ul>
+  <li><b>只重试幂等操作</b>。GET、只读查询、纯计算可重试；写文件、发消息、下单需要幂等键或明确去重。</li>
+  <li><b>指数退避 + 随机 jitter</b>，设最大次数与总预算；不要固定 1 秒重试十次。</li>
+  <li><b>区分错误码</b>：429/5xx 可重试；400/401/403/422 通常不重试。408、409 视语义。</li>
+  <li><b>超时要分层</b>：连接、首字节、整次调用、整轮 agent。任何一层没有上限，都可能挂住整个会话。</li>
+  <li><b>取消要传播</b>：用户中断或超时后，子请求、工具进程、子 agent 都要收到取消信号。</li>
+</ul>
+<pre><code>// 示意
+for (attempt = 0; attempt &lt; max; attempt++) {
+  try { return await call(); }
+  catch (e) {
+    if (!isRetryable(e) || attempt === max - 1) throw e;
+    await sleep(base * 2 ** attempt + jitter());
+  }
+}</code></pre>
+<div class="subh">03 · 降级与熔断</div>
+<table>
+  <tr><th>手段</th><th>用途</th><th>代价</th></tr>
+  <tr><td>备用模型</td><td>主模型限流/故障时切换</td><td>行为不一致；工具格式可能不同</td></tr>
+  <tr><td>缓存结果</td><td>重复问题直接返回</td><td>可能过期；不适合强实时</td></tr>
+  <tr><td>只读降级</td><td>禁用写工具，先给建议</td><td>任务不完整</td></tr>
+  <tr><td>熔断</td><td>连续失败后暂时停止调用</td><td>恢复需要探测与半开状态</td></tr>
+  <tr><td>人工接管</td><td>高风险或连续失败</td><td>需要审批 UI 与上下文</td></tr>
+</table>
+<p>降级要显式告诉用户「现在处于降级模式」，不能静默换成更差的模型还假装正常。</p>
+
+<div class="panel">
+  <h2>正文 <span class="tag">失败分类 · 重试 · 熔断 · trace · 评测</span></h2>
+<div class="subh">04 · 可观测性：一条 trace 穿到底</div>
+<div class="flow">
+  <span class="node hot">用户 turn</span><span class="arrow">→</span>
+  <span class="node">模型请求 span</span><span class="arrow">→</span>
+  <span class="node">工具调用 span</span><span class="arrow">→</span>
+  <span class="node">审批 span</span><span class="arrow">→</span>
+  <span class="node">下一次模型请求</span>
+</div>
+<table>
+  <tr><th>记录</th><th>关键字段</th></tr>
+  <tr><td>模型调用</td><td>模型名、输入/输出 token、缓存命中、首 token 延迟、总延迟、finish reason、错误码</td></tr>
+  <tr><td>工具调用</td><td>工具名、参数摘要、结果大小、耗时、退出码、是否被截断</td></tr>
+  <tr><td>审批</td><td>裁决 allow/ask/deny、耗时、谁批准、策略版本</td></tr>
+  <tr><td>会话</td><td>轮数、压缩次数、总成本、重试次数、取消次数</td></tr>
+</table>
+<p>日志不要存完整密钥与隐私原文；用摘要、哈希、引用 ID。trace 的价值是能回答「这次贵在哪、慢在哪、错误在哪一层」，而不只是“报错了”。</p>
+<div class="subh">05 · 指标与告警</div>
+<table>
+  <tr><th>指标</th><th>用途</th></tr>
+  <tr><td>p50 / p95 延迟</td><td>区分“偶发慢”与“整体变慢”</td></tr>
+  <tr><td>每轮成本 / 每任务成本</td><td>发现上下文膨胀、重试过多、工具结果过大</td></tr>
+  <tr><td>缓存命中率</td><td>判断前缀是否稳定、压缩是否过于频繁</td></tr>
+  <tr><td>工具错误率 / 超时率</td><td>区分模型问题与工具/环境问题</td></tr>
+  <tr><td>重试率 / 429 比例</td><td>容量与配额是否不足</td></tr>
+  <tr><td>任务完成率 / 人工接管率</td><td>产品级质量，不只看单次请求</td></tr>
+</table>
+<div class="subh">06 · 评测：把行为变成回归</div>
+<p>Agent 评测不是“问几个问题看回答好不好”。要把任务、工具环境、验收条件固定下来，才能比较改动前后。</p>
+<ul>
+  <li><b>任务集</b>：成功路径、边界、失败路径、权限拒绝、长上下文、工具坏掉。</li>
+  <li><b>断言</b>：最终状态（文件内容、数据库、HTTP 状态）+ 过程约束（是否越权、是否重试、调用次数）。</li>
+  <li><b>golden trace</b>：保存一次可用的完整轨迹，重放比较；工具可 mock，模型调用可录制。</li>
+  <li><b>LLM-as-judge</b>：适合开放性质量评估，但要校准、抽样人工复核，不能当唯一门槛。</li>
+  <li><b>回归门</b>：改动工具 schema、prompt、模型、压缩策略后必须跑同一套任务。</li>
+</ul>
+<div class="callout bad">
+  <span class="tag">只测成功路径的后果</span>
+  上线后第一次 429、第一次工具超时、第一次权限拒绝，就会暴露没有设计的错误路径。失败用例和成功用例同样重要。
+</div>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">发布/验收前过一遍</span></h2>
+
+<ul>
+  <li>失败有分类，重试有幂等判断、最大次数与总预算？</li>
+  <li>连接/首字节/整次/整轮都有超时，取消能传播？</li>
+  <li>每条 trace 能串起模型、工具、审批与会话？</li>
+  <li>成本、延迟、缓存、工具错误率有指标与告警？</li>
+  <li>关键任务有固定任务集与断言，改 prompt/模型/工具后回归？</li>
+  <li>降级模式对用户可见，而不是静默变差？</li>
+</ul>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="MCP.html">← 02 · MCP 与工具协议</a>
+    <a href="Prompt-Structured.html">04 · Prompt 层级与结构化输出 →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t13" title="缓存写入 / 命中">缓存写入 / 命中</a> · <a href="Glossary.html#t15" title="压缩">压缩</a> · <a href="Glossary.html#t16" title="命中率">命中率</a> · <a href="Glossary.html#t20" title="工具调用">工具调用</a> · <a href="Glossary.html#t21" title="工具结果">工具结果</a> · <a href="Glossary.html#t33" title="回灌">回灌</a> · <a href="Glossary.html#t34" title="幂等">幂等</a> · <a href="Glossary.html#t35" title="压缩">压缩</a> · <a href="Glossary.html#t38" title="MCP">MCP</a> · <a href="Glossary.html#t40" title="trace / span">trace / span</a> · <a href="Glossary.html#t41" title="评测">评测</a> · <a href="Glossary.html#t42" title="结构化输出">结构化输出</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</div>
+</body>
+</html>

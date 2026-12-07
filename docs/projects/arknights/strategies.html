@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卫戍协议·规程｜策略一览</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="topnav">
+  <div class="brand"><span class="sys">S.W.E.E.P. // STRONGHOLD</span><b>卫戍协议·规程</b></div>
+  <ol>
+    <li><a href="index.html">模式与玩法</a></li>
+    <li><a href="pacts.html">盟约发育</a></li>
+    <li><a href="comp.html">阵容配置</a></li>
+    <li><a href="operators.html">干员图鉴</a></li>
+    <li><a class="active" href="strategies.html">策略一览</a></li>
+    <li><a href="bosses.html">假想敌</a></li>
+  </ol>
+</nav>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="sysline">S.W.E.E.P. REPORT // 策略报告</div>
+  <h1>策略（开局分队）一览</h1>
+  <p class="lede">开局选一个策略，决定初始生命值和整局的基础玩法。按用途分成四类查，每条都标了解锁条件。策略只能选一个——<b>经济型配利息流，找牌型配定向阵营，机制型看个人喜好</b>。</p>
+</header>
+
+<section id="st-econ">
+  <div class="sechead"><span class="no">A</span><h2>经济型——钱就是战力</h2></div>
+  <div class="tw"><table class="narrow">
+    <thead><tr><th>策略</th><th>指令</th><th>效果</th><th>解锁</th></tr></thead>
+    <tbody>
+      <tr><td><b>坎诺特</b></td><td>利滚利</td><td>每回合剩余资金可以继承，剩余至少 5 资金时每回合额外 +1——<b>利息流本体</b></td><td><span class="chip">消耗资金累计 100</span></td></tr>
+      <tr><td><b>小贾斯汀</b></td><td>私募基金</td><td>点击：随机获得 1-6 资金（冷却回合数 = 获得资金）</td><td><span class="chip">通关标准模拟</span></td></tr>
+      <tr><td><b>老鲤</b></td><td>得闲饮茶</td><td>第 1、2 回合资金暂存至第 3 回合发放；第 3 回合获得 2、4 阶随机干员各 1 名</td><td><span class="chip">通关任意模拟 2 次</span></td></tr>
+      <tr><td><b>琳琅诗怀雅</b></td><td>最佳品味</td><td>点击：随机获得调度中心内 1 名干员（累计消耗 120 升级为 2 名）</td><td><span class="chip">消耗资金累计 60/1000</span></td></tr>
+      <tr><td><b>天空盒</b></td><td>内部货源</td><td>点击：下一件购买的装备价格 -1（最多减至 0）</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>奥达</b></td><td>全力熔铸</td><td>第 3/6/9/12/14 回合进入休整期时获得 1 件当前商店等级的随机装备</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>巫恋</b></td><td>替身娃娃</td><td>每回合首次出售初始干员时，改为与调度中心随机 1 名干员交换——变相白嫖卡</td><td><span class="chip">累计出售 50 名干员</span></td></tr>
+      <tr><td><b>鸭爵</b></td><td>神秘顾客</td><td>第 5 回合起部分敌人替换为鸭爵/高普尼克/流泪小子/圆仔，击倒获得 1 资金</td><td><span class="chip">消耗资金累计 200</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="st-find">
+  <div class="sechead"><span class="no">B</span><h2>定向找牌型——为盟约服务</h2></div>
+  <div class="tw"><table class="narrow">
+    <thead><tr><th>策略</th><th>指令</th><th>效果</th><th>解锁</th></tr></thead>
+    <tbody>
+      <tr><td><b>杜遥夜</b></td><td>广交豪杰</td><td>点击：刷新调度中心，优先刷出 1 名炎干员（每回合 2 次）</td><td><span class="chip">结算阵容含 6 炎</span></td></tr>
+      <tr><td><b>望</b></td><td>黑白相易</td><td>拖拽：移除 1 名干员，获得 1 名不高于其等阶的炎干员；6 炎改为召唤炎佑，9 炎双炎佑</td><td><span class="chip">累计获得 50 名炎干员</span></td></tr>
+      <tr><td><b>贾维</b></td><td>团伙行动</td><td>每回合主动刷新 4 次后获得 1 名叙拉古干员（至多 1 次/回合）——配安洁莉娜特质绝配</td><td><span class="chip">结算阵容含 6 叙拉古</span></td></tr>
+      <tr><td><b>裁度</b></td><td>量体裁衣</td><td>被动：每回合首次刷新后 +1 资金；6 叙效果替换为每次攻击 65% 概率附加随机异常（(1.5+0.003×层) 秒），敌人 2 种以上异常时每秒受 (1400+12×层) 真伤</td><td><span class="chip">累计获得 50 名叙拉古</span></td></tr>
+      <tr><td><b>车尔尼</b></td><td>流动乐章</td><td>点击：获得 1 名莱塔尼亚干员，每次使用后消耗资金永久 +1</td><td><span class="chip">结算阵容含 6 莱塔尼亚</span></td></tr>
+      <tr><td><b>怒潮凛冬</b></td><td>无惧风雪</td><td>点击：获得 1 名乌萨斯干员；每次购买乌干员时消耗 -1，使用后重置</td><td><span class="chip">结算阵容含 6 乌萨斯</span></td></tr>
+      <tr><td><b>引星棘刺</b></td><td>出航时刻</td><td>拖拽：调度中心内干员替换为不高于其等阶的伊比利亚干员（每回合 2 次；12-02 起取消伊盟约激活人数前提）</td><td><span class="chip">结算阵容含 6 伊比利亚</span></td></tr>
+      <tr><td><b>歌蕾蒂娅</b></td><td>猎人战法</td><td>点击：获得 1 名阿戈尔干员；6 阿时改为前 3 名阿被击倒时从整备区召唤补位</td><td><span class="chip">阿累计 200 层</span></td></tr>
+      <tr><td><b>克莱门莎</b></td><td>崇高牺牲</td><td>被动：阿干员被击倒时，按其等阶为阿戈尔盟约叠层——阿戈尔正式引擎之一</td><td><span class="chip">结算阵容含 5 阿戈尔</span></td></tr>
+      <tr><td><b>焰尾</b></td><td>骑士团长</td><td>点击：获得 1 名卡西米尔干员（消耗每回合 -2 重置）；6 卡改为阻挡真伤晕眩</td><td><span class="chip">累计获得 50 名卡西米尔</span></td></tr>
+      <tr><td><b>玛恩纳</b></td><td>业务指标</td><td>被动：每购买 1 名卡干员，下回合开始 +1 资金（每回合至多 3）</td><td><span class="chip">结算阵容含 6 卡西米尔</span></td></tr>
+      <tr><td><b>耶拉</b></td><td>不融信念</td><td>第 4/7/10/13 回合获得 1 名谢拉格干员「耶拉」；6 谢改为战斗开始召唤可自主行动的「不眠雪山」，攻防随谢拉格层数提升（基础 33000 生命 / 1500 攻 / 阻挡 5，技力 14）</td><td><span class="chip">累计获得 50 名谢拉格</span></td></tr>
+      <tr><td><b>休露丝</b></td><td>雪域礼赠</td><td>被动：每回合首次购买的谢干员消耗为 1 资金</td><td><span class="chip">结算阵容含 6 谢拉格</span></td></tr>
+      <tr><td><b>佩佩</b></td><td>博学多通</td><td>被动：商店升至 2/4/6 级后，获得优先出现萨干员的特殊刷新</td><td><span class="chip">结算阵容含 6 萨尔贡</span></td></tr>
+      <tr><td><b>娜仁图亚</b></td><td>沙洲梦魇</td><td>被动：获得 3 名萨干员后升本消耗 -3（每级至多 1 次）；6 萨改为开技能加攻</td><td><span class="chip">累计获得 50 名萨尔贡</span></td></tr>
+      <tr><td><b>洛洛</b></td><td>自发制造</td><td>被动：每购买 3 名维干员获得 1 件随机装备；6 维改为技能开启后周围 8 格共享装备效果</td><td><span class="chip">维累计 200 层</span></td></tr>
+      <tr><td><b>哈洛德</b></td><td>人才盲盒</td><td>被动：第 4 回合起每 2 回合获得 1 名维干员</td><td><span class="chip">结算阵容含 6 维多利亚</span></td></tr>
+      <tr><td><b>杰西卡</b></td><td>集结指示</td><td>第 4/7/10/13 回合获得寻呼模块：出现至多 3 名拥有该干员第一盟约的干员，免费取 1</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>雅拉</b></td><td>人才锁定</td><td>点击：刷新必含 1 名高一阶干员（每回合 3 次）</td><td><span class="chip">累计刷新 100 次</span></td></tr>
+      <tr><td><b>渡桥</b></td><td>专享情报</td><td>点击：特殊刷新，优先出现已部署在场上的干员（每局限 1 次）</td><td><span class="chip">累计刷新 200 次</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="st-stack">
+  <div class="sechead"><span class="no">C</span><h2>叠层辅助与通用强化</h2></div>
+  <div class="tw"><table class="narrow">
+    <thead><tr><th>策略</th><th>指令</th><th>效果</th><th>解锁</th></tr></thead>
+    <tbody>
+      <tr><td><b>但书</b></td><td>条文修正</td><td>拖拽：选 1 名干员，其已激活的所有盟约 +9 层（冷却 3 回合）</td><td><span class="chip">第 4 回合解锁</span></td></tr>
+      <tr><td><b>华法琳</b></td><td>重点监护</td><td>战斗开始时，场上每个不同等阶的 1 名随机干员所属已激活盟约 +1（3/5 级商店时额外 +1）</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>苏苏洛</b></td><td>强制休整</td><td>拖拽：使 1 名干员的「休整期结束时」特质本回合额外触发一次</td><td><span class="chip">通关绝境模拟</span></td></tr>
+      <tr><td><b>铃兰</b></td><td>御守之力</td><td>拖拽：触发 1 名干员的「获得时」类特质</td><td><span class="chip">通关绝境模拟</span></td></tr>
+      <tr><td><b>三船光平</b></td><td>东之极道</td><td>拖拽：出售 1 名干员，并为所有已激活盟约叠加等同其等阶的层数</td><td><span class="chip">累计出售 100 名干员</span></td></tr>
+      <tr><td><b>阿米娅</b></td><td>众志合一</td><td>被动：场上存在 3/4/5 种以上激活盟约时，全体攻/生命 +20%/30%/40%——散修之友</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>陈</b></td><td>以己之长</td><td>被动：所有干员伤害变为弱点伤害；精锐干员额外攻 +16%、攻速 +16</td><td><span class="chip">通关任意模拟 1 次</span></td></tr>
+      <tr><td><b>复奏</b></td><td>二重奏</td><td>被动：每回合首次晋升精锐干员时，获得 1 次额外的晋升奖励；初始生命值 18（12-02 下调）——当前热门</td><td><span class="chip">结算阵容含 2 名奇迹干员</span></td></tr>
+      <tr><td><b>伊奥莱塔·罗素</b></td><td>统御号令</td><td>被动：战斗开始时每有 1 名精锐干员，精锐攻/生命 +10%</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>大嘴莫布</b></td><td>全场聚焦</td><td>拖拽：使 1 名干员下次战斗变为精锐干员，持续至战斗结束</td><td><span class="chip">第 4 回合解锁</span></td></tr>
+      <tr><td><b>缪尔赛思</b></td><td>至纯凝结</td><td>拖拽：立即使 1 名干员晋升精锐（每局限 1 次）</td><td><span class="chip">通关任意模拟 8 次</span></td></tr>
+      <tr><td><b>卡莱莎</b></td><td>食腐之蝶</td><td>被动：干员被击倒时，场上剩余单位攻击力 +20%（最大 +200%，持续至被击倒或战斗结束）</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>坚雷</b></td><td>正直教官</td><td>拖拽：使 1 名干员下场战斗的叠层上限提升，数量 = 当前回合数</td><td><span class="chip">结算阵容含 3 名助力干员</span></td></tr>
+      <tr><td><b>桑葚</b></td><td>药枚实验</td><td>拖拽：使 1 名干员下次战斗开始时，攻击有 20% 概率获得 1 层护盾（第 7 回合升级）</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>夕（策略）</b></td><td>幻画为真</td><td>拖拽：复制 1 名我方干员，包括精锐状态和携带的装备（每局限 1 次）</td><td><span class="chip hot">初始解锁</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="st-mech">
+  <div class="sechead"><span class="no">D</span><h2>特殊机制型</h2></div>
+  <div class="tw"><table class="narrow">
+    <thead><tr><th>策略</th><th>指令</th><th>效果</th><th>解锁</th></tr></thead>
+    <tbody>
+      <tr><td><b>变形者集群</b></td><td>变形同构</td><td>被动：每 5 回合获得 1 件「变形同构体」——装备者视为特定盟约成员；维多利亚/卡西米尔最强分队</td><td><span class="chip">通关任意模拟 10 次</span></td></tr>
+      <tr><td><b>Pith</b></td><td>优等生</td><td>第 1 回合获得可造成神经/灼燃/凋亡损伤的特殊干员，属于调和盟约（激活人数 +1）——阿戈尔最优解、元素保姆</td><td><span class="chip">结算阵容含调和干员</span></td></tr>
+      <tr><td><b>森蚺</b></td><td>暴躁铁皮</td><td>第 1 回合获得可装备 4 件装备的特殊干员「暴躁铁皮」</td><td><span class="chip">通关任意模拟 5 次</span></td></tr>
+      <tr><td><b>百炼嘉维尔</b></td><td>意志鼓舞</td><td>拖拽：选 1 名干员，下次战斗开始立即击倒并复活，并获得额外 2 次复活次数——配不屈/砾</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>大帝</b></td><td>加急调派</td><td>被动：我方干员每次部署后，自身本场战斗再部署时间 -50%——卡西米尔循环发动机</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>风丸</b></td><td>纸片替身</td><td>拖拽：使调度中心内 1 名干员变为同阶随机干员（每回合 2 次）</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>昆图斯</b></td><td>不稳定要素</td><td>拖拽：使 1 名干员升为更高一阶的随机干员（最高 6 阶）</td><td><span class="chip">第 4 回合 + 通关险境</span></td></tr>
+      <tr><td><b>Misery</b></td><td>消解空间</td><td>拖拽：使 1 名干员在下场战斗首次受伤时击倒伤害来源，并召唤整备区最右侧干员</td><td><span class="chip">通关任意模拟 8 次</span></td></tr>
+      <tr><td><b>寻宝人</b></td><td>宝藏探机</td><td>拖拽：部署 1 个「模拟宝藏」，被触碰消失，战斗结束时存在则 +1 资金（冷却 3 回合）</td><td><span class="chip">通关任意模拟 5 次</span></td></tr>
+      <tr><td><b>妮芙（策略）</b></td><td>溃心领域</td><td>拖拽：标记地块，战斗开始后首次经过的敌人恐惧 3 秒（每回合 1 次；4/8/12 回合升级）</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>Mechanist</b></td><td>精巧设计</td><td>被动：每回合首次装备合成进阶时出现 3 件装备免费取 1；点击：刷新 1 件新装备替换（每回合 2 次）</td><td><span class="chip">累计获得 50 件装备</span></td></tr>
+      <tr><td><b>布丁</b></td><td>电气化！</td><td>拖拽：销毁调度中心 1 件装备，下次战斗开始全场有空栏位的干员暂获该装备</td><td><span class="chip">累计获得 100 件装备</span></td></tr>
+      <tr><td><b>拜松</b></td><td>打包速递</td><td>点击：获得调度中心当前所有干员；每回合休整期结束时消耗 -1 并重置</td><td><span class="chip">累计升本 30 次</span></td></tr>
+      <tr><td><b>Touch</b></td><td>外勤医疗</td><td>被动：全场出现 1 名预备医疗干员；场上至少 2 名精锐时替换为正式干员</td><td><span class="chip">通关任意模拟 3 次</span></td></tr>
+      <tr><td><b>芬</b></td><td>协力共进</td><td>第 8/10/12/14 回合获得信标：销毁携带干员，免费获得 1 名同阶干员，原干员传给队友</td><td><span class="chip">通关任意模拟 3 次</span></td></tr>
+      <tr><td><b>歌利亚</b></td><td>坚不可摧</td><td>被动：初始目标生命值为 40 点——前期容错最高</td><td><span class="chip hot">初始解锁</span></td></tr>
+      <tr><td><b>信仰搅拌机</b></td><td>献身护卫</td><td>点击：自身目标生命降至与场上最低玩家相同并获得等额资金（至多 10），休整期结束时为其回复</td><td><span class="chip">联合模拟 5 次</span></td></tr>
+      <tr><td><b>追随者们</b></td><td>好多委托！</td><td>被动：每次进入休整期时，从 2 个随机指令中选 1 个替换当前指令</td><td><span class="chip">联合模拟 10 次</span></td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><b>怎么选</b>：没有明确阵容倾向 → 阿米娅（散修）/复奏（精锐流）；玩利息流 → 坎诺特；玩定向阵营 → 对应找牌策略（贾维/杜遥夜/车尔尼/怒潮凛冬…）；玩维/卡 → 变形者；玩阿戈尔 → Pith。策略一局只能选一个，选完就锁——按这局想玩的盟约倒推。</div>
+</section>
+
+<footer>数据源：PRTS 盟约记录「S.W.E.E.P.策略报告」+ 2026-12-02「调整 1.0.1」（2026-12-03 核对）。括号内消耗为指令使用代价（资金/次数），「拖拽/点击」为使用方式。</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工具执行沙箱 · 工程篇 05</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · 威胁模型</div>
+<table>
+  <tr><th>输入</th><th>可能做什么</th></tr>
+  <tr><td>模型生成的 shell 命令</td><td>读密钥、删目录、下载执行、反弹连接、fork 炸弹</td></tr>
+  <tr><td>模型生成的代码</td><td>导入任意库、访问网络、写文件、启动子进程</td></tr>
+  <tr><td>仓库里的脚本/配置</td><td>构建时执行、读取环境变量、供应链投毒</td></tr>
+  <tr><td>MCP server</td><td>以宿主权限访问文件/网络；第三方 server 不可信</td></tr>
+  <tr><td>工具返回内容</td><td>提示注入，诱导下一步执行危险动作</td></tr>
+</table>
+<div class="subh">02 · 隔离阶梯</div>
+<table>
+  <tr><th>层</th><th>隔离什么</th><th>代价</th><th>适合</th></tr>
+  <tr><td>进程 + 资源限制</td><td>用户/组、cwd、ulimit、超时</td><td>低；同内核共享</td><td>可信工具、简单命令</td></tr>
+  <tr><td>容器</td><td>文件系统、网络、命名空间、cgroups</td><td>中；需镜像与运行时</td><td>大多数代码执行/测试</td></tr>
+  <tr><td>微虚机 / 独立 VM</td><td>更强内核隔离</td><td>高；启动与运维成本</td><td>不可信代码、多租户</td></tr>
+  <tr><td>纯函数 / 解释器内</td><td>只暴露白名单 API</td><td>低；能力有限</td><td>计算、格式转换</td></tr>
+</table>
+<p>本地 agent 常把「进程 + 路径白名单 + 审批」当第一层；执行任意代码时应升级到容器或微虚机，而不是只做字符串检查。</p>
+
+<div class="panel">
+  <h2>正文 <span class="tag">威胁模型 · 隔离阶梯 · 执行流水线 · 攻击面</span></h2>
+<div class="subh">03 · 一次执行流水线</div>
+<div class="flow">
+  <span class="node">解析工具调用</span><span class="arrow">→</span>
+  <span class="node">schema/参数校验</span><span class="arrow">→</span>
+  <span class="node hot">策略与审批</span><span class="arrow">→</span>
+  <span class="node">沙箱启动</span><span class="arrow">→</span>
+  <span class="node">执行 + 超时</span><span class="arrow">→</span>
+  <span class="node">截断结果</span><span class="arrow">→</span>
+  <span class="node">清理 + 审计</span>
+</div>
+<ol>
+  <li>参数校验：路径、URL、命令、参数类型；拒绝空/超长/控制字符。</li>
+  <li>策略：允许的命令白名单、可写路径、网络出站、是否需要人工批准。</li>
+  <li>启动：最小环境变量，清空无关密钥；只挂载必要目录；只读优先。</li>
+  <li>执行：硬超时、CPU/内存上限、进程数上限；捕获 stdout/stderr，限制大小。</li>
+  <li>清理：终止子进程、删除临时目录、释放端口；记录审计事件。</li>
+</ol>
+<div class="subh">04 · 权限矩阵示例</div>
+<table>
+  <tr><th>能力</th><th>默认</th><th>审批后</th><th>说明</th></tr>
+  <tr><td>读项目目录</td><td>允许</td><td>—</td><td>只读挂载，拒绝符号链接越界</td></tr>
+  <tr><td>写项目目录</td><td>询问</td><td>允许</td><td>限制在 workspace 内；保留备份/版本</td></tr>
+  <tr><td>读用户主目录</td><td>拒绝</td><td>逐次批准</td><td>密钥、浏览器数据、私密文件</td></tr>
+  <tr><td>网络访问</td><td>拒绝</td><td>域名白名单</td><td>防止数据外传与下载执行</td></tr>
+  <tr><td>安装依赖</td><td>询问</td><td>允许</td><td>锁定版本；审计脚本；供应链风险</td></tr>
+  <tr><td>删除文件</td><td>拒绝 / 询问</td><td>允许</td><td>移到回收区比直接删更安全</td></tr>
+</table>
+<div class="subh">05 · 容易漏掉的攻击面</div>
+<ul>
+  <li><b>路径规范化</b>：<code>..</code>、符号链接、Windows 短名/大小写、UNC 路径；规范化后再比较，且用真实路径。</li>
+  <li><b>环境变量</b>：不要把 API key、token 带进子进程；需要时注入最小集合。</li>
+  <li><b>网络</b>：DNS、代理、内网地址、云元数据端点（169.254.169.254）都要限制。</li>
+  <li><b>子进程</b>：命令可能 fork 子进程逃避超时；用进程组/cgroup 整体终止。</li>
+  <li><b>输出</b>：把巨大输出直接回灌会撑爆上下文；截断并标注“被截断”。</li>
+  <li><b>持久化</b>：沙箱内写的文件、安装的包可能影响下一次执行；明确是否共享工作区。</li>
+  <li><b>MCP server</b>：远程/第三方 server 也是执行者，不能默认信任。</li>
+</ul>
+<div class="subh">06 · 并行工具调用</div>
+<ul>
+  <li>只读操作可并行；写同一路径的操作需要锁或串行化。</li>
+  <li>每个调用独立沙箱/工作目录，避免互相污染；需要共享时用显式合并。</li>
+  <li>并行度与总资源上限要设；否则模型一次发十个工具就能打满机器。</li>
+  <li>部分失败要有结果：成功/失败/取消分别回灌，不要只返回第一个错误。</li>
+</ul>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">发布/验收前过一遍</span></h2>
+
+<ul>
+  <li>执行任意代码时是否真的隔离，而不只是路径检查？</li>
+  <li>文件系统只挂载必要目录，默认只读？</li>
+  <li>网络默认拒绝，出站有域名/端口白名单？</li>
+  <li>超时、内存、CPU、进程数都有硬上限，子进程组能整体终止？</li>
+  <li>环境变量最小化，密钥不进入沙箱？</li>
+  <li>执行结束清理临时目录、进程与端口，并留下审计记录？</li>
+</ul>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="Prompt-Structured.html">← 04 · Prompt 层级与结构化输出</a>
+    <a href="Multi-Agent.html">06 · 多 Agent 运行时 →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t20" title="工具调用">工具调用</a> · <a href="Glossary.html#t22" title="宿主">宿主</a> · <a href="Glossary.html#t26" title="越界">越界</a> · <a href="Glossary.html#t27" title="提示注入">提示注入</a> · <a href="Glossary.html#t33" title="回灌">回灌</a> · <a href="Glossary.html#t38" title="MCP">MCP</a> · <a href="Glossary.html#t42" title="结构化输出">结构化输出</a> · <a href="Glossary.html#t43" title="沙箱">沙箱</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</div>
+</body>
+</html>

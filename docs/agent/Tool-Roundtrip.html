@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一次工具往返 · 模型只吐 token，宿主才执行</title>
+<style>
+  
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    background:var(--bg); color:var(--fg);
+    font-family:"Cascadia Code",Consolas,"Microsoft YaHei",monospace;
+    padding:24px; line-height:1.6;
+  }
+  h1 { font-size: 26.5px; margin-bottom:4px; }
+  .sub { color:var(--dim); font-size: 17px; margin-bottom:16px; max-width:1180px; }
+  .nav { display:flex; flex-wrap:wrap; gap:14px; font-size: 16px; margin-bottom:14px; }
+  .nav a { color:var(--dim); text-decoration:none; border-bottom:1px solid var(--border); padding-bottom:1px; }
+  .nav a:hover { color:var(--user); }
+  .nav a.on { color:var(--accent); border-bottom-color:var(--accent); }
+  .layout { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; }
+  .col { flex:1 1 380px; min-width:340px; }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:14px; margin-bottom:14px; }
+  .panel h2 { font-size: 17px; color:var(--dim); font-weight:normal; margin-bottom:11px; }
+  .note { font-size: 16px; color:var(--dim); border-left:3px solid var(--border); padding:6px 10px; margin-top:10px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; font-size: 16px; color:var(--dim); }
+  select { background:var(--panel2, #0d1117); color:var(--fg); border:1px solid var(--border); border-radius:5px; padding:3px 6px; font:inherit; font-size: 16px; }
+  button { background:color-mix(in srgb, var(--fg, var(--fg, #e6edf3)) 10%, var(--panel, #161b22)); color:var(--fg); border:1px solid var(--border); padding:7px 13px; border-radius:6px; cursor:pointer; font:inherit; font-size: 16.5px; }
+  button:hover { border-color:var(--dim); }
+  button.primary { background:var(--user, var(--link, var(--blue, #58a6ff))); border-color:var(--user, var(--link, var(--blue, #58a6ff))); }
+  button.primary:hover { background:var(--user, var(--link, var(--blue, #58a6ff))); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  label.chk { display:flex; gap:6px; align-items:center; cursor:pointer; }
+  label.chk input { accent-color:var(--accent); }
+
+  .frame { background:var(--panel2, #0d1117); border:1px solid var(--border); border-radius:6px; padding:6px 9px; margin-bottom:6px;
+           font-size: 14.5px; white-space:pre-wrap; overflow-wrap:break-word; word-break:normal; animation:pop .18s ease-out; }
+  .frame .p { color:var(--faint, #6e7681); }
+  .frame.end { border-color:var(--tool); }
+  @keyframes pop { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:none} }
+  .log { max-height:430px; overflow-y:auto; padding-right:2px; }
+
+  table { border-collapse:collapse; width:100%; font-size: 15.5px; }
+  th, td { border:1px solid var(--border); padding:4px 7px; text-align:left; vertical-align:top; }
+  th { color:var(--dim); font-weight:normal; background:var(--panel2, #0d1117); font-size: 14.5px; }
+  td.num { text-align:right; white-space:nowrap; color:var(--dim); }
+  td.k { white-space:nowrap; color:var(--user, #79c0ff); font-size: 14.5px; }
+  td.args { color:var(--code-fg, #a5d6ff); overflow-wrap:break-word; word-break:normal; }
+  .stc { font-size: 14px; padding:1px 7px; border-radius:10px; border:1px solid var(--border); white-space:nowrap; display:inline-block; }
+  .stc.wait { color:var(--accent); border-color:var(--accent); }
+  .stc.ok { color:var(--tool); border-color:var(--tool); }
+  .stc.bad { color:var(--err); border-color:var(--err); }
+
+  .errbox { border:1px solid var(--err); background:color-mix(in srgb, var(--err, var(--bad, #f85149)) 10%, transparent); border-radius:6px;
+            padding:8px 10px; font-size: 15.5px; color:var(--err); margin-top:8px; white-space:pre-wrap; }
+  .errbox.ok { border-color:var(--tool); background:color-mix(in srgb, var(--tool, #3fb950) 10%, transparent); color:var(--tool); }
+  .errbox.idle { border-color:var(--border); background:var(--panel2, #0d1117); color:var(--dim); }
+
+  .step { display:flex; gap:8px; font-size: 15.5px; margin-bottom:9px; align-items:flex-start;
+          opacity:0; animation:pop .2s ease-out forwards; }
+  .step .n { color:var(--dim); flex:0 0 18px; text-align:right; }
+  .step .b { flex:1; word-break:break-word; }
+  .step .dim { color:var(--dim); }
+  .step.done .n { color:var(--tool); }
+  pre.json { background:var(--panel2, #0d1117); border:1px solid var(--border); border-radius:6px; padding:10px;
+             font-size: 14.5px; overflow-x:auto; margin-top:8px; line-height:1.5; }
+  .reqs { display:flex; gap:8px; flex-wrap:wrap; font-size: 14.5px; margin-bottom:11px; }
+  .req { border:1px solid var(--border); border-radius:6px; padding:4px 9px; color:var(--dim); }
+  .req.on { border-color:var(--accent); color:var(--accent); }
+  .req.ok { border-color:var(--tool); color:var(--tool); }
+  .final { margin-top:10px; font-size: 16.5px; }
+  .final .ans { color:var(--tool); }
+  .pit { font-size: 16px; color:var(--dim); border:1px solid var(--border); border-radius:6px; padding:10px 12px; margin-bottom:8px; }
+  .pit b { color:var(--fg); }
+  .pits { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:8px; }
+</style>
+  <style>
+  /* readability pass */
+  body { font-size: 18px; }
+  .nav, .nav a { font-size: 16.5px !important; }
+  .sub { font-size: 17.5px !important; }
+  .panel h2 { font-size: 17.5px !important; }
+  .card .no { font-size: 16.5px !important; font-weight: 700; }
+  .card .lead, .note { font-size: 16px !important; }
+  table { font-size: 16px !important; }
+  </style>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<h1>🔧 一次工具往返 —— 模型只吐 token，宿主才执行</h1>
+<p class="sub">模型不会发请求，也不会执行代码。它只吐 token，包括 <b>tool_calls</b> 这段 JSON 参数——而且是一个 token 一个 token 吐的。真正去调工具的是宿主（harness）。所以「一次用户提问」在厂商那边往往是 <b>两次以上的 HTTP 请求</b>：第一次拿到工具参数，本地执行完，再带着结果发第二次。</p>
+
+<div class="panel">
+  <h2>核心演示 <span class="tag">原始帧 → 组装缓冲 → parse → 回传，一轮全程联动</span></h2>
+  <div class="row">
+    <label class="chk">报文
+      <select id="prov" onchange="reset()">
+        <option value="openai" selected>OpenAI</option>
+        <option value="anthropic">Anthropic</option>
+        <option value="gemini">Gemini</option>
+        <option value="volc">火山 · DeepSeek（兼容 OpenAI）</option>
+      </select>
+    </label>
+    <label class="chk"><input type="checkbox" id="multi" onchange="reset()"> 并行（同一回合 2 个工具）</label>
+  </div>
+  <div class="row">
+    <button class="primary" id="btnPlay" onclick="play()">▶ 播放这一轮</button>
+    <button id="btnParse" onclick="tryParse()" disabled>⏱ 现在就 parse</button>
+    <button onclick="reset()">↺ 重置</button>
+  </div>
+  <div class="note" id="hint">点「播放」。趁参数还没吐完，点「现在就 parse」——它一定会失败。</div>
+
+  <div class="layout" style="margin-top:14px">
+    <div class="col">
+      <div class="subh">01 · 厂商 → 宿主：原始帧</div>
+      <div class="log" id="log"><div class="frame" style="color:var(--faint, #6e7681)">（还没开始）</div></div>
+      <div class="note">这些是网络到达你手上的<b>完整帧</b>。宿主负责把它们拼起来，模型那边只管吐。</div>
+    </div>
+    <div class="col">
+      <div class="subh">02 · 宿主的组装缓冲</div>
+      <table>
+        <thead><tr><th>index</th><th>id</th><th>name</th><th>arguments（拼接中）</th><th>状态</th></tr></thead>
+        <tbody id="calls"><tr><td colspan="5" style="color:var(--faint, #6e7681)">（空）</td></tr></tbody>
+      </table>
+      <div class="note" id="asminfo">id 与 name 只在这一组的<b>第一帧</b>出现；之后的帧只带 arguments 的碎片。</div>
+      <div class="subh">parse 结果</div>
+      <div class="errbox idle" id="pbox">还没试过。参数是字符串，拼完才能 parse。</div>
+    </div>
+    <div class="col">
+      <div class="subh">03 · 宿主：校验 → 执行 → 回传</div>
+      <div class="reqs" id="reqs">
+        <span class="req" id="r1">请求 #1 · 拿工具参数</span>
+        <span class="req" id="r2">请求 #2 · 拿最终回答</span>
+      </div>
+      <div id="steps"></div>
+      <div class="final" id="fin"></div>
+      <div class="subh">下一次请求发出去的样子</div>
+      <pre class="json" id="msgs">（还没到这一步）</pre>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>要点 <span class="tag">五个坑</span></h2>
+  <div class="pits">
+    <div class="pit"><b>1 · id 和 name 只来一次</b><br>只在某个 index 的<b>第一帧</b>出现，之后全是 <code>arguments</code> 碎片。丢了 name 就永远不知道要调哪个函数，只能报错重来。</div>
+    <div class="pit"><b>2 · 并行调用只能靠 index 归组</b><br>两路参数是<b>交错到达</b>的（0 的碎片、1 的碎片、0 的碎片…）。按“到达顺序”无脑拼，拼出来的 JSON 一定是坏的。</div>
+    <div class="pit"><b>3 · finish_reason 才是安全解析信号</b><br>“最后一帧”“流关了”“TCP 断开了”都不算。<code>finish_reason:"tool_calls"</code> / <code>stop_reason:"tool_use"</code> 才算“参数吐完了”。</div>
+    <div class="pit"><b>4 · 错误也要当成 result 回传</b><br>工具报错 / 超时 / 被权限拒，都要包成一条 <code>role:"tool"</code> 的文本回给模型（如 <code>Error: permission denied</code>），而不是抛异常把循环炸掉。</div>
+    <div class="pit"><b>5 · 一次往返 = 两次请求</b><br>而且第二次要把全部历史重发一遍。5 里“5 次工具 = 6 次请求”就是这个意思；缓存命中后，第二次只为新 token 付钱。</div>
+  </div>
+</div>
+
+<style>
+  .subh{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--accent);margin:14px 0 8px}
+  .panel .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
+  .panel .chk{color:var(--dim);font-size:13px;display:flex;align-items:center;gap:6px}
+</style>
+<script>
+/* ---------- 状态 ---------- */
+let prov = 'openai', multi = false;
+let calls = [], frames = [], fi = 0, timer = null;
+let playing = false, finished = false, curReq = 0;
+const RES = [{ temp:25, cond:'晴' }, { temp:27, cond:'多云' }];
+
+timer = null;
+const DELAY = 340;
+
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function F(data, ev){ return { ev:ev===undefined?null:ev, data:data }; }
+function FA(ev, obj){ return { ev:'event: '+ev, data:'data: '+JSON.stringify(obj) }; }
+
+/* ---------- 帧脚本 ---------- */
+function build(){
+  const p = document.getElementById('prov').value;
+  const m = document.getElementById('multi').checked;
+  prov = p; multi = m;
+  if(p === 'anthropic') return anthFrames(m);
+  if(p === 'gemini')    return gemFrames(m);
+  return oaFrames(m, p === 'volc');
+}
+
+function oaFrames(m, volc){
+  const f = [];
+  f.push(F(JSON.stringify({choices:[{index:0,delta:{role:'assistant'}}]})));
+  f.push(F(JSON.stringify({choices:[{index:0,delta:{tool_calls:[
+    {index:0,id:'call_9f2a',type:'function',function:{name:'get_weather',arguments:''}}]}}]})));
+  if(m) f.push(F(JSON.stringify({choices:[{index:0,delta:{tool_calls:[
+    {index:1,id:'call_7c41',type:'function',function:{name:'get_weather',arguments:''}}]}}]})));
+  const a0 = ['{"ci','ty":','"北','京"}'];
+  const a1 = ['{"ci','ty":','"上','海"}'];
+  for(let k = 0; k < 4; k++){
+    f.push(tcFrame(0, a0[k]));
+    if(m) f.push(tcFrame(1, a1[k]));
+  }
+  f.push(F(JSON.stringify({choices:[{index:0,delta:{},finish_reason:'tool_calls'}]})));
+  if(volc) f.push(F(JSON.stringify({choices:[],usage:{prompt_tokens:812,completion_tokens:17,prompt_cache_hit_tokens:760}})));
+  f.push(F('[DONE]'));
+  return f;
+}
+function tcFrame(idx, s){
+  return F(JSON.stringify({choices:[{index:0,delta:{tool_calls:[{index:idx,function:{arguments:s}}]}}]}));
+}
+
+function anthFrames(m){
+  const f = [];
+  f.push(FA('message_start', {type:'message_start', message:{role:'assistant', usage:{input_tokens:812}}}));
+  f.push(FA('content_block_start', {type:'content_block_start', index:1,
+    content_block:{type:'tool_use', id:'toolu_01Xb9', name:'get_weather', input:{}}}));
+  if(m) f.push(FA('content_block_start', {type:'content_block_start', index:2,
+    content_block:{type:'tool_use', id:'toolu_01Ya2', name:'get_weather', input:{}}}));
+  const a0 = ['{"ci','ty":','"北','京"}'];
+  const a1 = ['{"ci','ty":','"上','海"}'];
+  for(let k = 0; k < 4; k++){
+    f.push(FA('content_block_delta', {type:'content_block_delta', index:1,
+      delta:{type:'input_json_delta', partial_json:a0[k]}}));
+    if(m) f.push(FA('content_block_delta', {type:'content_block_delta', index:2,
+      delta:{type:'input_json_delta', partial_json:a1[k]}}));
+  }
+  f.push(FA('content_block_stop', {type:'content_block_stop', index:1}));
+  if(m) f.push(FA('content_block_stop', {type:'content_block_stop', index:2}));
+  f.push(FA('message_delta', {type:'message_delta', delta:{stop_reason:'tool_use'}}));
+  f.push(FA('message_stop', {type:'message_stop'}));
+  return f;
+}
+
+function gemFrames(m){
+  const f = [];
+  const parts = [{functionCall:{name:'get_weather',args:{}}}];
+  if(m) parts.push({functionCall:{name:'get_weather',args:{}}});
+  f.push(F(JSON.stringify({candidates:[{content:{role:'model',parts:parts}}]})));
+  const p1 = [{functionCall:{args:{city:'北京'}}}];
+  if(m) p1.push({functionCall:{args:{city:'上海'}}});
+  f.push(F(JSON.stringify({candidates:[{content:{role:'model',parts:p1}}]})));
+  f.push(F(JSON.stringify({candidates:[{content:{role:'model',parts:[]},finishReason:'STOP'}]})));
+  return f;
+}
+
+/* ---------- 渲染帧 ---------- */
+function pushFrame(fr){
+  const log = document.getElementById('log');
+  if(log.dataset.first !== '1'){ log.innerHTML = ''; log.dataset.first = '1'; }
+  const d = fr.data.indexOf('data: ') === 0 ? fr.data : 'data: ' + fr.data;
+  const div = document.createElement('div');
+  div.className = 'frame' + (d === 'data: [DONE]' ? ' end' : '');
+  let h = '';
+  if(fr.ev) h += '<span class="p">' + esc(fr.ev) + '</span>\n';
+  if(d === 'data: [DONE]') h += '<span class="p">data: </span><span style="color:var(--tool, #3fb950)">[DONE]</span>';
+  else h += '<span class="p">data: </span>' + esc(d.slice(6));
+  div.innerHTML = h;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+/* ---------- 应用一帧到组装缓冲 ---------- */
+function payload(fr){ return fr.data.indexOf('data: ') === 0 ? fr.data.slice(6) : fr.data; }
+
+function ensure(idx){
+  let c = calls.find(x => x.idx === idx);
+  if(!c){ c = { idx:idx, id:'—', name:'—', args:'', obj:{} }; calls.push(c); }
+  return c;
+}
+
+function apply(fr){
+  const s = payload(fr);
+  if(s === '[DONE]'){ markDone(); return; }
+  let o; try { o = JSON.parse(s); } catch(e){ return; }
+  if(prov === 'openai' || prov === 'volc') onOA(o);
+  else if(prov === 'anthropic') onAnth(o);
+  else onGem(o);
+  renderCalls();
+  if(finishReason && (prov === 'anthropic' || prov === 'gemini')) markDone();
+}
+
+function onOA(o){
+  if(!o.choices || !o.choices.length){
+    if(o.usage) document.getElementById('hint').textContent =
+      'usage 只在最后一帧才到（且需 stream_options.include_usage）：prompt 812 / cache_hit 760。';
+    return;
+  }
+  const c = o.choices[0];
+  if(c.delta && c.delta.tool_calls) for(const tc of c.delta.tool_calls){
+    const call = ensure(tc.index);
+    if(tc.id) call.id = tc.id;
+    if(tc.function && tc.function.name) call.name = tc.function.name;
+    if(tc.function && tc.function.arguments) call.args += tc.function.arguments;
+  }
+  if(c.finish_reason) finishReason = c.finish_reason;
+}
+
+let finishReason = null;
+
+function onAnth(o){
+  if(o.type === 'content_block_start' && o.content_block && o.content_block.type === 'tool_use'){
+    const call = ensure(o.index);
+    call.id = o.content_block.id;
+    call.name = o.content_block.name;
+  }
+  if(o.type === 'content_block_delta' && o.delta && o.delta.type === 'input_json_delta'){
+    ensure(o.index).args += o.delta.partial_json;
+  }
+  if(o.type === 'message_delta' && o.delta && o.delta.stop_reason) finishReason = o.delta.stop_reason;
+}
+
+function onGem(o){
+  const c = o.candidates && o.candidates[0];
+  if(!c) return;
+  const parts = (c.content && c.content.parts) || [];
+  parts.forEach((p, i) => {
+    if(!p.functionCall) return;
+    const call = ensure(i);
+    if(p.functionCall.name) call.name = p.functionCall.name;
+    if(p.functionCall.args) call.obj = Object.assign({}, call.obj, p.functionCall.args);
+    call.args = Object.keys(call.obj).length ? JSON.stringify(call.obj) : '';
+  });
+  if(c.finishReason) finishReason = c.finishReason;
+}
+
+/* ---------- 缓冲表 ---------- */
+function renderCalls(){
+  const tb = document.getElementById('calls');
+  if(!calls.length){ tb.innerHTML = '<tr><td colspan="5" style="color:var(--faint, #6e7681)">（空）</td></tr>'; return; }
+  tb.innerHTML = calls.map(c => {
+    let st = '<span class="stc wait">拼装中</span>';
+    if(finished) st = c.parseOk ? '<span class="stc ok">✓ 可解析</span>' : '<span class="stc bad">✕ parse 失败</span>';
+    const a = c.args.length > 42 ? c.args.slice(0, 42) + '…' : c.args;
+    return '<tr><td class="num">' + c.idx + '</td>' +
+      '<td class="k">' + esc(c.id) + '</td>' +
+      '<td class="k">' + esc(c.name) + '</td>' +
+      '<td class="args">' + esc(a || '⟨空⟩') +
+      '<br><span style="color:var(--faint, #6e7681)">' + c.args.length + ' 字符</span></td>' +
+      '<td>' + st + '</td></tr>';
+  }).join('');
+}
+
+/* ---------- 播放 / 重置 ---------- */
+let runId = 0;
+
+function play(){
+  reset();
+  runId++;
+  frames = build();
+  fi = 0; playing = true;
+  document.getElementById('btnPlay').disabled = true;
+  document.getElementById('btnParse').disabled = false;
+  document.getElementById('r1').className = 'req on';
+  document.getElementById('hint').textContent = '正在吐参数…现在点「现在就 parse」看看会怎样。';
+  timer = setInterval(tick, DELAY);
+  tick();
+}
+
+function tick(){
+  if(fi >= frames.length){ clearInterval(timer); timer = null; return; }
+  const fr = frames[fi++];
+  pushFrame(fr);
+  apply(fr);
+  if(fi >= frames.length){ clearInterval(timer); timer = null; }
+}
+
+function reset(){
+  runId++;
+  if(timer){ clearInterval(timer); timer = null; }
+  playing = false; finished = false;
+  calls = []; frames = []; fi = 0; finishReason = null;
+  document.getElementById('btnPlay').disabled = false;
+  document.getElementById('btnParse').disabled = true;
+  document.getElementById('r1').className = 'req';
+  document.getElementById('r2').className = 'req';
+  document.getElementById('steps').innerHTML = '';
+  document.getElementById('fin').innerHTML = '';
+  document.getElementById('msgs').textContent = '（还没到这一步）';
+  const pb = document.getElementById('pbox');
+  pb.className = 'errbox idle';
+  pb.textContent = '还没试过。参数是字符串，拼完才能 parse。';
+  const log = document.getElementById('log');
+  log.dataset.first = '0';
+  log.innerHTML = '<div class="frame" style="color:var(--faint, #6e7681)">（还没开始）</div>';
+  document.getElementById('asminfo').innerHTML = 'id 与 name 只在这一组的<b>第一帧</b>出现；之后的帧只带 arguments 的碎片。';
+  document.getElementById('hint').textContent = '点「播放」。趁参数还没吐完，点「现在就 parse」——它一定会失败。';
+  renderCalls();
+}
+
+/* ---------- 提前 parse ---------- */
+function tryParse(){
+  const box = document.getElementById('pbox');
+  const c = calls.filter(x => x.args.length)[0];
+  if(!c){ box.className = 'errbox idle'; box.textContent = '缓冲区里还没有任何参数，等一两帧。'; return; }
+  try{
+    const v = JSON.parse(c.args);
+    box.className = 'errbox ok';
+    box.innerHTML = '✅ 竟然 parse 成功了：\n' + esc(JSON.stringify(v)) + '\n\n要么参数刚好吐完，要么你点晚了。';
+  } catch(e){
+    box.className = 'errbox';
+    box.innerHTML = '❌ ' + esc(e.name + ': ' + e.message) +
+      '\n\n缓冲区里此刻只有 ' + c.args.length + ' 个字符：\n' + esc(c.args) +
+      '\n\n这不是 bug。arguments 是一个<b>字符串</b>，模型正一个 token 一个 token 地吐它。半截 JSON 永远 parse 不成功。';
+  }
+}
+
+/* ---------- 结束：现在才可以 parse ---------- */
+function markDone(){
+  if(finished) return;
+  finished = true;
+  if(timer){ clearInterval(timer); timer = null; }
+  document.getElementById('btnParse').disabled = true;
+  document.getElementById('btnPlay').disabled = false;
+  document.getElementById('r1').className = 'req ok';
+  calls.forEach(c => {
+    try { c.parsed = JSON.parse(c.args); c.parseOk = true; }
+    catch(e){ c.parseOk = false; c.err = e.message; }
+  });
+  renderCalls();
+  document.getElementById('asminfo').innerHTML =
+    '<b style="color:var(--tool, #3fb950)">finish_reason = "' + esc(finishReason || '?') + '"</b> —— 这才是“参数吐完了”的唯一可靠信号。到这一刻才拿去 parse。';
+  showSteps();
+}
+
+function yn(b){ return b ? '<span style="color:var(--tool, #3fb950)">✓</span>' : '<span style="color:var(--err, var(--bad, #f85149))">✕</span>'; }
+function cityOf(c){
+  if(c.parsed && c.parsed.city) return c.parsed.city;
+  return calls.indexOf(c) === 1 ? '上海' : '北京';
+}
+function resOf(c){ return RES[Math.min(calls.indexOf(c), RES.length - 1)] || RES[0]; }
+function recallText(){
+  if(prov === 'anthropic') return '追加到 <b>role:"user"</b> 里的 <code>tool_result</code> 块（Anthropic 根本没有 role:"tool"）';
+  if(prov === 'gemini') return '追加到 <b>role:"user"</b> 里的 <code>functionResponse</code>';
+  return '追加一条新消息 <code>role:"tool"</code> + <code>tool_call_id</code>';
+}
+
+/* ---------- 执行链 ---------- */
+function buildRows(){
+  const rows = [];
+  const okAll = calls.length > 0 && calls.every(c => c.parseOk);
+  rows.push(['1', '校验：name 在 tools 声明里 ' + yn(okAll) +
+    ' · arguments 能 JSON.parse ' + yn(okAll) +
+    ' · 字段类型匹配 ' + yn(okAll)]);
+  calls.forEach(c => {
+    const r = resOf(c);
+    rows.push(['2', '<span class="dim">本地进程，不出网</span> ' +
+      esc(c.name) + '({"city":"' + esc(cityOf(c)) + '"}) → <span style="color:var(--tool, #3fb950)">' +
+      esc(JSON.stringify(r)) + '</span>']);
+  });
+  rows.push(['3', recallText() + '，共 ' + calls.length + ' 条，按 id / tool_call_id 一一对应']);
+  rows.push(['4', '把全部历史 + 这条结果重新发一次 → <b>请求 #2</b>，模型吐最终答案']);
+  return rows;
+}
+
+function showSteps(){
+  const st = document.getElementById('steps');
+  st.innerHTML = '';
+  const id = runId;
+  const rows = buildRows();
+  rows.forEach((r, i) => {
+    setTimeout(() => {
+      if(id !== runId) return;
+      const d = document.createElement('div');
+      d.className = 'step done';
+      d.innerHTML = '<div class="n">' + r[0] + '</div><div class="b">' + r[1] + '</div>';
+      st.appendChild(d);
+    }, 230 * (i + 1));
+  });
+  setTimeout(() => {
+    if(id !== runId) return;
+    document.getElementById('r2').className = 'req on';
+  }, 230 * rows.length + 140);
+  setTimeout(() => {
+    if(id !== runId) return;
+    document.getElementById('r2').className = 'req ok';
+    document.getElementById('msgs').textContent = msgsJson();
+    document.getElementById('fin').innerHTML =
+      '<span class="dim">最终回答：</span> <span class="ans">' + esc(finalText()) + '</span><br>' +
+      '<span class="dim">厂商侧请求数：</span> 1（拿参数）+ 1（拿回答）= <b>2</b>；工具往返 ' +
+      calls.length + ' 次 → 总请求 ' + (calls.length + 1) + ' 次。';
+  }, 230 * rows.length + 560);
+}
+
+function finalText(){
+  return calls.length > 1 ? '北京现在 25°C，晴；上海 27°C，多云。' : '北京现在 25°C，晴。';
+}
+
+function msgsJson(){
+  const arr = [];
+  if(prov === 'gemini'){
+    arr.push({role:'user', parts:[{text:'北京现在天气怎么样？'}]});
+    arr.push({role:'model', parts: calls.map(c => ({functionCall:{name:c.name, args:c.parsed || {}}}))});
+    arr.push({role:'user', parts: calls.map(c => ({functionResponse:{name:c.name, response:resOf(c)}}))});
+    return JSON.stringify(arr, null, 2);
+  }
+  arr.push({role:'user', content:'北京现在天气怎么样？'});
+  if(prov === 'anthropic'){
+    arr.push({role:'assistant', content: calls.map(c => ({type:'tool_use', id:c.id, name:c.name, input:c.parsed || {}}))});
+    arr.push({role:'user', content: calls.map(c => ({type:'tool_result', tool_use_id:c.id, content:JSON.stringify(resOf(c))}))});
+    return JSON.stringify(arr, null, 2);
+  }
+  arr.push({role:'assistant', content:null,
+    tool_calls: calls.map(c => ({id:c.id, type:'function', function:{name:c.name, arguments:c.args}}))});
+  calls.forEach(c => arr.push({role:'tool', tool_call_id:c.id, content:JSON.stringify(resOf(c))}));
+  return JSON.stringify(arr, null, 2);
+}
+
+reset();
+</script>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t05" title="报文">报文</a> · <a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t13" title="缓存写入 / 命中">缓存写入 / 命中</a> · <a href="Glossary.html#t20" title="工具调用">工具调用</a> · <a href="Glossary.html#t22" title="宿主">宿主</a> · <a href="Glossary.html#t23" title="往返">往返</a> · <a href="Glossary.html#t24" title="停机原因">停机原因</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</body>
+</html>

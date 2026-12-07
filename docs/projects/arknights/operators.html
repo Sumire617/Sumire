@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卫戍协议·规程｜干员图鉴</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="topnav">
+  <div class="brand"><span class="sys">S.W.E.E.P. // STRONGHOLD</span><b>卫戍协议·规程</b></div>
+  <ol>
+    <li><a href="index.html">模式与玩法</a></li>
+    <li><a href="pacts.html">盟约发育</a></li>
+    <li><a href="comp.html">阵容配置</a></li>
+    <li><a class="active" href="operators.html">干员图鉴</a></li>
+    <li><a href="strategies.html">策略一览</a></li>
+    <li><a href="bosses.html">假想敌</a></li>
+  </ol>
+</nav>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="sysline">OPERATOR DATABASE // 干员数据库</div>
+  <h1>干员图鉴：盟约归属与特质</h1>
+  <p class="lede">按核心盟约分组，附盟约以徽章标注。特质分<b>初始 / 精锐</b>两档（精锐 = 三合一后）。数据源 PRTS 干员数据库 + 2026-12-02「调整 1.0.1」（2026-12-03 核对）。点下面的小徽章可以只看带该盟约的干员。</p>
+</header>
+
+<div class="filters" id="filters">
+  <input type="search" id="q" placeholder="搜索干员名…" aria-label="搜索干员">
+  <span class="modeseg" id="modeseg" title="勾选多个盟约时的匹配方式：任一=并集，同时=交集">
+    <button type="button" class="fchip on" data-m="or">任一</button>
+    <button type="button" class="fchip" data-m="and">同时</button>
+  </span>
+  <span id="chips"></span>
+  <span class="flabel">触发</span><span id="tchips"></span>
+</div>
+
+<div id="noneMsg" style="display:none;padding:12px 14px;border:1px dashed var(--line);color:var(--ink-faint);font-size:13.5px;margin:14px 0">没有干员同时具备所选的全部盟约——切回「任一」可看并集。</div>
+
+<div id="oplist">
+
+  <div class="opgroup" data-g="炎"><h3>炎<span class="en">买卖 / 元素爆发双引擎</span></h3>
+    <div class="op" data-p="炎 坚守" data-n="拜松"><div class="nm">拜松</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">获得时</span> 炎/坚守 +2（精锐 +4）</div></div>
+    <div class="op" data-p="炎 精准" data-n="截云"><div class="nm">截云</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">精准</span></div><div class="trait"><span class="tag">获得时</span> 获得 = 当前调度中心等级的炎层（精锐 = 等级两倍）</div></div>
+    <div class="op" data-p="炎 聚合" data-n="风絮"><div class="nm">风絮</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">聚合</span></div><div class="trait"><span class="tag">休整期结束时</span> 本回合每获得 1 名干员，炎/聚合 +2（上限 16）<br>精锐 +4（上限 32）</div></div>
+    <div class="op" data-p="炎" data-n="诗怀雅"><div class="nm">诗怀雅</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">炎</span></div><div class="trait"><span class="tag">获得时</span> 获得「盟约之币」×1（精锐 ×2）</div></div>
+    <div class="op" data-p="炎 坚守" data-n="余"><div class="nm">余</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">战斗中</span> 周围八格每有敌人触发元素损伤爆发，已激活盟约 +1（上限 8）<br>精锐 +2（上限 16）</div></div>
+    <div class="op" data-p="炎 灵巧" data-n="仇白"><div class="nm">仇白</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">灵巧</span></div><div class="trait"><span class="tag">获得时</span> 炎/灵巧 +6（精锐 +12）</div></div>
+    <div class="op" data-p="炎 远见" data-n="黍"><div class="nm">黍</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">远见</span></div><div class="trait"><span class="tag">获得时</span> 炎 +8、远见 +4<br>精锐 炎 +16、远见 +8</div></div>
+    <div class="op" data-p="投资人 炎" data-n="老鲤"><div class="nm">老鲤</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">投资人</span></div><div class="trait"><span class="tag">休整期结束时</span> 下个休整期额外获得 1 资金（精锐 +2）——整备区也生效</div></div>
+    <div class="op" data-p="炎 维多利亚 迅捷" data-n="烛煌"><div class="nm">烛煌</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip hot">维多利亚</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">战斗中</span> 攻击范围内每有敌人触发元素损伤爆发，炎/维多利亚 +1（上限 12）<br>精锐 +2（上限 24）</div></div>
+    <div class="op" data-p="炎 奥术" data-n="夕"><div class="nm">夕</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">休整期结束时</span> 本回合每获得 1 名干员，炎/奥术 +2（上限 24）<br>精锐 +4（上限 48）</div></div>
+  </div>
+
+  <div class="opgroup" data-g="萨尔贡"><h3>萨尔贡<span class="en">开技能循环流</span></h3>
+    <div class="op" data-p="萨尔贡 独行" data-n="艾丝黛尔"><div class="nm">艾丝黛尔</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">萨尔贡</span><span class="chip">独行</span></div><div class="trait"><span class="tag">战斗中</span> 每次开技能，萨尔贡 +3（上限 3）<br>精锐 +6（上限 6）</div></div>
+    <div class="op" data-p="萨尔贡 坚守" data-n="泡泡"><div class="nm">泡泡</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">萨尔贡</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">战斗中</span> 每次开技能，萨/坚守 +5（上限 5）<br>精锐 +10（上限 10）</div></div>
+    <div class="op" data-p="萨尔贡 聚合" data-n="莎草"><div class="nm">莎草</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">萨尔贡</span><span class="chip">聚合</span></div><div class="trait"><span class="tag">战斗中</span> 每次开技能，给身前 1 格干员回复 2 技力（精锐 4）——引擎的充电宝</div></div>
+    <div class="op" data-p="莱塔尼亚 萨尔贡 迅捷" data-n="卡涅利安"><div class="nm">卡涅利安</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">萨尔贡</span><span class="chip hot">莱塔尼亚</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">获得时</span> 获得「迅捷作战粮」×1（精锐 ×2）</div></div>
+    <div class="op" data-p="萨尔贡" data-n="至简"><div class="nm">至简</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">萨尔贡</span></div><div class="trait">购买价格固定为 1——存钱罐</div></div>
+    <div class="op" data-p="萨尔贡 不屈" data-n="森蚺"><div class="nm">森蚺</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">萨尔贡</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 萨/不屈 +6（上限 12）<br>精锐 +12（上限 24）</div></div>
+    <div class="op" data-p="萨尔贡 奥术" data-n="异客"><div class="nm">异客</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">萨尔贡</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">进入休整期时</span> 获得「盟约之币」或「萨尔贡浓茶」×1，小概率「拟态物质」（精锐 ×2）</div></div>
+    <div class="op" data-p="萨尔贡 灵巧" data-n="佩佩"><div class="nm">佩佩</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">萨尔贡</span><span class="chip">灵巧</span></div><div class="trait"><span class="tag">战斗中</span> 周围八格每有敌人/干员进入沉睡或眩晕，自身及身后 1 格已激活盟约 +1（上限 9）<br>精锐 +2（上限 18）</div></div>
+    <div class="op" data-p="萨尔贡 精准" data-n="鸿雪"><div class="nm">鸿雪</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">萨尔贡</span><span class="chip">精准</span></div><div class="trait"><span class="tag">战斗中</span> 每次开技能，萨/精准 +4（上限 16）<br>精锐 +8（上限 32）</div></div>
+    <div class="op" data-p="萨尔贡" data-n="真言"><div class="nm">真言</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">萨尔贡</span></div><div class="trait"><span class="tag">战斗中</span> 萨尔贡每叠 5 层，攻击力 +1%（精锐 +2%）</div></div>
+  </div>
+
+  <div class="opgroup" data-g="维多利亚"><h3>维多利亚<span class="en">装备体系，休整期叠层</span></h3>
+    <div class="op" data-p="维多利亚" data-n="慕斯"><div class="nm">慕斯</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">维多利亚</span></div><div class="trait"><span class="tag">休整期结束时</span> 维多利亚 +3（精锐 +6）</div></div>
+    <div class="op" data-p="维多利亚 奥术" data-n="Miss.Christine"><div class="nm">Miss.Christine</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">维多利亚</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">休整期结束时</span> 维/奥术 +3（精锐 +6）</div></div>
+    <div class="op" data-p="维多利亚 谢拉格" data-n="哈洛德"><div class="nm">哈洛德</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">维多利亚</span><span class="chip hot">谢拉格</span></div><div class="trait"><span class="tag">获得时</span> 自身所属盟约 +4（精锐 +8，无需激活）<br><span class="tag">战斗中</span> 维/谢每叠 5 层，攻击力 +1%（精锐 +2%）</div></div>
+    <div class="op" data-p="维多利亚 独行 灵巧" data-n="水灯心"><div class="nm">水灯心</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">维多利亚</span><span class="chip">独行</span><span class="chip">灵巧</span></div><div class="trait"><span class="tag">战斗中</span> 造成的伤害变为弱点伤害</div></div>
+    <div class="op" data-p="维多利亚 远见" data-n="凯瑟琳"><div class="nm">凯瑟琳</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">维多利亚</span><span class="chip">远见</span></div><div class="trait"><span class="tag">获得时</span> 获得维式重锤 ×1，小概率特殊锤（精锐：特殊锤，小概率终极锤）</div></div>
+    <div class="op" data-p="维多利亚 坚守" data-n="涤火杰西卡"><div class="nm">涤火杰西卡</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">维多利亚</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">休整期结束时</span> 场上每有 1 名带装备干员，维/坚守 +2（精锐 +4）</div></div>
+    <div class="op" data-p="维多利亚 助力" data-n="白铁"><div class="nm">白铁</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">维多利亚</span><span class="chip">助力</span></div><div class="trait"><span class="tag">进入休整期时</span> 自身携带的装备变为精锐版本</div></div>
+    <div class="op" data-p="维多利亚 奇迹" data-n="维娜·维多利亚"><div class="nm">维娜·维多利亚</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">维多利亚</span><span class="chip">奇迹</span></div><div class="trait"><span class="tag">休整期结束时</span> 场上每有 1 名不同阶的维干员，维/奇迹 +2（精锐 +4）</div></div>
+    <div class="op" data-p="维多利亚" data-n="酒神"><div class="nm">酒神</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">维多利亚</span></div><div class="trait"><span class="tag">进入休整期时</span> 获得随机装备 ×1（不高于当前商店等级）（精锐 ×2）</div></div>
+  </div>
+
+  <div class="opgroup" data-g="谢拉格"><h3>谢拉格<span class="en">冻结控制，战斗叠层</span></h3>
+    <div class="op" data-p="谢拉格 坚守" data-n="角峰"><div class="nm">角峰</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">谢拉格</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">获得时</span> 谢拉格 +1（每次触发后升级，至多 8 层）</div></div>
+    <div class="op" data-p="谢拉格 精准" data-n="雪猎"><div class="nm">雪猎</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">谢拉格</span><span class="chip">精准</span></div><div class="trait"><span class="tag">获得时</span> 谢/精准 +4（精锐 +8）——投资人 ×3 下一次买入最多 24 层</div></div>
+    <div class="op" data-p="谢拉格" data-n="极光"><div class="nm">极光</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">谢拉格</span></div><div class="trait"><span class="tag">战斗中</span> 对每名敌人首次造成伤害时，使其寒冷 4 秒（精锐 8 秒）</div></div>
+    <div class="op" data-p="谢拉格 奇迹" data-n="耶拉"><div class="nm">耶拉</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">谢拉格</span><span class="chip">奇迹</span></div><div class="trait"><span class="tag">获得时</span> 获得「谢拉格不融冰」×1（精锐 ×2）</div></div>
+    <div class="op" data-p="谢拉格 迅捷" data-n="初雪"><div class="nm">初雪</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">谢拉格</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">战斗中</span> 攻击范围内每有敌人进入冻结，谢拉格 +1（上限 16）<br>精锐 +2（上限 32）</div></div>
+    <div class="op" data-p="谢拉格 迅捷" data-n="灵知"><div class="nm">灵知</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">谢拉格</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">获得时</span> 获得一次特殊刷新，下次刷新至少 1 名谢拉格干员（精锐至少 2 名）</div></div>
+    <div class="op" data-p="谢拉格 奥术" data-n="圣聆初雪"><div class="nm">圣聆初雪</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">谢拉格</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">战斗中</span> 范围内每有敌人陷入冻结：自身回 1 技力，谢拉格 +1（上限 24）<br>精锐 回 2 技力、+2（上限 48）</div></div>
+    <div class="op" data-p="谢拉格 灵巧 投资人" data-n="凛御银灰"><div class="nm">凛御银灰</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">谢拉格</span><span class="chip">灵巧</span><span class="chip">投资人</span></div><div class="trait"><span class="tag">战斗中</span> 身前 1 格谢/灵巧干员每场战斗叠层上限 +75%（精锐 +150%）</div></div>
+    <div class="op" data-p="卡西米尔 谢拉格 莱塔尼亚" data-n="锏"><div class="nm">锏</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip hot">谢拉格</span><span class="chip hot">莱塔尼亚</span></div><div class="trait"><span class="tag">获得时</span> 自身所属盟约 +8（精锐 +16，无需激活）<br><span class="tag">部署时</span> 已激活盟约 +8（精锐 +16，每场至多 24/48）</div></div>
+  </div>
+
+  <div class="opgroup" data-g="阿戈尔"><h3>阿戈尔<span class="en">吞噬 + 部署叠层</span></h3>
+    <div class="op" data-p="阿戈尔 不屈" data-n="幽灵鲨"><div class="nm">幽灵鲨</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">阿戈尔</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 阿戈尔 +1（上限 1）<br>精锐 +2（上限 2）</div></div>
+    <div class="op" data-p="阿戈尔 助力" data-n="安哲拉"><div class="nm">安哲拉</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">阿戈尔</span><span class="chip">助力</span></div><div class="trait"><span class="tag">战斗中</span> 每击倒 1 名敌人或我方干员，阿/助力 +3（上限 9）<br>精锐 +6（上限 18）</div></div>
+    <div class="op" data-p="阿戈尔 坚守" data-n="深巡"><div class="nm">深巡</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">阿戈尔</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 阿每叠 20 层：自身及周围 4 格攻速 +1，持续 30 秒（精锐改为每 10 层）</div></div>
+    <div class="op" data-p="阿戈尔 突袭" data-n="斯卡蒂"><div class="nm">斯卡蒂</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">阿戈尔</span><span class="chip">突袭</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 阿戈尔 +4（每场上限 8）<br>精锐 +8（上限 16）</div></div>
+    <div class="op" data-p="阿戈尔 不屈" data-n="归溟幽灵鲨"><div class="nm">归溟幽灵鲨</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">阿戈尔</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">战斗中</span> 被击倒或替身切换时，周围 8 格阿干员回 5 技力（精锐 10）</div></div>
+    <div class="op" data-p="阿戈尔 灵巧" data-n="水月"><div class="nm">水月</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">阿戈尔</span><span class="chip">灵巧</span></div><div class="trait"><span class="tag">战斗中</span> 阿每叠 20 层：自身及周围 4 格伤害使目标减速 -1%，持续 3 秒（精锐每 10 层）</div></div>
+    <div class="op" data-p="阿戈尔" data-n="歌蕾蒂娅"><div class="nm">歌蕾蒂娅</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">阿戈尔</span></div><div class="trait"><span class="tag">进入休整期时</span> 同一行有 3 名干员时，获得 1 名（幽灵鲨/安哲拉/深巡/斯卡蒂）（精锐无条件获得）</div></div>
+    <div class="op" data-p="阿戈尔" data-n="乌尔比安"><div class="nm">乌尔比安</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">阿戈尔</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 阿每叠 20 层：自身及周围 4 格攻击力 +1%，持续 30 秒（精锐每 10 层）</div></div>
+    <div class="op" data-p="阿戈尔 聚合" data-n="浊心斯卡蒂"><div class="nm">浊心斯卡蒂</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">阿戈尔</span><span class="chip">聚合</span></div><div class="trait"><span class="tag">战斗中</span> 攻击范围内每有 1 名我方干员部署，阿戈尔 +2（上限 20）<br>精锐 +4（上限 40）</div></div>
+    <div class="op" data-p="阿戈尔" data-n="克莱门莎"><div class="nm">克莱门莎</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">阿戈尔</span></div><div class="trait"><span class="tag">战斗开始时</span> 阿每叠 20 层：全场敌人侵蚀损伤冷却恢复 +1%（精锐每 10 层）</div></div>
+  </div>
+
+  <div class="opgroup" data-g="叙拉古"><h3>叙拉古<span class="en">击杀 / 刷新混合叠层</span></h3>
+    <div class="op" data-p="叙拉古 独行" data-n="拉普兰德"><div class="nm">拉普兰德</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">叙拉古</span><span class="chip">独行</span></div><div class="trait"><span class="tag">获得时</span> 叙拉古 +3（精锐 +6）</div></div>
+    <div class="op" data-p="莱塔尼亚 叙拉古 奇迹" data-n="复奏"><div class="nm">复奏</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip hot">叙拉古</span><span class="chip">奇迹</span></div><div class="trait"><span class="tag">刷新时</span> 本回合首次主动刷新：莱/叙 +3，整备区也生效（精锐 +6）</div></div>
+    <div class="op" data-p="叙拉古" data-n="奥斯塔"><div class="nm">奥斯塔</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">叙拉古</span></div><div class="trait"><span class="tag">获得时</span> 免费刷新 ×1；触发 2 次后升级，至多 3 次</div></div>
+    <div class="op" data-p="叙拉古 迅捷" data-n="忍冬"><div class="nm">忍冬</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">叙拉古</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">获得时</span> 自身所属盟约 +6（精锐 +12，无需激活）</div></div>
+    <div class="op" data-p="叙拉古 精准" data-n="伺夜"><div class="nm">伺夜</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">叙拉古</span><span class="chip">精准</span></div><div class="trait"><span class="tag">战斗中</span> 弱点伤害；每击倒 1 名敌人，叙/精准 +2（上限 8）<br>精锐 +4（上限 16）</div></div>
+    <div class="op" data-p="叙拉古 不屈" data-n="斥罪"><div class="nm">斥罪</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">叙拉古</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">战斗中</span> 叙/不屈每叠 3 层，攻击力 +1%（精锐 +2%）</div></div>
+    <div class="op" data-p="叙拉古 奇迹" data-n="安洁莉娜"><div class="nm">安洁莉娜</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">叙拉古</span><span class="chip">奇迹</span></div><div class="trait"><span class="tag">休整期结束时</span> 本回合每刷新 1 次：叙 +2（上限 8）、奇迹 +1（上限 4）<br>精锐 叙 +4（上限 16）、奇迹 +2（上限 8）</div></div>
+    <div class="op" data-p="叙拉古 聚合" data-n="铃兰"><div class="nm">铃兰</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">叙拉古</span><span class="chip">聚合</span></div><div class="trait"><span class="tag">特异化</span> 进入休整期时，触发身前 1 格干员的「获得时」特质（精锐身前 2 格）</div></div>
+    <div class="op" data-p="叙拉古 突袭" data-n="贝洛内"><div class="nm">贝洛内</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">叙拉古</span><span class="chip">突袭</span></div><div class="trait"><span class="tag">战斗中</span> 叙/突袭每叠 2 层，攻击力 +1%（精锐 +2%）</div></div>
+    <div class="op" data-p="叙拉古 奥术" data-n="荒芜拉普兰德"><div class="nm">荒芜拉普兰德</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">叙拉古</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">战斗中</span> 每击倒 1 名敌人，叙拉古 +2（上限 20）<br><b>精锐时全体叙干员都获得此特质</b>（每击倒 +4，上限 40）</div></div>
+  </div>
+
+  <div class="opgroup" data-g="卡西米尔"><h3>卡西米尔<span class="en">部署 / 送死循环叠层</span></h3>
+    <div class="op" data-p="卡西米尔 助力" data-n="野鬃"><div class="nm">野鬃</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip">助力</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 卡西米尔 +1（每回合上限 2）<br>精锐 +2（上限 4）</div></div>
+    <div class="op" data-p="卡西米尔 不屈" data-n="砾"><div class="nm">砾</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 卡/不屈 +2（每场上限 12）<br>精锐 +4（上限 24）</div></div>
+    <div class="op" data-p="卡西米尔 突袭" data-n="瑕光"><div class="nm">瑕光</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip">突袭</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 自身已激活盟约 +3（每场上限 9）<br>精锐 +6（上限 18）</div></div>
+    <div class="op" data-p="卡西米尔 远见" data-n="历阵锐枪芬"><div class="nm">历阵锐枪芬</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip">远见</span></div><div class="trait"><span class="tag">战斗中</span> 被击倒时召唤整备区 1 名卡干员上场，并使整备区干员再部署 -30%（精锐 -60%）</div></div>
+    <div class="op" data-p="卡西米尔 精准" data-n="远牙"><div class="nm">远牙</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip">精准</span></div><div class="trait"><span class="tag">战斗中</span> 范围内每有敌人被击倒，范围内及整备区干员再部署 -3 秒（精锐 -6 秒）</div></div>
+    <div class="op" data-p="卡西米尔" data-n="玛恩纳"><div class="nm">玛恩纳</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">卡西米尔</span></div><div class="trait"><span class="tag">战斗中</span> 卡每叠 5 层：部署后 100 秒内攻击 +10、生命上限 +50（精锐 +20/+100）</div></div>
+    <div class="op" data-p="莱塔尼亚 卡西米尔 奥术" data-n="薇薇安娜"><div class="nm">薇薇安娜</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip hot">卡西米尔</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">战斗中</span> 其他同盟约干员本回合战斗期叠层上限 +7（精锐 +14）</div></div>
+    <div class="op" data-p="卡西米尔 迅捷" data-n="焰尾"><div class="nm">焰尾</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">休整期结束时</span> 整备区每有 1 名干员，卡/迅捷 +2（精锐 +4）</div></div>
+    <div class="op" data-p="卡西米尔 突袭" data-n="耀骑士临光"><div class="nm">耀骑士临光</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip">突袭</span></div><div class="trait"><span class="tag">战斗中</span> 被击倒时召唤整备区最右侧卡/突袭干员，双方 +6（每人每回合上限 12）<br>精锐 +12（上限 24）</div></div>
+  </div>
+
+  <div class="opgroup" data-g="乌萨斯"><h3>乌萨斯<span class="en">击杀临时层，转化是命脉</span></h3>
+    <div class="op" data-p="乌萨斯 不屈" data-n="折桠"><div class="nm">折桠</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">进入休整期时</span> 转化 2 层乌临时层为固定层（精锐 4 层）</div></div>
+    <div class="op" data-p="乌萨斯" data-n="烈夏"><div class="nm">烈夏</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">乌萨斯</span></div><div class="trait"><span class="tag">战斗开始时</span> 乌临时层 +4（精锐 +8）</div></div>
+    <div class="op" data-p="乌萨斯 奥术" data-n="真理"><div class="nm">真理</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">奥术</span></div><div class="trait">购买价格固定为 1——乌萨斯版存钱罐</div></div>
+    <div class="op" data-p="乌萨斯 聚合" data-n="乌啾"><div class="nm">乌啾</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">聚合</span></div><div class="trait"><span class="tag">进入休整期时</span> 场上每有 1 名乌干员，转化 1 层临时层为固定层（精锐 2 层）</div></div>
+    <div class="op" data-p="乌萨斯 灵巧" data-n="奥尔佳"><div class="nm">奥尔佳</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">灵巧</span></div><div class="trait"><span class="tag">获得时</span> 获得「乌萨斯呼吸器」×1（精锐 ×2）</div></div>
+    <div class="op" data-p="乌萨斯 突袭" data-n="赫拉格"><div class="nm">赫拉格</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">突袭</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 乌/突袭 +4（每场上限 12）<br>精锐 +8（上限 24）</div></div>
+    <div class="op" data-p="乌萨斯 奥术" data-n="维伊"><div class="nm">维伊</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">战斗中</span> 乌每叠 2 层，攻击速度 +1（精锐每 1 层 +1）</div></div>
+    <div class="op" data-p="乌萨斯 奇迹" data-n="怒潮凛冬"><div class="nm">怒潮凛冬</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">奇迹</span></div><div class="trait"><span class="tag">战斗中</span> 乌/奇迹每叠 10 层：技力回复 +0.1/秒、攻击力 +1%（精锐 +0.2/+2%）</div></div>
+    <div class="op" data-p="乌萨斯 迅捷" data-n="冻河"><div class="nm">冻河</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">战斗中</span> 范围内每有敌人被击倒，乌/迅捷 +1（每场上限 8）<br>精锐 +2（上限 16）</div></div>
+    <div class="op" data-p="乌萨斯 奥术 协防干员" data-n="塔露拉"><div class="nm">塔露拉</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">奥术</span><span class="chip">协防干员</span></div><div class="trait"><span class="tag">战斗中</span> 乌盟约强化：击倒临时层 4→6 层（6 乌时 6→8 层）<br>精锐 6→8 层（6 乌 8→10 层）</div></div>
+  </div>
+
+  <div class="opgroup" data-g="伊比利亚"><h3>伊比利亚<span class="en">售价叠层流</span></h3>
+    <div class="op" data-p="伊比利亚" data-n="深靛"><div class="nm">深靛</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">伊比利亚</span></div><div class="trait"><span class="tag">休整期结束时</span> 伊比利亚 +3（精锐 +6）</div></div>
+    <div class="op" data-p="伊比利亚" data-n="蓝毒"><div class="nm">蓝毒</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">伊比利亚</span></div><div class="trait"><span class="tag">战斗中</span> 伊每叠 2 层，攻击力 +1%（精锐每 1 层 +1%）</div></div>
+    <div class="op" data-p="伊比利亚 聚合" data-n="瑰盐"><div class="nm">瑰盐</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">伊比利亚</span><span class="chip">聚合</span></div><div class="trait"><span class="tag">战斗中</span> 伊每叠 3 层，攻击力 +1%（精锐 +2%）</div></div>
+    <div class="op" data-p="伊比利亚 灵巧 不屈" data-n="海沫"><div class="nm">海沫</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">伊比利亚</span><span class="chip">灵巧</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">休整期结束时</span> 自身售出价格 +1（至多 4）<br>精锐 +2（至多 8）——售价流燃料</div></div>
+    <div class="op" data-p="伊比利亚 精准" data-n="旅骨"><div class="nm">旅骨</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">伊比利亚</span><span class="chip">精准</span></div><div class="trait"><span class="tag">休整期结束时</span> 自身及身前 1 格干员，按各自售出价格叠层（精锐 2 倍）</div></div>
+    <div class="op" data-p="伊比利亚 坚守" data-n="温蒂"><div class="nm">温蒂</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">伊比利亚</span><span class="chip">坚守</span></div><div class="trait">售出价格 3（精锐 6）——售价流的活体燃料</div></div>
+    <div class="op" data-p="伊比利亚 聚合" data-n="流明"><div class="nm">流明</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">伊比利亚</span><span class="chip">聚合</span></div><div class="trait"><span class="tag">战斗结束时</span> 每有 1 名存活我方干员，伊/聚合 +1（精锐 +2）</div></div>
+    <div class="op" data-p="伊比利亚 独行" data-n="艾丽妮"><div class="nm">艾丽妮</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">伊比利亚</span><span class="chip">独行</span></div><div class="trait"><span class="tag">战斗中</span> 伊比利亚每叠 2 层，攻击力 +1%（精锐每 1 层 +1%）</div></div>
+    <div class="op" data-p="伊比利亚 奥术" data-n="棘刺"><div class="nm">棘刺</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">伊比利亚</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">休整期结束时</span> 按场上所有干员售出价格总和叠伊/奥术（每回合上限 16）<br>精锐 2 倍（上限 32）</div></div>
+    <div class="op" data-p="伊比利亚 迅捷" data-n="引星棘刺"><div class="nm">引星棘刺</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">伊比利亚</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">休整期结束时</span> 伊/迅捷 +16（精锐 +32）</div></div>
+  </div>
+
+  <div class="opgroup" data-g="莱塔尼亚"><h3>莱塔尼亚<span class="en">击杀召唤滚场面</span></h3>
+    <div class="op" data-p="莱塔尼亚 独行" data-n="地灵"><div class="nm">地灵</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip">独行</span></div><div class="trait"><span class="tag">战斗中</span> 范围内每有敌人被击倒，莱塔尼亚 +2（每回合上限 4）<br>精锐 +4（上限 8）</div></div>
+    <div class="op" data-p="莱塔尼亚 精准" data-n="折光"><div class="nm">折光</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip">精准</span></div><div class="trait"><span class="tag">休整期结束时</span> 莱塔尼亚 +4（精锐 +8）</div></div>
+    <div class="op" data-p="莱塔尼亚 坚守" data-n="车尔尼"><div class="nm">车尔尼</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">获得时</span> 获得「莱塔尼亚小鼓」×1（精锐 ×2）</div></div>
+    <div class="op" data-p="莱塔尼亚 精准" data-n="黑键"><div class="nm">黑键</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip">精准</span></div><div class="trait"><span class="tag">战斗中</span> 范围内每有敌人被击倒，莱塔尼亚 +1（每回合上限 14）<br>精锐 +2（上限 28）</div></div>
+    <div class="op" data-p="莱塔尼亚 奥术" data-n="艾雅法拉"><div class="nm">艾雅法拉</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">战斗中</span> 莱/奥术每叠 2 层：技力回复 +0.02/秒、攻击力 +1%（精锐每 1 层）</div></div>
+    <div class="op" data-p="聚合 莱塔尼亚 远见" data-n="纯烬艾雅法拉"><div class="nm">纯烬艾雅法拉</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip">聚合</span><span class="chip">远见</span></div><div class="trait"><span class="tag">战斗中</span> 范围内每有敌人被击倒，莱/聚合 +2（每场上限 20）<br>精锐 +4（上限 40）</div></div>
+  </div>
+
+  <div class="opgroup" data-g="附盟约专属"><h3>附盟约专属<span class="en">没有核心盟约的干员——凑小羁绊 / 通用件</span></h3>
+    <div class="op" data-p="协防干员" data-n="镜匠"><div class="nm">镜匠</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">协防干员</span></div><div class="trait"><span class="tag">休整期结束时</span> 已激活的附加盟约 +1；精锐时在整备区也生效</div></div>
+    <div class="op" data-p="精准" data-n="灰喉"><div class="nm">灰喉</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">精准</span></div><div class="trait"><span class="tag">获得时</span> 精准 +2（精锐 +4）</div></div>
+    <div class="op" data-p="迅捷 灵巧" data-n="陨星"><div class="nm">陨星</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">迅捷</span><span class="chip">灵巧</span></div><div class="trait"><span class="tag">战斗中</span> 每次开技能，迅捷/灵巧 +1（每回合上限 2）<br>精锐 +2（上限 4）</div></div>
+    <div class="op" data-p="灵巧" data-n="霜叶"><div class="nm">霜叶</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">灵巧</span></div><div class="trait"><span class="tag">获得时</span> 灵巧 +2（精锐 +4）</div></div>
+    <div class="op" data-p="坚守 不屈" data-n="摆渡人"><div class="nm">摆渡人</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">坚守</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">获得时</span> 坚守/不屈 +1（精锐 +2）</div></div>
+    <div class="op" data-p="助力" data-n="夏栎"><div class="nm">夏栎</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">助力</span></div><div class="trait"><span class="tag">休整期结束时</span> 已激活且层数最高的盟约 +1，整备区也生效（精锐 +2）</div></div>
+    <div class="op" data-p="聚合" data-n="褐果"><div class="nm">褐果</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">聚合</span></div><div class="trait"><span class="tag">售出时</span> 下回合额外获得 1 资金（精锐 2）</div></div>
+    <div class="op" data-p="奥术 灵巧" data-n="卡达"><div class="nm">卡达</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">奥术</span><span class="chip">灵巧</span></div><div class="trait"><span class="tag">休整期结束时</span> 奥术/灵巧 +1（精锐 +2）</div></div>
+    <div class="op" data-p="突袭" data-n="杰克"><div class="nm">杰克</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">突袭</span></div><div class="trait"><span class="tag">战斗中</span> 伤害变为弱点伤害；攻击力与生命上限 +25%（精锐 +50%）</div></div>
+    <div class="op" data-p="聚合 迅捷" data-n="波登可"><div class="nm">波登可</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip">聚合</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">售出时</span> 下回合额外获得 1 资金（精锐 2）</div></div>
+    <div class="op" data-p="坚守" data-n="蛇屠箱"><div class="nm">蛇屠箱</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip">坚守</span></div><div class="trait"><span class="tag">休整期结束时</span> 坚守 +4（精锐 +8）</div></div>
+    <div class="op" data-p="灵巧 奇迹" data-n="云迹"><div class="nm">云迹</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip">灵巧</span><span class="chip">奇迹</span></div><div class="trait"><span class="tag">战斗中</span> 每次开技能，自身已激活盟约 +3（每回合上限 6）<br>精锐 +6（上限 12）</div></div>
+    <div class="op" data-p="奇迹" data-n="星极"><div class="nm">星极</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip">奇迹</span></div><div class="trait">只需两名本干员即可合成精锐</div></div>
+    <div class="op" data-p="远见" data-n="渡桥"><div class="nm">渡桥</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip">远见</span></div><div class="trait"><span class="tag">休整期结束时</span> 自身及身前 1 格干员已激活盟约 +2（精锐 +4）</div></div>
+    <div class="op" data-p="助力 奇迹" data-n="星源"><div class="nm">星源</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip">助力</span><span class="chip">奇迹</span></div><div class="trait"><span class="tag">休整期结束时</span> 已激活且层数最高的盟约 +2，整备区也生效（精锐 +4）</div></div>
+    <div class="op" data-p="精准 灵巧" data-n="承曦格雷伊"><div class="nm">承曦格雷伊</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip">精准</span><span class="chip">灵巧</span></div><div class="trait"><span class="tag">获得时</span> 灵巧涡轮手套 / 随身身份牌 / 精准狙击镜随机 1 件（精锐重复 1 次）</div></div>
+    <div class="op" data-p="突袭" data-n="铸铁"><div class="nm">铸铁</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip">突袭</span></div><div class="trait">售出价格 2（精锐 4）</div></div>
+    <div class="op" data-p="不屈" data-n="宴"><div class="nm">宴</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip">不屈</span></div><div class="trait"><span class="tag">休整期结束时</span> 自身售出价 +1（至多 3）<br>精锐 +2（至多 6）</div></div>
+    <div class="op" data-p="投资人" data-n="锡人"><div class="nm">锡人</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip">投资人</span></div><div class="trait"><span class="tag">获得时</span> 投资人 +4（精锐 +8）</div></div>
+    <div class="op" data-p="坚守 助力" data-n="罗比菈塔"><div class="nm">罗比菈塔</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip">坚守</span><span class="chip">助力</span></div><div class="trait"><span class="tag">休整期结束时</span> 同一行每有 1 名干员，坚守/助力 +2（精锐 +4）</div></div>
+    <div class="op" data-p="坚守 迅捷" data-n="青枳"><div class="nm">青枳</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip">坚守</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">进入休整期时</span> 自身及身后 1 格干员已激活盟约 +3（精锐 +6）</div></div>
+    <div class="op" data-p="不屈" data-n="风丸"><div class="nm">风丸</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip">不屈</span></div><div class="trait"><span class="tag">战斗中</span> 自身被击倒或与傀儡切换时，不屈 +2（每回合上限 10）<br>精锐 +4（上限 20）</div></div>
+    <div class="op" data-p="奇迹" data-n="吉星"><div class="nm">吉星</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip">奇迹</span></div><div class="trait"><span class="tag">售出时</span> 进行一次 Ⅰ 阶干员免费特殊招募（合为精锐后改为 Ⅴ 阶）</div></div>
+    <div class="op" data-p="精准 远见" data-n="空弦"><div class="nm">空弦</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip">精准</span><span class="chip">远见</span></div><div class="trait"><span class="tag">进入休整期时</span> 自身及身前 1 格干员已激活盟约 +3（精锐 +6）</div></div>
+    <div class="op" data-p="奥术 突袭" data-n="伊桑"><div class="nm">伊桑</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip">奥术</span><span class="chip">突袭</span></div><div class="trait"><span class="tag">售出时</span> 随机获得 1 名「当前人数最多盟约」的干员（不高于当前商店等级，无法获得自身）——买卖流白嫖神器</div></div>
+    <div class="op" data-p="调和" data-n="盟约·辅助干员"><div class="nm">盟约·辅助干员（巫役）</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip steel">调和</span></div><div class="trait"><span class="tag">战斗中</span> 攻击力和生命上限 +20%（精锐 +40%）</div></div>
+    <div class="op" data-p="迅捷" data-n="W"><div class="nm">W</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip">迅捷</span></div><div class="trait"><span class="tag">休整期结束时</span> 已激活迅捷 +12（精锐 +24）</div></div>
+    <div class="op" data-p="灵巧 聚合" data-n="华法琳"><div class="nm">华法琳</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip">灵巧</span><span class="chip">聚合</span></div><div class="trait"><span class="tag">战斗开始时</span> 身前 1 格干员获得特质「开启技能时自身已激活盟约 +1（每回合上限 7）」<br>精锐改为 +2（上限 14）</div></div>
+    <div class="op" data-p="远见" data-n="寒檀"><div class="nm">寒檀</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip">远见</span></div><div class="trait"><span class="tag">休整期结束时/开始时</span> 远见 +3（精锐 +6）</div></div>
+    <div class="op" data-p="助力" data-n="淬羽赫默"><div class="nm">淬羽赫默</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip">助力</span></div><div class="trait"><span class="tag">休整期结束时</span> 整备区每名干员的已激活盟约 +1（精锐 +2）</div></div>
+    <div class="op" data-p="突袭" data-n="赫德雷"><div class="nm">赫德雷</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip">突袭</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 突袭 +4（每回合上限 16）<br>精锐 +8（上限 32）</div></div>
+    <div class="op" data-p="聚合 协防干员" data-n="夜莺"><div class="nm">夜莺</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip">聚合</span><span class="chip">协防干员</span></div><div class="trait"><span class="tag">战斗结束时</span> 每有 1 名存活我方干员，自身已激活盟约 +1（精锐 +2）</div></div>
+    <div class="op" data-p="投资人" data-n="山"><div class="nm">山</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip">投资人</span></div><div class="trait"><span class="tag">战斗中</span> 造成的伤害变为弱点伤害</div></div>
+    <div class="op" data-p="奥术 精准" data-n="霍尔海雅"><div class="nm">霍尔海雅</div><div class="tier">Ⅳ</div><div class="pacts"><span class="chip">奥术</span><span class="chip">精准</span></div><div class="trait"><span class="tag">战斗中</span> 每次开技能，自身已激活盟约 +4（每场上限 8）<br>精锐 +8（上限 16）</div></div>
+    <div class="op" data-p="精准 助力" data-n="迷迭香"><div class="nm">迷迭香</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip">精准</span><span class="chip">助力</span></div><div class="trait"><span class="tag">休整期结束时</span> 精准/助力 +10（精锐 +20）</div></div>
+    <div class="op" data-p="坚守 协防干员" data-n="塞雷娅"><div class="nm">塞雷娅</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip">坚守</span><span class="chip">协防干员</span></div><div class="trait"><span class="tag">特异化</span> 身前 1 格干员若为「休整期结束时」类特质，本干员复制其特质</div></div>
+    <div class="op" data-p="协防干员" data-n="Mon3tr"><div class="nm">Mon3tr</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip">协防干员</span></div><div class="trait"><span class="tag">战斗中</span> 周围 8 格干员每场战斗叠层上限 +30%（精锐 +60%）</div></div>
+    <div class="op" data-p="协防干员" data-n="暴躁铁皮"><div class="nm">「暴躁铁皮」</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip">协防干员</span></div><div class="trait"><span class="tag">战斗中</span> 攻击力和生命上限 +60%（精锐 +120%）——森蚺策略产物，可装 4 件装备</div></div>
+    <div class="op" data-p="灵巧 不屈" data-n="隐德来希"><div class="nm">隐德来希</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip">灵巧</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">休整期结束时</span> 自身已激活盟约 +12（精锐 +24）</div></div>
+    <div class="op" data-p="投资人" data-n="可露希尔"><div class="nm">可露希尔</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip">投资人</span></div><div class="trait"><span class="tag">休整期结束时</span> 本回合每获得 1 名干员，投资人 +2（每回合上限 16）<br>精锐 +4（上限 32）</div></div>
+    <div class="op" data-p="奥术" data-n="溯光星源"><div class="nm">溯光星源</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip">奥术</span></div><div class="trait"><span class="tag">休整期结束时</span> 本回合每消耗 3 资金，奥术 +2（每回合上限 18）<br>精锐 +4（上限 36）——利息流的花钱即叠层</div></div>
+    <div class="op" data-p="奇迹" data-n="阿米娅"><div class="nm">阿米娅</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip">奇迹</span></div><div class="trait"><span class="tag">战斗中</span> 身前 1 格干员叠层时，每次额外 +1（不受叠层上限影响）<br>精锐额外 +2</div></div>
+    <div class="op" data-p="灵巧 助力" data-n="帕拉斯"><div class="nm">帕拉斯</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip">灵巧</span><span class="chip">助力</span></div><div class="trait"><span class="tag">休整期结束时</span> 自身及身前 1 格干员已激活盟约 +9（精锐 +18）</div></div>
+    <div class="op" data-p="突袭 不屈" data-n="史尔特尔"><div class="nm">史尔特尔</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip">突袭</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">部署时</span> 突袭/不屈 +4（每回合上限 16）<br>精锐 +8（上限 32）</div></div>
+    <div class="op" data-p="协防干员" data-n="缪尔赛思"><div class="nm">缪尔赛思</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip">协防干员</span></div><div class="trait"><span class="tag">获得时</span> 获得「变形同构体」×1（精锐 ×2）——变形者策略联动</div></div>
+    <div class="op" data-p="协防干员 坚守" data-n="机械师"><div class="nm">机械师</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip">协防干员</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">进入休整期时</span> 同一行至少 3 名干员时，获得 1 名「当前人数最多盟约」的干员（精锐无条件获得）</div></div>
+    <div class="op" data-p="奥术 远见" data-n="逻各斯"><div class="nm">逻各斯</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip">奥术</span><span class="chip">远见</span></div><div class="trait"><span class="tag">获得时</span> 奥术 +10、远见 +5；<span class="tag">战斗中</span> 奥/远每叠 3 层攻速 +1<br>精锐 获得 +20/+10、攻速 +2</div></div>
+    <div class="op" data-p="迅捷 远见" data-n="妮芙"><div class="nm">妮芙</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip">迅捷</span><span class="chip">远见</span></div><div class="trait"><span class="tag">战斗中</span> 范围内每有敌人陷入恐惧，迅捷 +4（每回合上限 20）<br>精锐 +8（上限 40）</div></div>
+    <div class="op" data-p="聚合 奇迹" data-n="遥"><div class="nm">遥</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip">聚合</span><span class="chip">奇迹</span></div><div class="trait"><span class="tag">战斗中</span> 范围内每有敌人被击倒，聚合/奇迹 +1（每回合上限 12）<br>精锐 +2（上限 24）</div></div>
+    <div class="op" data-p="精准 迅捷" data-n="蕾缪安"><div class="nm">蕾缪安</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip">精准</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">战斗中</span> 精准/迅捷每叠 5 层，攻击力 +1%（精锐 +2%）</div></div>
+    <div class="op" data-p="调和" data-n="魔王"><div class="nm">魔王</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip steel">调和</span></div><div class="trait"><span class="tag">休整期结束时</span> <b>所有已激活的核心盟约 +10</b>（精锐 +20）——最强通用白嫖件</div></div>
+  </div>
+
+</div>
+
+<footer>特质数据源：PRTS 盟约记录「干员数据库」+ 2026-12-02「调整 1.0.1」（2026-12-03 核对）。「精锐」= 三个同名初始干员合成后的状态。矩 / 乌有已暂离，新增镜匠 / 截云 / 诗怀雅。数值随平衡补丁变动，以游戏内为准。</footer>
+</div>
+
+<script>
+  // 盟约筛选（多选 OR）+ 名称搜索
+  (function(){
+    var pacts = ["炎","萨尔贡","维多利亚","谢拉格","阿戈尔","叙拉古","卡西米尔","乌萨斯","伊比利亚","莱塔尼亚","精准","迅捷","灵巧","奇迹","远见","投资人","突袭","不屈","坚守","助力","协防干员","聚合","奥术","调和","独行"];
+    var chipsBox = document.getElementById('chips');
+    var selected = new Set();
+    pacts.forEach(function(p){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'fchip'; b.textContent = p;
+      b.addEventListener('click', function(){
+        if(selected.has(p)){ selected.delete(p); b.classList.remove('on'); }
+        else { selected.add(p); b.classList.add('on'); }
+        apply();
+      });
+      chipsBox.appendChild(b);
+    });
+    var q = document.getElementById('q');
+    q.addEventListener('input', apply);
+
+    /* 触发时机归类 + 筛选章 */
+    var TRIGS = ['获得时','休整期','战斗','刷新','售出','特殊','常驻'];
+    function trigBucket(t){
+      t = (t || '').trim();
+      if(!t) return '常驻';
+      if(t.indexOf('获得时') === 0) return '获得时';
+      if(t.indexOf('休整期') !== -1) return '休整期';
+      if(t.indexOf('战斗') === 0) return '战斗';
+      if(t.indexOf('刷新') === 0) return '刷新';
+      if(t.indexOf('售出') === 0) return '售出';
+      if(t.indexOf('特异化') === 0) return '特殊';
+      return '常驻';
+    }
+    document.querySelectorAll('.op').forEach(function(op){
+      var tag = op.querySelector('.trait .tag');
+      op.dataset.tr = trigBucket(tag ? tag.textContent : '');
+    });
+    var tsel = [];
+    var tchipsBox = document.getElementById('tchips');
+    TRIGS.forEach(function(t){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'fchip'; b.textContent = t;
+      b.addEventListener('click', function(){
+        var i = tsel.indexOf(t);
+        if(i === -1){ tsel.push(t); b.classList.add('on'); }
+        else { tsel.splice(i,1); b.classList.remove('on'); }
+        apply();
+      });
+      tchipsBox.appendChild(b);
+    });
+
+    var fmode = 'or';
+    try{ if(localStorage.getItem('sg_fmode') === 'and') fmode = 'and'; }catch(e){}
+    var seg = document.getElementById('modeseg');
+    if(seg){
+      seg.addEventListener('click', function(ev){
+        var b = ev.target.closest('button[data-m]');
+        if(!b) return;
+        fmode = b.dataset.m;
+        seg.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x.dataset.m === fmode); });
+        try{ localStorage.setItem('sg_fmode', fmode); }catch(e){}
+        apply();
+      });
+      seg.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x.dataset.m === fmode); });
+    }
+
+    function apply(){
+      var kw = q.value.trim().toLowerCase();
+      var groups = document.querySelectorAll('.opgroup');
+      var sel = Array.from(selected);
+      var total = 0;
+      groups.forEach(function(g){
+        var visible = 0;
+        g.querySelectorAll('.op').forEach(function(op){
+          var tags = (op.dataset.p || '').split(' ').filter(Boolean);
+          var okP;
+          if(sel.length === 0) okP = true;
+          else if(fmode === 'and') okP = sel.every(function(s){ return tags.indexOf(s) !== -1; });
+          else okP = tags.some(function(t){ return sel.indexOf(t) !== -1; });
+          var okT = tsel.length === 0 || tsel.indexOf(op.dataset.tr) !== -1;
+          var okQ = !kw || (op.dataset.n || '').toLowerCase().indexOf(kw) !== -1;
+          var show = okP && okQ && okT;
+          op.style.display = show ? '' : 'none';
+          if(show) visible++;
+        });
+        g.style.display = visible ? '' : 'none';
+        total += visible;
+      });
+      var msg = document.getElementById('noneMsg');
+      if(msg) msg.style.display = (total === 0 && (sel.length > 0 || tsel.length > 0)) ? '' : 'none';
+    }
+  })();
+
+  /* 干员头像 */
+  document.querySelectorAll('.op .nm').forEach(function(nm){
+    var op = nm.closest('.op'); var n = op.dataset.n || '';
+    var w = document.createElement('span');
+    w.className = 'av sm'; w.dataset.ch = n.charAt(0);
+    var img = document.createElement('img');
+    img.loading = 'lazy'; img.alt = n;
+    img.src = 'assets/img/avatar/' + encodeURIComponent(n) + '.png';
+    img.addEventListener('error', function(){ img.remove(); });
+    w.appendChild(img);
+    nm.insertBefore(w, nm.firstChild);
+  });
+</script>
+</body>
+</html>
