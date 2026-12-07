@@ -18,11 +18,18 @@
     return '<a href="' + href(n.file) + '"' + (isOn(n.file) ? ' class="on"' : '') + '>' + n.label + '</a>';
   }).join('');
 
-  var menu = BOOK.chapters.map(function (c, i) {
-    var sep = (i > 0 && c.group !== BOOK.chapters[i - 1].group) ? '<div class="sep"></div>' : '';
-    var on = isOn(c.file) ? ' class="on"' : '';
-    return sep + '<a href="' + href(c.file) + '"' + on + '><span>' + c.no + '</span>' + c.title + '</a>';
-  }).join('');
+  // 全部章节下拉：主领域按 group 分段，其它领域整段追加
+  var menu = '';
+  (BOOK.domains || []).forEach(function (d, di) {
+    var list = d.primary ? BOOK.chapters : d.chapters;
+    if (!list || !list.length) return;
+    if (di > 0) menu += '<div class="sep"></div>';
+    menu += list.map(function (c, i) {
+      var sep = (d.primary && i > 0 && c.group !== list[i - 1].group) ? '<div class="sep"></div>' : '';
+      var on = isOn(c.file) ? ' class="on"' : '';
+      return sep + '<a href="' + href(c.file) + '"' + on + '><span>' + c.no + '</span>' + c.title + '</a>';
+    }).join('');
+  });
 
   host.outerHTML =
     '<header class="site-head">' +

@@ -1,0 +1,154 @@
+/* MySQL 篇共用样式 —— 第 01 章的样式抽出来给 02~10 章复用。
+   变量全部来自 assets/tokens.css + assets/theme.css，主题切换自动跟随。 */
+
+* { box-sizing:border-box; margin:0; padding:0; }
+body {
+  background:var(--bg); color:var(--fg);
+  font-family:"Cascadia Code",Consolas,"Microsoft YaHei",monospace;
+  padding:26px 26px 60px; line-height:1.68; font-size:16px;
+}
+h1 { font-size:25px; line-height:1.35; margin-bottom:6px; }
+h2 { font-size:19px; color:var(--fg); margin:34px 0 4px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+h2 .num { color:var(--accent); margin-right:10px; }
+h3 { font-size:16.5px; color:var(--dim); font-weight:normal; margin:18px 0 8px; }
+p { margin:8px 0; }
+code, .mono { font-family:var(--mono); }
+code { background:var(--code-bg, #1c2128); border:1px solid var(--border); border-radius:4px; padding:0 5px; font-size:14.5px; }
+.sub { color:var(--dim); font-size:16px; margin:8px 0 4px; }
+.dim { color:var(--dim); }
+.ok { color:var(--ok); } .warn { color:var(--warn); } .err { color:var(--err); }
+.blue { color:var(--blue); } .cyan { color:var(--cyan); } .green { color:var(--green); }
+.violet { color:var(--violet); } .orange { color:var(--accent); }
+a { color:var(--link); }
+.wrap { max-width:1180px; margin:0 auto; }
+.panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:16px 18px; margin:14px 0; }
+.note { font-size:15px; color:var(--dim); border-left:3px solid var(--border); padding:6px 12px; margin:12px 0; }
+.note.warn { border-left-color:var(--warn); }
+.note.ok { border-left-color:var(--ok); }
+.nav { display:flex; flex-wrap:wrap; gap:14px; font-size:15px; margin:10px 0 4px; }
+.nav a { color:var(--dim); text-decoration:none; border-bottom:1px solid var(--border); padding-bottom:1px; }
+.nav a:hover { color:var(--blue); }
+.nav a.on { color:var(--accent); border-bottom-color:var(--accent); }
+table { border-collapse:collapse; width:100%; font-size:14.5px; margin:8px 0; }
+th, td { border:1px solid var(--border); padding:6px 9px; text-align:left; vertical-align:top; }
+th { background:var(--panel2, #0d1117); color:var(--dim); font-weight:normal; white-space:nowrap; }
+td.n { text-align:right; white-space:nowrap; }
+.scroll { overflow-x:auto; }
+pre { background:var(--code-bg, #1c2128); border:1px solid var(--border); border-radius:6px; padding:12px 14px; overflow-x:auto; font-size:14px; line-height:1.6; }
+pre.sql::before { content:"SQL"; display:block; color:var(--dim); font-size:12.5px; margin-bottom:6px; }
+pre.sh::before { content:"SHELL"; display:block; color:var(--dim); font-size:12.5px; margin-bottom:6px; }
+button { background:color-mix(in srgb, var(--fg) 9%, var(--panel)); color:var(--fg); border:1px solid var(--border); padding:6px 13px; border-radius:6px; cursor:pointer; font:inherit; font-size:15px; }
+button:hover { border-color:var(--dim); }
+button.on { background:var(--accent); border-color:var(--accent); color:#12181f; font-weight:bold; }
+.switch { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 14px; }
+.switch .lab { color:var(--dim); font-size:14.5px; margin-right:4px; }
+.kvtab td:first-child { white-space:nowrap; color:var(--dim); }
+.two { display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start; }
+.two > div { flex:1 1 460px; min-width:420px; }
+.tag { display:inline-block; font-size:12.5px; padding:1px 7px; border-radius:20px; border:1px solid var(--border); color:var(--dim); }
+.tag.fixed { border-color:var(--blue); color:var(--blue); }
+.tag.var { border-color:var(--cyan); color:var(--cyan); }
+.tag.hot { border-color:var(--accent); color:var(--accent); }
+
+/* ---- 字节条 / hex ---- */
+.bytebar { display:flex; border:1px solid var(--border); border-radius:6px; overflow:hidden; margin:10px 0 6px; height:34px; background:var(--panel2,#0d1117); }
+.bytebar div { display:flex; align-items:center; justify-content:center; font-size:12px; color:#0d1117; overflow:hidden; white-space:nowrap; border-right:1px solid rgba(13,17,23,.55); }
+.b-fil { background:#6e7681; } .b-ph { background:var(--blue); } .b-seg { background:var(--violet); }
+.b-sys { background:var(--cyan); } .b-rec { background:var(--green); }
+.b-free { background:#3a414b; color:#c7d0d8 !important; } .b-dir { background:var(--accent); }
+.b-tr { background:#6e7681; } .b-hdr { background:#d2a8ff; } .b-null { background:#f0883e; }
+.b-lens { background:#39c5cf; } .b-data { background:#3fb950; }
+.b-lv0 { background:var(--green); } .b-lv1 { background:var(--blue); } .b-lv2 { background:var(--accent); }
+.b-lv3 { background:var(--violet); }
+.legend { display:flex; gap:14px; flex-wrap:wrap; font-size:13.5px; color:var(--dim); margin:6px 0 2px; }
+.legend span { display:flex; gap:6px; align-items:center; }
+.legend i { width:11px; height:11px; border-radius:2px; display:block; }
+.hex { font-size:13.5px; line-height:1.75; white-space:pre; overflow-x:auto; background:var(--panel2,#0d1117); border:1px solid var(--border); border-radius:6px; padding:10px 12px; }
+.hex .off { color:#5c6570; }
+.hex .txt { color:#6e7681; }
+.hex b { font-weight:normal; border-radius:2px; padding:0 1px; }
+.hex b.fil { background:#39404a; color:#c9d1d9; } .hex b.ph { background:#1f4b7a; color:#dbeafe; }
+.hex b.seg { background:#4b3a68; color:#f0e6ff; } .hex b.sys { background:#1d5b63; color:#d6fbfb; }
+.hex b.rec { background:#1d5b33; color:#d6f5dd; } .hex b.free { background:#252b33; color:#8b949e; }
+.hex b.dir { background:#7a4415; color:#ffe9d0; } .hex b.tr { background:#39404a; color:#c9d1d9; }
+.hex b.hdr { background:#5b4a7a; color:#f0e6ff; } .hex b.null { background:#7a4415; color:#ffe9d0; }
+.hex b.lens { background:#1d5b63; color:#d6fbfb; } .hex b.data { background:#1d5b33; color:#d6f5dd; }
+.hex b.sel { outline:1px solid var(--accent); }
+.hex b.key { background:#7a4415; color:#ffe9d0; }
+
+/* ---- 五层容器（第 01 章） ---- */
+.layers { font-size:14.5px; }
+.layer { border:1px solid var(--border); border-radius:8px; padding:7px 9px; margin:7px; background:var(--panel2, #0d1117); }
+.lhead { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+.lhead b { font-size:15.5px; }
+.lhead .v { color:var(--dim); }
+.lbody { margin-top:6px; }
+.l-table { border-color:#3d444d; } .l-table > .lhead b { color:var(--accent); }
+.l-seg   { border-color:#5b4a7a; } .l-seg > .lhead b { color:var(--violet); }
+.l-ext   { border-color:#2f5f6b; } .l-ext > .lhead b { color:var(--cyan); }
+.l-page  { border-color:#2f4a6b; } .l-page > .lhead b { color:var(--blue); }
+.l-row   { border-color:#2f5b39; } .l-row > .lhead b { color:var(--green); }
+.lrow-body { display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:14px; padding:3px 2px 1px; }
+.lrow-body .kv { color:var(--dim); }
+.lrow-body .kv b { color:var(--fg); font-weight:normal; }
+.unitbar { display:flex; gap:0; border:1px solid var(--border); border-radius:6px; overflow:hidden; margin:10px 0 4px; height:26px; }
+.unitbar div { display:flex; align-items:center; justify-content:center; font-size:12.5px; color:#0d1117; white-space:nowrap; overflow:hidden; }
+
+/* ---- 记录按钮（第 01 章） ---- */
+.rec-list { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
+.rec-btn { text-align:left; line-height:1.5; }
+.rec-btn small { display:block; color:var(--dim); font-size:12.5px; }
+.rec-btn.on small { color:#12181f; }
+.anat { display:flex; gap:10px; flex-wrap:wrap; align-items:stretch; margin:10px 0; }
+.anat .seg { border:1px solid var(--border); border-radius:6px; padding:8px 10px; min-width:150px; flex:1 1 170px; background:var(--panel2,#0d1117); }
+.anat .seg .t { font-size:13px; color:var(--dim); }
+.anat .seg .v { font-size:14.5px; }
+.anat .seg .h { font-family:var(--mono); font-size:13px; letter-spacing:.5px; }
+
+/* ---- 树形图 ---- */
+.tree { display:flex; flex-direction:column; align-items:center; gap:4px; margin:14px 0; font-size:13px; }
+.tree .lvl { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
+.tree .node { border:1px solid var(--border); border-radius:7px; padding:6px 11px; background:var(--panel2,#0d1117); text-align:center; min-width:96px; }
+.tree .node b { display:block; font-size:13px; }
+.tree .node small { display:block; color:var(--dim); font-size:11.5px; }
+.tree .node.root { border-color:var(--accent); }
+.tree .node.l1 { border-color:var(--blue); }
+.tree .node.leaf { border-color:var(--green); }
+.tree .node.hot { background:color-mix(in srgb,var(--accent) 14%, var(--panel2,#0d1117)); }
+.tree .arrows { color:var(--faint); font-size:17px; line-height:1; margin:1px 0; }
+.tree .lvlabel { font-size:11.5px; color:var(--dim); letter-spacing:.08em; }
+
+/* ---- 记录字段表 ---- */
+.fields { display:flex; flex-direction:column; gap:2px; margin:10px 0; }
+.fields .f { display:flex; gap:10px; align-items:baseline; padding:4px 9px; background:var(--panel2,#0d1117); border-left:3px solid var(--border); border-radius:0 5px 5px 0; font-size:13.5px; }
+.fields .f .nm { flex:0 0 130px; color:var(--cyan); }
+.fields .f .ty { flex:0 0 90px; color:var(--dim); font-size:12px; }
+.fields .f .of { flex:0 0 92px; color:var(--faint); font-size:12px; text-align:right; }
+.fields .f .vl { flex:1; min-width:0; word-break:break-all; }
+.fields .f.pk { border-left-color:var(--accent); } .fields .f.pk .nm { color:var(--accent); }
+.fields .f.hid { border-left-color:var(--violet); } .fields .f.hid .nm { color:var(--violet); }
+
+/* ---- 状态/徽标 ---- */
+.pill { display:inline-block; font-size:11.5px; padding:1px 8px; border-radius:999px; border:1px solid var(--border); color:var(--dim); font-family:var(--mono); }
+.pill.grant { border-color:var(--ok); color:var(--ok); }
+.pill.wait { border-color:var(--warn); color:var(--warn); }
+.pill.granted { border-color:var(--ok); color:var(--ok); }
+.pill.x { border-color:var(--err); color:var(--err); }
+.pill.gap { border-color:var(--cyan); color:var(--cyan); }
+.pill.nk { border-color:var(--violet); color:var(--violet); }
+
+/* ---- 迷你条形图 ---- */
+.bars { display:flex; flex-direction:column; gap:3px; margin:10px 0; font-size:13px; }
+.bars .row { display:flex; gap:9px; align-items:center; }
+.bars .row .lb { flex:0 0 128px; color:var(--dim); font-size:12.5px; }
+.bars .row .bar { flex:1; height:16px; background:var(--panel2,#0d1117); border-radius:3px; overflow:hidden; }
+.bars .row .bar i { display:block; height:100%; background:var(--blue); }
+.bars .row .vv { flex:0 0 92px; text-align:right; color:var(--fg); font-size:12.5px; }
+
+/* ---- 章节尾 ---- */
+.nextup { margin-top:40px; padding-top:16px; border-top:1px solid var(--border); color:var(--dim); font-size:15px; }
+.nextup b { color:var(--fg); }
+@media (max-width:760px) {
+  body { padding:18px 14px 50px; font-size:15px; }
+  .two > div { min-width:0; }
+}

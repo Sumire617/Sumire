@@ -19,11 +19,194 @@ window.BOOK = {
     { no:'E6', title:'多 Agent 运行时', file:'agent/Multi-Agent.html', group:'ext', hub:{"kind":"eng","title":"多 Agent 运行时 —— 上下文隔离了，账单和失败没有","lead":"委派页讲的是「子 agent 是一段新对话」；这一页讲跑起来之后：谁管谁、怎么交任务、怎么取消、怎么防止十个子 agent 同时烧钱。","sections":["01 · 三种运行时拓扑","02 · Handoff 契约","03 · 共享什么，不共享什么","04 · 取消、超时与失败传播","05 · 并发、成本与失控扇出","06 · 追踪与汇总","07 · 检查表"],"kv":"上下文隔离了，账单和失败没有隔离"} },
     { no:'▤', title:'术语表', file:'agent/Glossary.html', group:'ref', ancillary:true },
   ],
+  mysql: {
+    label:'MySQL',
+    subtitle:'InnoDB 存储引擎 · 从字节到行',
+    chapters:[
+      { no:'01', title:'InnoDB 存储引擎与数据组织', file:'mysql/InnoDB-Storage.html',
+        hub:{
+          lead:'InnoDB 不是「把行写进文件」。它把<b>行</b>装进<b>页</b>，把<b>页</b>装进<b>区</b>，把<b>区</b>交给<b>段</b>，段最终住在<b>表空间</b>（.ibd 文件）里。这一页的每个数字，都来自本机 MySQL 9.2.0 真实 .ibd 文件的字节。',
+          kv:'表 ⊃ 段 ⊃ 区 ⊃ 页 ⊃ 行 —— 每一层都只管分配空间',
+          sections:[
+            '五层容器：一次看全',
+            '表：.ibd 文件里到底有什么',
+            '段：一个索引，两个段',
+            '区：1 MB 的空间分配单位',
+            '页：16 KB 的解剖',
+            '行：一条记录长什么样',
+            '自己验：能跑的命令清单',
+            '五个最容易讲错的地方'
+          ]
+        } },
+      { no:'02', title:'B+ 树索引：结构、分裂与合并', file:'mysql/BPlus-Tree.html',
+        hub:{
+          lead:'索引不是「一张表」，是一棵 <b>B+ 树</b>。27 万行的真实树有三层：根页 3 条指针，3 个内部页挂着 1876 个叶页。页满了怎么裂、删多了怎么合，都留在 <code>.ibd</code> 的字节里 —— 这一页把 garbage 数出来给你看。',
+          kv:'内部记录 13 字节，叶记录 105 字节 —— 所以叶子页胖、内部页瘦',
+          sections:[
+            '为什么要一棵树',
+            '真实的三层结构',
+            '内部节点：一个键 + 一个子页号',
+            '叶页链表：范围扫描靠它',
+            '分裂：页满了怎么办',
+            '合并：删多了会怎样',
+            '15/16 规则：为什么不是对半分'
+          ]
+        } },
+      { no:'03', title:'二级索引与回表', file:'mysql/Secondary-Index.html',
+        hub:{
+          lead:'二级索引里存的不是整行，而是<b>索引列 + 主键</b>。实测：聚簇叶子记录 53 字节，带两个隐藏列；二级叶子记录只有 34 字节，一个隐藏列都没有。所以查全行要再走一趟 —— 这就是<b>回表</b>。',
+          kv:'二级索引不带隐藏列 —— 它只知道自己能回答的问题',
+          sections:[
+            '二级索引里到底有什么',
+            '回表：一次查询两条路',
+            '覆盖索引：什么时候不用回表',
+            '索引下推：条件在索引里先算',
+            '复合索引的字段顺序',
+            '为什么二级索引必须带主键'
+          ]
+        } },
+      { no:'04', title:'事务：undo log 与 MVCC', file:'mysql/Undo-MVCC.html',
+        hub:{
+          lead:'改一行不是原地改 —— 是<b>写新版本，把旧版本存进 undo</b>。读的时候按快照找对应版本，所以读不阻塞写、写不阻塞读。代价是 undo 会涨，长事务不提交，purge 就清不掉。',
+          kv:'快照读走的是历史版本链，不是当前版本',
+          sections:[
+            '改一行到底发生了什么',
+            'MVCC 快照：四次读的时间线',
+            '三个隐藏列：谁改的、undo 在哪',
+            'undo 表空间在磁盘上',
+            '长事务：history list 为什么会涨',
+            'purge：谁来收拾旧版本'
+          ]
+        } },
+      { no:'05', title:'redo log 与崩溃恢复', file:'mysql/Redo-Log.html',
+        hub:{
+          lead:'redo log 不是数据，是<b>流水账</b>：「我对哪个页做了什么」。崩溃后靠它把没落盘的改动重放一遍。实测 32 个 redo 文件共 64 MB，块头里能直接读出 <code>MySQL 9.2.0</code> 的版本字符串。',
+          kv:'WAL：数据页可以慢慢刷，redo 必须先落盘',
+          sections:[
+            'redo log 记的是什么',
+            '八个 LSN 各指什么',
+            'LSN 真的会涨',
+            'redo 落在哪些文件里',
+            '块头：512 字节里有什么',
+            'checkpoint 推进了什么',
+            '崩溃恢复的两个阶段'
+          ]
+        } },
+      { no:'06', title:'锁：行锁、间隙锁与 next-key', file:'mysql/Locks.html',
+        hub:{
+          lead:'同一张表，四条不同的 SQL，锁完全不一样：<code>X,REC_NOT_GAP</code>（只锁行）、<code>X,GAP</code>（只锁间隙）、<code>X</code>（next-key，行 + 间隙）、<code>S</code>（共享）。本页每一种都是当场抓出来的真实锁快照。',
+          kv:'加不加索引，锁的范围天差地别',
+          sections:[
+            '从表级到记录级',
+            '四种场景四种锁',
+            '间隙锁：防幻读的那道闸',
+            'next-key：记录和间隙一起锁',
+            '意向锁：表级和行级不打架',
+            '真实的锁等待链',
+            '走不走索引，锁的范围完全不同'
+          ]
+        } },
+      { no:'07', title:'Buffer Pool 与页的换入换出', file:'mysql/Buffer-Pool.html',
+        hub:{
+          lead:'512 MB 的内存缓存，装着 17577 个页。实测命中分布：INDEX 页 15259 个、UNDO_LOG 页 1899 个，LRU 链表里 6399 个是「老区」的。全表扫描一次，你的热数据可能就被挤出去了 —— 除非有老区机制。',
+          kv:'为什么 LRU 要分老区和新区',
+          sections:[
+            '缓冲池里装的是什么',
+            '按页类型看占用',
+            '命中率与空闲页',
+            'LRU 链表与老区机制',
+            '脏页：改了还没落盘',
+            '刷盘：checkpoint 与 IO 线程',
+            'doublewrite：写崩了怎么救'
+          ]
+        } },
+      { no:'08', title:'大字段：行外存储与 overflow 页', file:'mysql/Overflow-Large-Field.html',
+        hub:{
+          lead:'一行塞不进 16 KB 的页怎么办？InnoDB 把大字段拆出去，记录里只留一个指针。实测 t_overflow.ibd 一共 8 页：1 个索引页装着 3 条记录，另外 2 页专门存大字段本体。',
+          kv:'行内放不下就放外面 —— 页里只留指针',
+          sections:[
+            '一行到底能有多大',
+            '行内与行外：两种存法',
+            '实测：8 个页里 3 个是 LOB 页',
+            'LOB 页去了独立的表空间',
+            '记录里那个 20 字节的指针',
+            '大字段该怎么设计'
+          ]
+        } },
+      { no:'09', title:'优化器与索引选择', file:'mysql/Optimizer.html',
+        hub:{
+          lead:'九条 SQL，九份真实的 EXPLAIN。同一张表，查全行要回表、查单列不用；复合索引只用到前缀时 key_len 会变短；索引列被函数包住，直接全表扫。优化器凭什么这么选？',
+          kv:'type 这一列从 const 到 ALL，差了十万倍',
+          sections:[
+            '优化器在做什么',
+            'EXPLAIN 逐列读',
+            '九条 SQL 的真实对照',
+            '回表 vs 覆盖索引',
+            '复合索引的前缀',
+            '统计信息从哪来',
+            '优化器也会选错'
+          ]
+        } },
+      { no:'10', title:'分区表', file:'mysql/Partitioning.html',
+        hub:{
+          lead:'分区是<b>文件级</b>的：p0/p1/p2 三个 RANGE 分区，就是三个独立的 <code>.ibd</code> 文件、三棵独立的 B+ 树、三个不同的 index_id。好处是能整块丢弃历史数据，代价是唯一键必须带上分区列。',
+          kv:'分区是文件级 —— 每个分区一棵独立的树',
+          sections:[
+            '一张逻辑表，几个物理分区',
+            '文件级：三个 .ibd 就是证据',
+            '每个分区一棵独立的树',
+            '分区裁剪：只碰该碰的分区',
+            'RANGE 分区怎么定边界',
+            '分区不等于分表'
+          ]
+        } }
+    ],
+    roadmap:[
+      { no:'02', title:'B+ 树索引：结构、分裂与合并', why:'页满了怎么办？为什么叶子页比内部页胖？' },
+      { no:'03', title:'二级索引与回表', why:'覆盖索引、索引下推到底省了什么' },
+      { no:'04', title:'事务：undo log 与 MVCC', why:'快照是怎么来的，为什么长事务会拖住空间' },
+      { no:'05', title:'redo log 与崩溃恢复', why:'WAL、两阶段提交、recovery 做了什么' },
+      { no:'06', title:'锁：行锁、间隙锁与 next-key', why:'为什么加个索引锁的范围就变了' },
+      { no:'07', title:'Buffer Pool 与页的换入换出', why:'LRU 链表、冷热分离、脏页刷盘' },
+      { no:'08', title:'大字段：行外存储与 overflow 页', why:'VARCHAR 存不下了字节去哪了' },
+      { no:'09', title:'优化器与索引选择', why:'它凭什么选了你以为不该选的索引' },
+      { no:'10', title:'分区表', why:'分区是文件级还是逻辑级' }
+    ]
+  },
   siteNav: [
     { label:'总览',   file:'index.html' },
-    { label:'发展史', file:'agent/History.html' },
-    { label:'工程篇', file:'agent/index.html' },
-    { label:'术语表', file:'agent/Glossary.html' },
-    { label:'项目',   file:'projects/index.html' }
+    { label:'发展史', file:'agent/History.html' }
   ]
 };
+
+// 领域清单 —— 阅读壳完全由它驱动。加一个领域 = 加一条记录，不用改任何脚本。
+// chapters 里带 no 的是正文章节；extra 是附属页面（不进编号、不计进度）。
+window.BOOK.domains = [
+  {
+    key:'agent', label:'AGENT', nav:'工程篇', title:'历史 × 工程', primary:true,
+    home:'agent/index.html',
+    readKey:'agent-book-read', stateKey:'agent-book-reading-state',
+    desc:'从「模型怎么表达要调工具」一路读到「多 Agent 运行时怎么不炸」。十篇机制 + 六篇工程 + 发展史与术语表。',
+    chapters: window.BOOK.chapters.filter(function (c) { return !c.ancillary; }),
+    extra:[{ label:'术语表', file:'agent/Glossary.html' }, { label:'工程篇目录', file:'agent/index.html' }]
+  },
+  window.BOOK.mysql
+];
+window.BOOK.mysql.key = 'mysql';
+window.BOOK.mysql.label = 'MYSQL';
+window.BOOK.mysql.nav = 'MySQL';
+window.BOOK.mysql.title = window.BOOK.mysql.subtitle || 'InnoDB 存储引擎';
+window.BOOK.mysql.home = 'mysql/index.html';
+window.BOOK.mysql.readKey = 'mysql-book-read';
+window.BOOK.mysql.stateKey = 'mysql-book-reading-state';
+window.BOOK.mysql.desc = '一次只讲一个知识点，每章都从真实 .ibd 字节出发 —— 表、段、区、页、行拆开看，不是背概念。';
+window.BOOK.mysql.extra = [];
+
+// 领域目录页自动进站点导航，再补上尾部的固定栏目。
+window.BOOK.domains.forEach(function (d) {
+  if (d.home && d.nav) window.BOOK.siteNav.push({ label: d.nav, file: d.home });
+});
+window.BOOK.siteNav.push(
+  { label:'术语表', file:'agent/Glossary.html' },
+  { label:'项目',   file:'projects/index.html' }
+);
