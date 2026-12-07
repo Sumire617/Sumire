@@ -1,1070 +1,2733 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Character 调试台</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%238aa0ff'/%3E%3Cstop offset='1' stop-color='%23b09aff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='9' fill='url(%23g)'/%3E%3C/svg%3E">
-<style>
-:root{
-  color-scheme: dark;
-  --bg:#0b0d12; --bg2:#10131a; --bg3:#151922; --bg4:#1c212c;
-  --line:rgba(255,255,255,.062); --line2:rgba(255,255,255,.11);
-  --tx:#e7eaf1; --tx2:#98a1b3; --tx3:#5f6779;
-  --acc:#8aa0ff; --acc-strong:#6f88f7; --acc-soft:rgba(138,160,255,.12);
-  --green:#66cc98; --purple:#b09aff; --orange:#e6ab60; --red:#e57878; --cyan:#6cc9d2;
-  --glow:rgba(138,160,255,.09); --glow2:rgba(138,160,255,.05);
-  --dot-glow:rgba(138,160,255,.5);
-  --pri1:#5f79ef; --pri2:#5145c6;
-  --scroll:rgba(255,255,255,.14); --scroll-h:rgba(255,255,255,.22);
-  --shadow:rgba(0,0,0,.32); --shadow-l:rgba(0,0,0,.5);
-  --mono:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace;
-  --sans:"Inter var","Segoe UI Variable","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
-  --r:10px; --r-s:7px;
-}
-:root[data-theme="light"]{
-  color-scheme: light;
-  --bg:#f3f5f9; --bg2:#ffffff; --bg3:#eef1f7; --bg4:#e3e8f2;
-  --line:#e2e7f0; --line2:#ccd4e3;
-  --tx:#1b2231; --tx2:#5a6579; --tx3:#8d97ab;
-  --acc:#3f61d8; --acc-strong:#3353c6; --acc-soft:rgba(63,97,216,.10);
-  --green:#18855c; --purple:#6a4fd4; --orange:#b8730f; --red:#c34b47; --cyan:#0d8a97;
-  --glow:rgba(63,97,216,.06); --glow2:rgba(63,97,216,.04);
-  --dot-glow:rgba(63,97,216,.35);
-  --pri1:#3f61d8; --pri2:#5240c2;
-  --scroll:rgba(28,40,64,.18); --scroll-h:rgba(28,40,64,.3);
-  --shadow:rgba(28,40,64,.08); --shadow-l:rgba(28,40,64,.16);
-}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-html,body{height:100%}
-body{
-  margin:0; font-family:var(--sans); font-size:13.5px; color:var(--tx);
-  background:
-    radial-gradient(1100px 560px at 78% -14%,var(--glow),transparent 62%),
-    radial-gradient(700px 420px at -8% 108%,var(--glow2),transparent 60%),
-    var(--bg);
-  display:flex; flex-direction:column; overflow:hidden;
-  transition:background-color .25s,color .25s;
-  -webkit-font-smoothing:antialiased;
-}
-::selection{background:var(--acc-soft);color:var(--tx)}
-::-webkit-scrollbar{width:7px;height:7px}
-::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:5px;border:2px solid transparent;background-clip:content-box}
-::-webkit-scrollbar-thumb:hover{background:var(--scroll-h);background-clip:content-box}
-::-webkit-scrollbar-track{background:transparent}
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Character 调试台</title>
+        <link
+            rel="icon"
+            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%238aa0ff'/%3E%3Cstop offset='1' stop-color='%23b09aff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='9' fill='url(%23g)'/%3E%3C/svg%3E" />
+        <style>
+            :root {
+                color-scheme: dark;
+                --bg: #0b0d12;
+                --bg2: #10131a;
+                --bg3: #151922;
+                --bg4: #1c212c;
+                --line: rgba(255, 255, 255, 0.062);
+                --line2: rgba(255, 255, 255, 0.11);
+                --tx: #e7eaf1;
+                --tx2: #98a1b3;
+                --tx3: #5f6779;
+                --acc: #8aa0ff;
+                --acc-strong: #6f88f7;
+                --acc-soft: rgba(138, 160, 255, 0.12);
+                --green: #66cc98;
+                --purple: #b09aff;
+                --orange: #e6ab60;
+                --red: #e57878;
+                --cyan: #6cc9d2;
+                --glow: rgba(138, 160, 255, 0.09);
+                --glow2: rgba(138, 160, 255, 0.05);
+                --dot-glow: rgba(138, 160, 255, 0.5);
+                --pri1: #5f79ef;
+                --pri2: #5145c6;
+                --scroll: rgba(255, 255, 255, 0.14);
+                --scroll-h: rgba(255, 255, 255, 0.22);
+                --shadow: rgba(0, 0, 0, 0.32);
+                --shadow-l: rgba(0, 0, 0, 0.5);
+                --mono:
+                    ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas,
+                    monospace;
+                --sans:
+                    "Inter var", "Segoe UI Variable", "Segoe UI",
+                    "Microsoft YaHei", system-ui, sans-serif;
+                --r: 10px;
+                --r-s: 7px;
+            }
+            :root[data-theme="light"] {
+                color-scheme: light;
+                --bg: #f3f5f9;
+                --bg2: #ffffff;
+                --bg3: #eef1f7;
+                --bg4: #e3e8f2;
+                --line: #e2e7f0;
+                --line2: #ccd4e3;
+                --tx: #1b2231;
+                --tx2: #5a6579;
+                --tx3: #8d97ab;
+                --acc: #3f61d8;
+                --acc-strong: #3353c6;
+                --acc-soft: rgba(63, 97, 216, 0.1);
+                --green: #18855c;
+                --purple: #6a4fd4;
+                --orange: #b8730f;
+                --red: #c34b47;
+                --cyan: #0d8a97;
+                --glow: rgba(63, 97, 216, 0.06);
+                --glow2: rgba(63, 97, 216, 0.04);
+                --dot-glow: rgba(63, 97, 216, 0.35);
+                --pri1: #3f61d8;
+                --pri2: #5240c2;
+                --scroll: rgba(28, 40, 64, 0.18);
+                --scroll-h: rgba(28, 40, 64, 0.3);
+                --shadow: rgba(28, 40, 64, 0.08);
+                --shadow-l: rgba(28, 40, 64, 0.16);
+            }
+            * {
+                box-sizing: border-box;
+            }
+            [hidden] {
+                display: none !important;
+            }
+            html,
+            body {
+                height: 100%;
+            }
+            body {
+                margin: 0;
+                font-family: var(--sans);
+                font-size: 13.5px;
+                color: var(--tx);
+                background:
+                    radial-gradient(
+                        1100px 560px at 78% -14%,
+                        var(--glow),
+                        transparent 62%
+                    ),
+                    radial-gradient(
+                        700px 420px at -8% 108%,
+                        var(--glow2),
+                        transparent 60%
+                    ),
+                    var(--bg);
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+                transition:
+                    background-color 0.25s,
+                    color 0.25s;
+                -webkit-font-smoothing: antialiased;
+            }
+            ::selection {
+                background: var(--acc-soft);
+                color: var(--tx);
+            }
+            ::-webkit-scrollbar {
+                width: 7px;
+                height: 7px;
+            }
+            ::-webkit-scrollbar-thumb {
+                background: var(--scroll);
+                border-radius: 5px;
+                border: 2px solid transparent;
+                background-clip: content-box;
+            }
+            ::-webkit-scrollbar-thumb:hover {
+                background: var(--scroll-h);
+                background-clip: content-box;
+            }
+            ::-webkit-scrollbar-track {
+                background: transparent;
+            }
 
-/* ---------- 顶栏 ---------- */
-header{
-  display:flex; align-items:center; gap:8px; padding:0 14px; height:54px; flex:none;
-  background:color-mix(in srgb,var(--bg2) 82%,transparent);
-  backdrop-filter:blur(14px) saturate(1.1);
-  border-bottom:1px solid var(--line);
-}
-.brand{display:flex;align-items:baseline;gap:9px;margin-right:10px}
-.brand .dot{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--purple));box-shadow:0 0 12px var(--dot-glow);align-self:center}
-.brand b{font-size:14.5px;font-weight:650;letter-spacing:.3px}
-.brand span{font-size:11px;color:var(--tx3);letter-spacing:.2px}
-.spacer{flex:1}
-.btn{
-  display:inline-flex; align-items:center; gap:6px; justify-content:center;
-  border:1px solid var(--line2); background:transparent; color:var(--tx2);
-  height:30px; padding:0 11px; border-radius:8px; cursor:pointer;
-  font-size:12.5px; font-family:var(--sans); white-space:nowrap;
-  transition:border-color .14s,background .14s,color .14s,transform .05s;
-}
-.btn svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.btn:hover{border-color:color-mix(in srgb,var(--acc) 55%,var(--line2));background:var(--bg3);color:var(--tx)}
-.btn:active{transform:translateY(1px)}
-.btn.primary{background:linear-gradient(135deg,var(--pri1),var(--pri2));border-color:transparent;font-weight:600;color:#fff}
-.btn.primary:hover{filter:brightness(1.1)}
-.btn.danger:hover{border-color:color-mix(in srgb,var(--red) 60%,var(--line2));color:var(--red)}
-.btn:disabled{opacity:.42;cursor:not-allowed}
-.btn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.btn.icon{width:30px;padding:0}
-.btn.sm{height:25px;padding:0 9px;font-size:11.5px;border-radius:6px}
-.btn.sm svg{width:12px;height:12px}
-select.btn,input.btn{height:30px;padding:0 9px;color:var(--tx)}
-select.btn{appearance:none;padding-right:26px;background-image:linear-gradient(45deg,transparent 50%,var(--tx3) 50%),linear-gradient(135deg,var(--tx3) 50%,transparent 50%);background-position:calc(100% - 14px) 13px,calc(100% - 9px) 13px;background-size:5px 5px;background-repeat:no-repeat}
-label.fld{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--tx3);white-space:nowrap}
-label.fld select{font-size:12px;color:var(--tx2);height:29px}
+            /* ---------- 顶栏 ---------- */
+            header {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 0 14px;
+                height: 54px;
+                flex: none;
+                background: color-mix(in srgb, var(--bg2) 82%, transparent);
+                backdrop-filter: blur(14px) saturate(1.1);
+                border-bottom: 1px solid var(--line);
+            }
+            .brand {
+                display: flex;
+                align-items: baseline;
+                gap: 9px;
+                margin-right: 10px;
+            }
+            .brand .dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: linear-gradient(135deg, var(--acc), var(--purple));
+                box-shadow: 0 0 12px var(--dot-glow);
+                align-self: center;
+            }
+            .brand b {
+                font-size: 14.5px;
+                font-weight: 650;
+                letter-spacing: 0.3px;
+            }
+            .brand span {
+                font-size: 11px;
+                color: var(--tx3);
+                letter-spacing: 0.2px;
+            }
+            .spacer {
+                flex: 1;
+            }
+            .btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                justify-content: center;
+                border: 1px solid var(--line2);
+                background: transparent;
+                color: var(--tx2);
+                height: 30px;
+                padding: 0 11px;
+                border-radius: 8px;
+                cursor: pointer;
+                font-size: 12.5px;
+                font-family: var(--sans);
+                white-space: nowrap;
+                transition:
+                    border-color 0.14s,
+                    background 0.14s,
+                    color 0.14s,
+                    transform 0.05s;
+            }
+            .btn svg {
+                width: 14px;
+                height: 14px;
+                flex: none;
+                stroke: currentColor;
+                fill: none;
+                stroke-width: 1.5;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+            }
+            .btn:hover {
+                border-color: color-mix(in srgb, var(--acc) 55%, var(--line2));
+                background: var(--bg3);
+                color: var(--tx);
+            }
+            .btn:active {
+                transform: translateY(1px);
+            }
+            .btn.primary {
+                background: linear-gradient(135deg, var(--pri1), var(--pri2));
+                border-color: transparent;
+                font-weight: 600;
+                color: #fff;
+            }
+            .btn.primary:hover {
+                filter: brightness(1.1);
+            }
+            .btn.danger:hover {
+                border-color: color-mix(in srgb, var(--red) 60%, var(--line2));
+                color: var(--red);
+            }
+            .btn:disabled {
+                opacity: 0.42;
+                cursor: not-allowed;
+            }
+            .btn:focus-visible {
+                outline: 2px solid var(--acc);
+                outline-offset: 1px;
+            }
+            .btn.icon {
+                width: 30px;
+                padding: 0;
+            }
+            .btn.sm {
+                height: 25px;
+                padding: 0 9px;
+                font-size: 11.5px;
+                border-radius: 6px;
+            }
+            .btn.sm svg {
+                width: 12px;
+                height: 12px;
+            }
+            select.btn,
+            input.btn {
+                height: 30px;
+                padding: 0 9px;
+                color: var(--tx);
+            }
+            select.btn {
+                appearance: none;
+                padding-right: 26px;
+                background-image:
+                    linear-gradient(45deg, transparent 50%, var(--tx3) 50%),
+                    linear-gradient(135deg, var(--tx3) 50%, transparent 50%);
+                background-position:
+                    calc(100% - 14px) 13px,
+                    calc(100% - 9px) 13px;
+                background-size: 5px 5px;
+                background-repeat: no-repeat;
+            }
+            label.fld {
+                display: flex;
+                align-items: center;
+                gap: 7px;
+                font-size: 11px;
+                color: var(--tx3);
+                white-space: nowrap;
+            }
+            label.fld select {
+                font-size: 12px;
+                color: var(--tx2);
+                height: 29px;
+            }
 
-/* ---------- 三栏 ---------- */
-main{flex:1;display:grid;grid-template-columns:320px minmax(0,1fr) 400px;min-height:0}
-.pane{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
-.pane + .pane{border-left:1px solid var(--line)}
-.pane-h{
-  flex:none;display:flex;align-items:center;gap:6px;padding:0 12px;height:42px;
-  border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg2) 40%,transparent);
-  white-space:nowrap;
-}
-.pane-h h2{margin:0;font-size:10px;font-weight:700;letter-spacing:1.6px;color:var(--tx3);text-transform:uppercase;flex:none}
-.pane-h .tag{font-size:9.5px;color:var(--tx3);border:1px solid var(--line2);border-radius:99px;padding:1px 7px;font-family:var(--mono)}
-.pane-h .spacer{flex:1}
-.pane-b{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
+            /* ---------- 三栏 ---------- */
+            main {
+                flex: 1;
+                display: grid;
+                grid-template-columns: 320px minmax(0, 1fr) 400px;
+                min-height: 0;
+            }
+            .pane {
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+                min-width: 0;
+                overflow: hidden;
+            }
+            .pane + .pane {
+                border-left: 1px solid var(--line);
+            }
+            .pane-h {
+                flex: none;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding: 0 12px;
+                height: 42px;
+                border-bottom: 1px solid var(--line);
+                background: color-mix(in srgb, var(--bg2) 40%, transparent);
+                white-space: nowrap;
+            }
+            .pane-h h2 {
+                margin: 0;
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 1.6px;
+                color: var(--tx3);
+                text-transform: uppercase;
+                flex: none;
+            }
+            .pane-h .tag {
+                font-size: 9.5px;
+                color: var(--tx3);
+                border: 1px solid var(--line2);
+                border-radius: 99px;
+                padding: 1px 7px;
+                font-family: var(--mono);
+            }
+            .pane-h .spacer {
+                flex: 1;
+            }
+            .pane-b {
+                flex: 1;
+                overflow-y: auto;
+                min-height: 0;
+                overscroll-behavior: contain;
+            }
 
-/* ---------- 字段面板 ---------- */
-#fieldsBox{padding-bottom:24px}
-.fgroup{padding:14px 14px 0}
-.fgroup>h3{margin:0 0 8px;font-size:10px;color:var(--acc);letter-spacing:1.4px;font-weight:700;display:flex;align-items:center;gap:7px}
-.fgroup>h3::after{content:"";flex:1;height:1px;background:var(--line)}
-.field{margin-bottom:9px;background:color-mix(in srgb,var(--bg2) 70%,transparent);border:1px solid var(--line);border-radius:var(--r-s);padding:7px 9px;transition:border-color .14s,box-shadow .14s}
-.field:focus-within{border-color:color-mix(in srgb,var(--acc) 65%,var(--line));box-shadow:0 0 0 3px var(--acc-soft)}
-.field .fr{display:flex;align-items:baseline;gap:6px;margin-bottom:5px}
-.field .fr b{font-size:11.5px;font-weight:600;color:var(--tx)}
-.varchip{font-family:var(--mono);font-size:10px;font-weight:400;color:var(--cyan);background:color-mix(in srgb,var(--cyan) 9%,transparent);border:1px solid color-mix(in srgb,var(--cyan) 28%,transparent);border-radius:4px;padding:0 4px;margin-left:2px;white-space:nowrap}
-.field .fr .cnt{margin-left:auto;font-size:10px;color:var(--tx3);font-family:var(--mono);font-variant-numeric:tabular-nums}
-.field .hint{font-size:10.5px;color:var(--tx3);line-height:1.55;margin-top:4px}
-.field input[type=text],.field textarea{
-  width:100%;background:var(--bg);border:1px solid var(--line);color:var(--tx);
-  border-radius:6px;padding:6px 8px;font-size:12px;font-family:var(--sans);resize:vertical;
-  transition:border-color .14s;
-}
-.field input[type=text]{height:30px}
-.field textarea{font-family:var(--mono);font-size:11.5px;line-height:1.6;min-height:44px}
-.field input:focus,.field textarea:focus{outline:none;border-color:var(--acc-strong)}
+            /* ---------- 字段面板 ---------- */
+            #fieldsBox {
+                padding-bottom: 24px;
+            }
+            .fgroup {
+                padding: 14px 14px 0;
+            }
+            .fgroup > h3 {
+                margin: 0 0 8px;
+                font-size: 10px;
+                color: var(--acc);
+                letter-spacing: 1.4px;
+                font-weight: 700;
+                display: flex;
+                align-items: center;
+                gap: 7px;
+            }
+            .fgroup > h3::after {
+                content: "";
+                flex: 1;
+                height: 1px;
+                background: var(--line);
+            }
+            .field {
+                margin-bottom: 9px;
+                background: color-mix(in srgb, var(--bg2) 70%, transparent);
+                border: 1px solid var(--line);
+                border-radius: var(--r-s);
+                padding: 7px 9px;
+                transition:
+                    border-color 0.14s,
+                    box-shadow 0.14s;
+            }
+            .field:focus-within {
+                border-color: color-mix(in srgb, var(--acc) 65%, var(--line));
+                box-shadow: 0 0 0 3px var(--acc-soft);
+            }
+            .field .fr {
+                display: flex;
+                align-items: baseline;
+                gap: 6px;
+                margin-bottom: 5px;
+            }
+            .field .fr b {
+                font-size: 11.5px;
+                font-weight: 600;
+                color: var(--tx);
+            }
+            .varchip {
+                font-family: var(--mono);
+                font-size: 10px;
+                font-weight: 400;
+                color: var(--cyan);
+                background: color-mix(in srgb, var(--cyan) 9%, transparent);
+                border: 1px solid
+                    color-mix(in srgb, var(--cyan) 28%, transparent);
+                border-radius: 4px;
+                padding: 0 4px;
+                margin-left: 2px;
+                white-space: nowrap;
+            }
+            .field .fr .cnt {
+                margin-left: auto;
+                font-size: 10px;
+                color: var(--tx3);
+                font-family: var(--mono);
+                font-variant-numeric: tabular-nums;
+            }
+            .field .hint {
+                font-size: 10.5px;
+                color: var(--tx3);
+                line-height: 1.55;
+                margin-top: 4px;
+            }
+            .field input[type="text"],
+            .field textarea {
+                width: 100%;
+                background: var(--bg);
+                border: 1px solid var(--line);
+                color: var(--tx);
+                border-radius: 6px;
+                padding: 6px 8px;
+                font-size: 12px;
+                font-family: var(--sans);
+                resize: vertical;
+                transition: border-color 0.14s;
+            }
+            .field input[type="text"] {
+                height: 30px;
+            }
+            .field textarea {
+                font-family: var(--mono);
+                font-size: 11.5px;
+                line-height: 1.6;
+                min-height: 44px;
+            }
+            .field input:focus,
+            .field textarea:focus {
+                outline: none;
+                border-color: var(--acc-strong);
+            }
 
-/* ---------- 对话 ---------- */
-#chatMsgs{padding:16px 16px 8px;display:flex;flex-direction:column;gap:10px}
-.bubble{max-width:78%;padding:8px 12px;border-radius:13px;line-height:1.7;font-size:13px;white-space:normal;word-break:break-word;position:relative;box-shadow:0 1px 2px var(--shadow)}
-.bubble.streaming{white-space:pre-wrap}
-.bubble.u{align-self:flex-end;background:color-mix(in srgb,var(--acc) 9%,var(--bg3));border:1px solid color-mix(in srgb,var(--acc) 26%,var(--line));border-right:3px solid var(--acc);border-radius:13px 13px 5px 13px}
-.bubble.a{align-self:flex-start;background:var(--bg2);border:1px solid var(--line);border-left:3px solid color-mix(in srgb,var(--green) 65%,var(--line));border-radius:13px 13px 13px 5px}
-.bubble .who{font-size:10px;color:var(--tx3);margin-bottom:3px;font-family:var(--mono);letter-spacing:.3px}
-.bubble .stopped{color:var(--orange);font-size:10.5px;font-family:var(--mono);margin-top:4px}
-.bact{
-  position:absolute; top:-10px; right:9px; opacity:0; transition:opacity .14s;
-  border:1px solid var(--line2); background:var(--bg3); color:var(--tx2);
-  font-size:10px; padding:1px 8px; border-radius:99px; cursor:pointer; font-family:var(--sans);
-}
-.bubble:hover .bact,.bubble:focus-within .bact{opacity:1}
-.bact:hover{border-color:color-mix(in srgb,var(--red) 60%,var(--line2)); color:var(--red)}
-.bubble .think{margin:0 0 6px}
-.bubble .think summary{cursor:pointer;font-size:10.5px;color:var(--purple);user-select:none}
-.bubble .think pre{white-space:pre-wrap;font-size:11px;color:var(--tx2);max-height:180px;overflow:auto;margin:4px 0 0;font-family:var(--mono)}
-details.sbar{margin-top:8px;background:var(--bg3);border:1px dashed var(--line2);border-radius:6px;padding:4px 9px}
-details.sbar summary{cursor:pointer;font-size:10.5px;color:var(--cyan);user-select:none}
-details.sbar pre{white-space:pre-wrap;font-size:11px;color:var(--tx2);margin:5px 0 3px;font-family:var(--mono)}
-.cursor{display:inline-block;width:6px;height:13px;background:var(--acc);vertical-align:-2px;animation:blink 1s step-end infinite;border-radius:2px}
-@keyframes blink{50%{opacity:0}}
-.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--tx3);font-size:12px;text-align:center;padding:24px}
-.empty svg{width:34px;height:34px;stroke:var(--tx3);fill:none;stroke-width:1.2;opacity:.65}
-.empty .big{font-size:30px;opacity:.5}
-#chatInputWrap{flex:none;border-top:1px solid var(--line);padding:11px 14px 12px;background:color-mix(in srgb,var(--bg2) 55%,transparent)}
-#chatInput{
-  width:100%;background:var(--bg);border:1px solid var(--line2);color:var(--tx);
-  border-radius:9px;padding:9px 11px;font-size:12.5px;font-family:var(--sans);resize:none;height:70px;line-height:1.6;
-  transition:border-color .14s,box-shadow .14s;
-}
-#chatInput:focus{outline:none;border-color:var(--acc-strong);box-shadow:0 0 0 3px var(--acc-soft)}
-.chat-acts{display:flex;gap:8px;margin-top:8px;align-items:center}
-.chat-acts .hint{font-size:10.5px;color:var(--tx3);margin-left:auto}
+            /* ---------- 对话 ---------- */
+            #chatMsgs {
+                padding: 16px 16px 8px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            .bubble {
+                max-width: 78%;
+                padding: 8px 12px;
+                border-radius: 13px;
+                line-height: 1.7;
+                font-size: 13px;
+                white-space: normal;
+                word-break: break-word;
+                position: relative;
+                box-shadow: 0 1px 2px var(--shadow);
+            }
+            .bubble.streaming {
+                white-space: pre-wrap;
+            }
+            .bubble.u {
+                align-self: flex-end;
+                background: color-mix(in srgb, var(--acc) 9%, var(--bg3));
+                border: 1px solid
+                    color-mix(in srgb, var(--acc) 26%, var(--line));
+                border-right: 3px solid var(--acc);
+                border-radius: 13px 13px 5px 13px;
+            }
+            .bubble.a {
+                align-self: flex-start;
+                background: var(--bg2);
+                border: 1px solid var(--line);
+                border-left: 3px solid
+                    color-mix(in srgb, var(--green) 65%, var(--line));
+                border-radius: 13px 13px 13px 5px;
+            }
+            .bubble .who {
+                font-size: 10px;
+                color: var(--tx3);
+                margin-bottom: 3px;
+                font-family: var(--mono);
+                letter-spacing: 0.3px;
+            }
+            .bubble .stopped {
+                color: var(--orange);
+                font-size: 10.5px;
+                font-family: var(--mono);
+                margin-top: 4px;
+            }
+            .bact {
+                position: absolute;
+                top: -10px;
+                right: 9px;
+                opacity: 0;
+                transition: opacity 0.14s;
+                border: 1px solid var(--line2);
+                background: var(--bg3);
+                color: var(--tx2);
+                font-size: 10px;
+                padding: 1px 8px;
+                border-radius: 99px;
+                cursor: pointer;
+                font-family: var(--sans);
+            }
+            .bubble:hover .bact,
+            .bubble:focus-within .bact {
+                opacity: 1;
+            }
+            .bact:hover {
+                border-color: color-mix(in srgb, var(--red) 60%, var(--line2));
+                color: var(--red);
+            }
+            .bubble .think {
+                margin: 0 0 6px;
+            }
+            .bubble .think summary {
+                cursor: pointer;
+                font-size: 10.5px;
+                color: var(--purple);
+                user-select: none;
+            }
+            .bubble .think pre {
+                white-space: pre-wrap;
+                font-size: 11px;
+                color: var(--tx2);
+                max-height: 180px;
+                overflow: auto;
+                margin: 4px 0 0;
+                font-family: var(--mono);
+            }
+            details.sbar {
+                margin-top: 8px;
+                background: var(--bg3);
+                border: 1px dashed var(--line2);
+                border-radius: 6px;
+                padding: 4px 9px;
+            }
+            details.sbar summary {
+                cursor: pointer;
+                font-size: 10.5px;
+                color: var(--cyan);
+                user-select: none;
+            }
+            details.sbar pre {
+                white-space: pre-wrap;
+                font-size: 11px;
+                color: var(--tx2);
+                margin: 5px 0 3px;
+                font-family: var(--mono);
+            }
+            .cursor {
+                display: inline-block;
+                width: 6px;
+                height: 13px;
+                background: var(--acc);
+                vertical-align: -2px;
+                animation: blink 1s step-end infinite;
+                border-radius: 2px;
+            }
+            @keyframes blink {
+                50% {
+                    opacity: 0;
+                }
+            }
+            .empty {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 10px;
+                color: var(--tx3);
+                font-size: 12px;
+                text-align: center;
+                padding: 24px;
+            }
+            .empty svg {
+                width: 34px;
+                height: 34px;
+                stroke: var(--tx3);
+                fill: none;
+                stroke-width: 1.2;
+                opacity: 0.65;
+            }
+            .empty .big {
+                font-size: 30px;
+                opacity: 0.5;
+            }
+            #chatInputWrap {
+                flex: none;
+                border-top: 1px solid var(--line);
+                padding: 11px 14px 12px;
+                background: color-mix(in srgb, var(--bg2) 55%, transparent);
+            }
+            #chatInput {
+                width: 100%;
+                background: var(--bg);
+                border: 1px solid var(--line2);
+                color: var(--tx);
+                border-radius: 9px;
+                padding: 9px 11px;
+                font-size: 12.5px;
+                font-family: var(--sans);
+                resize: none;
+                height: 70px;
+                line-height: 1.6;
+                transition:
+                    border-color 0.14s,
+                    box-shadow 0.14s;
+            }
+            #chatInput:focus {
+                outline: none;
+                border-color: var(--acc-strong);
+                box-shadow: 0 0 0 3px var(--acc-soft);
+            }
+            .chat-acts {
+                display: flex;
+                gap: 8px;
+                margin-top: 8px;
+                align-items: center;
+            }
+            .chat-acts .hint {
+                font-size: 10.5px;
+                color: var(--tx3);
+                margin-left: auto;
+            }
 
-/* ---------- 预览 ---------- */
-.seg{display:flex;gap:1px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-.seg button{border:none;background:transparent;color:var(--tx3);font-size:10.5px;padding:3px 9px;cursor:pointer;font-family:var(--sans);border-radius:5px;transition:color .14s,background .14s}
-.seg button:hover{color:var(--tx)}
-.seg button.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
-#pvMsgs{padding:12px;display:flex;flex-direction:column;gap:9px}
-.pv-bar{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
-.pv-bar .pv-sum{flex:1;border-bottom:none}
-.pv-bar .btn{margin:6px 12px 6px 0;flex:none}
-.pv-sum{font-size:10.5px;color:var(--tx3);padding:9px 14px;font-family:var(--mono);border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
-.pv-msg{background:var(--bg2);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.pv-msg.phi{border-color:color-mix(in srgb,var(--orange) 42%,var(--line))}
-.pv-h{display:flex;align-items:center;gap:7px;padding:6px 10px;border-bottom:1px solid var(--line);background:color-mix(in srgb,#fff 2%,transparent)}
-.badge{font-size:9.5px;font-weight:700;letter-spacing:.8px;border-radius:4px;padding:1px 7px;font-family:var(--mono);text-transform:uppercase}
-.badge.system{background:color-mix(in srgb,var(--purple) 16%,transparent);color:var(--purple)}
-.badge.assistant{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
-.badge.user{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
-.badge.phib{background:color-mix(in srgb,var(--orange) 18%,transparent);color:var(--orange)}
-.pv-h .tk{margin-left:auto;font-size:10px;color:var(--tx3);font-family:var(--mono);font-variant-numeric:tabular-nums}
-.pv-src{padding:7px 10px 2px}
-.pv-src + .pv-src{border-top:1px dashed var(--line)}
-.chip{display:inline-block;font-size:9.5px;color:var(--cyan);border:1px solid color-mix(in srgb,var(--cyan) 30%,transparent);border-radius:99px;padding:0 7px;margin-bottom:4px;font-family:var(--mono)}
-.pv-src pre{margin:0 0 6px;white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:11px;line-height:1.6;color:var(--tx)}
-#pvJson{margin:0;padding:12px;font-family:var(--mono);font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:var(--tx2)}
+            /* ---------- 预览 ---------- */
+            .seg {
+                display: flex;
+                gap: 1px;
+                padding: 2px;
+                border: 1px solid var(--line);
+                border-radius: 8px;
+                background: var(--bg);
+            }
+            .seg button {
+                border: none;
+                background: transparent;
+                color: var(--tx3);
+                font-size: 10.5px;
+                padding: 3px 9px;
+                cursor: pointer;
+                font-family: var(--sans);
+                border-radius: 5px;
+                transition:
+                    color 0.14s,
+                    background 0.14s;
+            }
+            .seg button:hover {
+                color: var(--tx);
+            }
+            .seg button.on {
+                background: var(--acc-soft);
+                color: var(--acc);
+                font-weight: 600;
+            }
+            #pvMsgs {
+                padding: 12px;
+                display: flex;
+                flex-direction: column;
+                gap: 9px;
+            }
+            .pv-bar {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                border-bottom: 1px solid var(--line);
+            }
+            .pv-bar .pv-sum {
+                flex: 1;
+                border-bottom: none;
+            }
+            .pv-bar .btn {
+                margin: 6px 12px 6px 0;
+                flex: none;
+            }
+            .pv-sum {
+                font-size: 10.5px;
+                color: var(--tx3);
+                padding: 9px 14px;
+                font-family: var(--mono);
+                border-bottom: 1px solid var(--line);
+                font-variant-numeric: tabular-nums;
+            }
+            .pv-msg {
+                background: var(--bg2);
+                border: 1px solid var(--line);
+                border-radius: 8px;
+                overflow: hidden;
+            }
+            .pv-msg.phi {
+                border-color: color-mix(
+                    in srgb,
+                    var(--orange) 42%,
+                    var(--line)
+                );
+            }
+            .pv-h {
+                display: flex;
+                align-items: center;
+                gap: 7px;
+                padding: 6px 10px;
+                border-bottom: 1px solid var(--line);
+                background: color-mix(in srgb, #fff 2%, transparent);
+            }
+            .badge {
+                font-size: 9.5px;
+                font-weight: 700;
+                letter-spacing: 0.8px;
+                border-radius: 4px;
+                padding: 1px 7px;
+                font-family: var(--mono);
+                text-transform: uppercase;
+            }
+            .badge.system {
+                background: color-mix(in srgb, var(--purple) 16%, transparent);
+                color: var(--purple);
+            }
+            .badge.assistant {
+                background: color-mix(in srgb, var(--green) 16%, transparent);
+                color: var(--green);
+            }
+            .badge.user {
+                background: color-mix(in srgb, var(--acc) 16%, transparent);
+                color: var(--acc);
+            }
+            .badge.phib {
+                background: color-mix(in srgb, var(--orange) 18%, transparent);
+                color: var(--orange);
+            }
+            .pv-h .tk {
+                margin-left: auto;
+                font-size: 10px;
+                color: var(--tx3);
+                font-family: var(--mono);
+                font-variant-numeric: tabular-nums;
+            }
+            .pv-src {
+                padding: 7px 10px 2px;
+            }
+            .pv-src + .pv-src {
+                border-top: 1px dashed var(--line);
+            }
+            .chip {
+                display: inline-block;
+                font-size: 9.5px;
+                color: var(--cyan);
+                border: 1px solid
+                    color-mix(in srgb, var(--cyan) 30%, transparent);
+                border-radius: 99px;
+                padding: 0 7px;
+                margin-bottom: 4px;
+                font-family: var(--mono);
+            }
+            .pv-src pre {
+                margin: 0 0 6px;
+                white-space: pre-wrap;
+                word-break: break-word;
+                font-family: var(--mono);
+                font-size: 11px;
+                line-height: 1.6;
+                color: var(--tx);
+            }
+            #pvJson {
+                margin: 0;
+                padding: 12px;
+                font-family: var(--mono);
+                font-size: 11px;
+                line-height: 1.6;
+                white-space: pre-wrap;
+                word-break: break-word;
+                color: var(--tx2);
+            }
 
+            /* ---------- Markdown 展示 ---------- */
+            .md {
+                line-height: 1.7;
+            }
+            .md p {
+                margin: 0 0 7px;
+            }
+            .md p:last-child {
+                margin-bottom: 0;
+            }
+            .md h1,
+            .md h2,
+            .md h3,
+            .md h4 {
+                margin: 11px 0 5px;
+                line-height: 1.35;
+                font-weight: 650;
+            }
+            .md h1 {
+                font-size: 1.25em;
+            }
+            .md h2 {
+                font-size: 1.16em;
+            }
+            .md h3 {
+                font-size: 1.08em;
+            }
+            .md h4 {
+                font-size: 1em;
+            }
+            .md ul,
+            .md ol {
+                margin: 4px 0 8px;
+                padding-left: 20px;
+            }
+            .md li {
+                margin: 2px 0;
+            }
+            .md code {
+                font-family: var(--mono);
+                font-size: 0.9em;
+                background: color-mix(in srgb, var(--tx3) 14%, transparent);
+                border: 1px solid var(--line);
+                border-radius: 4px;
+                padding: 0 4px;
+            }
+            .md pre.md-code {
+                margin: 7px 0;
+                background: var(--bg);
+                border: 1px solid var(--line);
+                border-radius: 6px;
+                padding: 8px 10px;
+                overflow: auto;
+                max-height: 280px;
+            }
+            .md pre.md-code code {
+                background: none;
+                border: none;
+                padding: 0;
+                font-size: 11.5px;
+                line-height: 1.6;
+                color: var(--tx2);
+            }
+            .md blockquote {
+                margin: 6px 0;
+                padding: 2px 0 2px 10px;
+                border-left: 2px solid var(--line2);
+                color: var(--tx2);
+            }
+            .md a {
+                color: var(--acc);
+                text-decoration: none;
+            }
+            .md a:hover {
+                text-decoration: underline;
+            }
+            .md hr {
+                border: none;
+                border-top: 1px solid var(--line);
+                margin: 10px 0;
+            }
+            .md .md-table {
+                overflow-x: auto;
+                margin: 7px 0;
+            }
+            .md table {
+                border-collapse: collapse;
+                font-size: 11.5px;
+                width: 100%;
+            }
+            .md th,
+            .md td {
+                border: 1px solid var(--line2);
+                padding: 3px 8px;
+                text-align: left;
+                vertical-align: top;
+            }
+            .md th {
+                background: var(--bg3);
+                font-weight: 600;
+                color: var(--tx2);
+            }
+            .md del {
+                color: var(--tx3);
+            }
+            .md strong {
+                font-weight: 650;
+            }
+            .md-src {
+                font-family: var(--sans);
+                font-size: 11.5px;
+                padding: 2px 0 6px;
+                color: var(--tx);
+            }
+            .md-src pre.md-code {
+                max-height: 220px;
+            }
 
-/* ---------- Markdown 展示 ---------- */
-.md{line-height:1.7}
-.md p{margin:0 0 7px}
-.md p:last-child{margin-bottom:0}
-.md h1,.md h2,.md h3,.md h4{margin:11px 0 5px;line-height:1.35;font-weight:650}
-.md h1{font-size:1.25em}
-.md h2{font-size:1.16em}
-.md h3{font-size:1.08em}
-.md h4{font-size:1em}
-.md ul,.md ol{margin:4px 0 8px;padding-left:20px}
-.md li{margin:2px 0}
-.md code{font-family:var(--mono);font-size:.9em;background:color-mix(in srgb,var(--tx3) 14%,transparent);border:1px solid var(--line);border-radius:4px;padding:0 4px}
-.md pre.md-code{margin:7px 0;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow:auto;max-height:280px}
-.md pre.md-code code{background:none;border:none;padding:0;font-size:11.5px;line-height:1.6;color:var(--tx2)}
-.md blockquote{margin:6px 0;padding:2px 0 2px 10px;border-left:2px solid var(--line2);color:var(--tx2)}
-.md a{color:var(--acc);text-decoration:none}
-.md a:hover{text-decoration:underline}
-.md hr{border:none;border-top:1px solid var(--line);margin:10px 0}
-.md .md-table{overflow-x:auto;margin:7px 0}
-.md table{border-collapse:collapse;font-size:11.5px;width:100%}
-.md th,.md td{border:1px solid var(--line2);padding:3px 8px;text-align:left;vertical-align:top}
-.md th{background:var(--bg3);font-weight:600;color:var(--tx2)}
-.md del{color:var(--tx3)}
-.md strong{font-weight:650}
-.md-src{font-family:var(--sans);font-size:11.5px;padding:2px 0 6px;color:var(--tx)}
-.md-src pre.md-code{max-height:220px}
+            /* ---------- 抓包 ---------- */
+            #pvNetBox {
+                padding: 10px 0 2px;
+                position: relative;
+            }
+            .net-item {
+                border: 1px solid var(--line);
+                border-radius: 8px;
+                background: var(--bg2);
+                margin: 0 12px 9px;
+                padding: 8px 10px;
+                position: relative;
+            }
+            .net-item::before {
+                content: "";
+                position: absolute;
+                left: 0;
+                top: 10px;
+                bottom: 10px;
+                width: 2px;
+                border-radius: 2px;
+                background: var(--line2);
+            }
+            .net-h {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+                flex-wrap: wrap;
+                font-family: var(--mono);
+                font-size: 10.5px;
+                color: var(--tx3);
+            }
+            .net-h b {
+                color: var(--tx);
+                font-weight: 600;
+            }
+            .net-h .st {
+                color: var(--green);
+            }
+            .net-h .st.err {
+                color: var(--red);
+            }
+            .net-item details {
+                margin-top: 6px;
+            }
+            .net-item summary {
+                cursor: pointer;
+                font-size: 10.5px;
+                color: var(--acc);
+                user-select: none;
+                padding: 2px 0;
+            }
+            .sse-toggle {
+                font-size: 10px;
+                padding: 1px 8px;
+                margin-left: 8px;
+                height: 20px;
+            }
+            .ssebox {
+                margin: 6px 0 2px;
+                max-height: 320px;
+                overflow: auto;
+                background: var(--bg);
+                border: 1px solid var(--line);
+                border-radius: 6px;
+                padding: 6px 8px;
+            }
+            .sr {
+                display: flex;
+                gap: 8px;
+                font-family: var(--mono);
+                font-size: 10.5px;
+                line-height: 1.55;
+                padding: 1px 0;
+            }
+            .sr .sn {
+                color: var(--tx3);
+                min-width: 26px;
+                text-align: right;
+                flex: none;
+                user-select: none;
+                font-variant-numeric: tabular-nums;
+            }
+            .sr .sc {
+                white-space: pre-wrap;
+                word-break: break-word;
+                color: var(--tx2);
+            }
+            .sr.dim .sc {
+                color: var(--tx3);
+            }
+            .sr.done .sc {
+                color: var(--green);
+                font-weight: 700;
+            }
+            .sr .cmsg {
+                color: var(--tx);
+            }
+            .sr .crea {
+                color: var(--purple);
+            }
+            .sr .fin {
+                color: var(--orange);
+                font-weight: 700;
+            }
+            .sr .usg {
+                color: var(--cyan);
+            }
+            .sr .k {
+                color: var(--acc);
+            }
+            .net-item pre {
+                margin: 6px 0 2px;
+                white-space: pre-wrap;
+                word-break: break-word;
+                font-family: var(--mono);
+                font-size: 10.5px;
+                line-height: 1.55;
+                color: var(--tx2);
+                max-height: 260px;
+                overflow: auto;
+                background: var(--bg);
+                border: 1px solid var(--line);
+                border-radius: 6px;
+                padding: 8px;
+            }
 
-/* ---------- 抓包 ---------- */
-#pvNetBox{padding:10px 0 2px;position:relative}
-.net-item{border:1px solid var(--line);border-radius:8px;background:var(--bg2);margin:0 12px 9px;padding:8px 10px;position:relative}
-.net-item::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--line2)}
-.net-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-family:var(--mono);font-size:10.5px;color:var(--tx3)}
-.net-h b{color:var(--tx);font-weight:600}
-.net-h .st{color:var(--green)} .net-h .st.err{color:var(--red)}
-.net-item details{margin-top:6px}
-.net-item summary{cursor:pointer;font-size:10.5px;color:var(--acc);user-select:none;padding:2px 0}
-.sse-toggle{font-size:10px;padding:1px 8px;margin-left:8px;height:20px}
-.ssebox{margin:6px 0 2px;max-height:320px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
-.sr{display:flex;gap:8px;font-family:var(--mono);font-size:10.5px;line-height:1.55;padding:1px 0}
-.sr .sn{color:var(--tx3);min-width:26px;text-align:right;flex:none;user-select:none;font-variant-numeric:tabular-nums}
-.sr .sc{white-space:pre-wrap;word-break:break-word;color:var(--tx2)}
-.sr.dim .sc{color:var(--tx3)}
-.sr.done .sc{color:var(--green);font-weight:700}
-.sr .cmsg{color:var(--tx)}
-.sr .crea{color:var(--purple)}
-.sr .fin{color:var(--orange);font-weight:700}
-.sr .usg{color:var(--cyan)}
-.sr .k{color:var(--acc)}
-.net-item pre{margin:6px 0 2px;white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:10.5px;line-height:1.55;color:var(--tx2);max-height:260px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
+            /* ---------- 设置抽屉 ---------- */
+            #backdrop {
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.42);
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.2s;
+                z-index: 8;
+                backdrop-filter: blur(2px);
+            }
+            #backdrop.on {
+                opacity: 1;
+                pointer-events: auto;
+            }
+            #drawer {
+                position: fixed;
+                top: 0;
+                right: -380px;
+                width: 360px;
+                height: 100%;
+                z-index: 9;
+                overflow-y: auto;
+                background: var(--bg2);
+                border-left: 1px solid var(--line2);
+                transition: right 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+                padding: 18px;
+                box-shadow: -16px 0 40px var(--shadow-l);
+            }
+            #drawer.open {
+                right: 0;
+            }
+            #drawer h2 {
+                margin: 0 0 16px;
+                font-size: 13.5px;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            #drawer h2 svg {
+                width: 15px;
+                height: 15px;
+                stroke: var(--tx2);
+                fill: none;
+                stroke-width: 1.5;
+            }
+            #drawer .srow {
+                margin-bottom: 13px;
+            }
+            #drawer .srow label {
+                display: block;
+                font-size: 11px;
+                color: var(--tx2);
+                margin-bottom: 5px;
+            }
+            #drawer input[type="text"],
+            #drawer input[type="password"],
+            #drawer input[type="number"],
+            #drawer select {
+                width: 100%;
+                background: var(--bg);
+                border: 1px solid var(--line2);
+                color: var(--tx);
+                border-radius: 6px;
+                padding: 6px 9px;
+                font-size: 12px;
+                font-family: var(--sans);
+                height: 31px;
+            }
+            #drawer input:focus,
+            #drawer select:focus {
+                outline: none;
+                border-color: var(--acc-strong);
+                box-shadow: 0 0 0 3px var(--acc-soft);
+            }
+            #drawer .half {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+            #drawer .note {
+                font-size: 10.5px;
+                color: var(--tx3);
+                line-height: 1.6;
+                margin-top: 2px;
+            }
+            .srow.inline {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .srow.inline label {
+                margin: 0;
+            }
 
-/* ---------- 设置抽屉 ---------- */
-#backdrop{position:fixed;inset:0;background:rgba(0,0,0,.42);opacity:0;pointer-events:none;transition:opacity .2s;z-index:8;backdrop-filter:blur(2px)}
-#backdrop.on{opacity:1;pointer-events:auto}
-#drawer{
-  position:fixed;top:0;right:-380px;width:360px;height:100%;z-index:9;overflow-y:auto;
-  background:var(--bg2);border-left:1px solid var(--line2);transition:right .22s cubic-bezier(.2,.8,.2,1);padding:18px;
-  box-shadow:-16px 0 40px var(--shadow-l);
-}
-#drawer.open{right:0}
-#drawer h2{margin:0 0 16px;font-size:13.5px;display:flex;align-items:center;gap:8px}
-#drawer h2 svg{width:15px;height:15px;stroke:var(--tx2);fill:none;stroke-width:1.5}
-#drawer .srow{margin-bottom:13px}
-#drawer .srow label{display:block;font-size:11px;color:var(--tx2);margin-bottom:5px}
-#drawer input[type=text],#drawer input[type=password],#drawer input[type=number],#drawer select{
-  width:100%;background:var(--bg);border:1px solid var(--line2);color:var(--tx);
-  border-radius:6px;padding:6px 9px;font-size:12px;font-family:var(--sans);height:31px;
-}
-#drawer input:focus,#drawer select:focus{outline:none;border-color:var(--acc-strong);box-shadow:0 0 0 3px var(--acc-soft)}
-#drawer .half{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#drawer .note{font-size:10.5px;color:var(--tx3);line-height:1.6;margin-top:2px}
-.srow.inline{display:flex;align-items:center;gap:8px}
-.srow.inline label{margin:0}
+            /* ---------- toast ---------- */
+            #toast {
+                position: fixed;
+                left: 50%;
+                bottom: 26px;
+                transform: translate(-50%, 16px);
+                z-index: 20;
+                background: var(--bg4);
+                border: 1px solid var(--line2);
+                color: var(--tx);
+                padding: 8px 16px;
+                border-radius: 99px;
+                font-size: 12px;
+                opacity: 0;
+                pointer-events: none;
+                transition: all 0.24s;
+                box-shadow: 0 8px 28px var(--shadow-l);
+            }
+            #toast.on {
+                opacity: 1;
+                transform: translate(-50%, 0);
+            }
 
-/* ---------- toast ---------- */
-#toast{
-  position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:20;
-  background:var(--bg4);border:1px solid var(--line2);color:var(--tx);
-  padding:8px 16px;border-radius:99px;font-size:12px;opacity:0;pointer-events:none;
-  transition:all .24s;box-shadow:0 8px 28px var(--shadow-l);
-}
-#toast.on{opacity:1;transform:translate(-50%,0)}
+            /* ---------- 响应式 ---------- */
+            @media (max-width: 1280px) {
+                main {
+                    grid-template-columns: 296px minmax(0, 1fr) 360px;
+                }
+                .brand span {
+                    display: none;
+                }
+            }
+            @media (max-width: 1060px) {
+                main {
+                    grid-template-columns: 270px minmax(0, 1fr) 330px;
+                }
+                header {
+                    gap: 6px;
+                    padding: 0 10px;
+                }
+                .brand {
+                    margin-right: 4px;
+                }
+                .btn {
+                    padding: 0 9px;
+                }
+            }
+            @media (max-width: 920px) {
+                main {
+                    grid-template-columns: 250px minmax(0, 1fr);
+                    grid-template-rows: minmax(400px, 1fr) minmax(280px, 0.8fr);
+                    overflow-y: auto;
+                }
+                .pane:nth-child(3) {
+                    border-left: 1px solid var(--line);
+                    border-top: 1px solid var(--line);
+                    grid-column: 1/3;
+                }
+                .brand span {
+                    display: none;
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                * {
+                    transition: none !important;
+                    animation: none !important;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <div class="brand">
+                <div class="dot"></div>
+                <b>Character 调试台</b><span>角色卡提示词实验台</span>
+            </div>
+            <label class="fld"
+                >配方
+                <select id="recipeSel" class="btn"></select>
+            </label>
+            <div class="spacer"></div>
+            <button class="btn" id="btnImport">
+                <svg viewBox="0 0 16 16">
+                    <path
+                        d="M8 2v7m0 0 3-3M8 9 5 6M3 11v2a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2" /></svg
+                >导入
+            </button>
+            <button class="btn" id="btnExport">
+                <svg viewBox="0 0 16 16">
+                    <path
+                        d="M8 9V2m0 0 3 3M8 2 5 5M3 11v2a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2" /></svg
+                >导出
+            </button>
+            <button class="btn" id="btnSettings">
+                <svg viewBox="0 0 16 16">
+                    <circle cx="8" cy="8" r="2.1" />
+                    <path
+                        d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1" /></svg
+                >设置
+            </button>
+            <button
+                class="btn icon"
+                id="btnTheme"
+                title="浅色 / 深色主题"></button>
+            <input type="file" id="fileIn" accept=".json" hidden />
+        </header>
 
-/* ---------- 响应式 ---------- */
-@media (max-width:1280px){
-  main{grid-template-columns:296px minmax(0,1fr) 360px}
-  .brand span{display:none}
-}
-@media (max-width:1060px){
-  main{grid-template-columns:270px minmax(0,1fr) 330px}
-  header{gap:6px;padding:0 10px}
-  .brand{margin-right:4px}
-  .btn{padding:0 9px}
-}
-@media (max-width:920px){
-  main{grid-template-columns:250px minmax(0,1fr);grid-template-rows:minmax(400px,1fr) minmax(280px,.8fr);overflow-y:auto}
-  .pane:nth-child(3){border-left:1px solid var(--line);border-top:1px solid var(--line);grid-column:1/3}
-  .brand span{display:none}
-}
-@media (prefers-reduced-motion:reduce){
-  *{transition:none!important;animation:none!important}
-}
-</style>
-</head>
-<body>
+        <main>
+            <!-- 左：卡片字段 -->
+            <section class="pane">
+                <div class="pane-h">
+                    <h2>卡片字段</h2>
+                    <span class="tag" id="cardSpec">native</span>
+                </div>
+                <div class="pane-b" id="fieldsBox"></div>
+            </section>
 
-<header>
-  <div class="brand"><div class="dot"></div><b>Character 调试台</b><span>角色卡提示词实验台</span></div>
-  <label class="fld">配方
-    <select id="recipeSel" class="btn"></select>
-  </label>
-  <div class="spacer"></div>
-  <button class="btn" id="btnImport"><svg viewBox="0 0 16 16"><path d="M8 2v7m0 0 3-3M8 9 5 6M3 11v2a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2"/></svg>导入</button>
-  <button class="btn" id="btnExport"><svg viewBox="0 0 16 16"><path d="M8 9V2m0 0 3 3M8 2 5 5M3 11v2a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2"/></svg>导出</button>
-  <button class="btn" id="btnSettings"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1"/></svg>设置</button>
-  <button class="btn icon" id="btnTheme" title="浅色 / 深色主题"></button>
-  <input type="file" id="fileIn" accept=".json" hidden>
-</header>
+            <!-- 中：对话 -->
+            <section class="pane">
+                <div class="pane-h">
+                    <h2>对话</h2>
+                    <button
+                        class="btn sm"
+                        id="btnRegen"
+                        title="撤回上一条回复并重新生成">
+                        <svg viewBox="0 0 16 16">
+                            <path
+                                d="M13 8a5 5 0 1 1-1.5-3.6M13 2.4V5h-2.6" /></svg
+                        >重生成
+                    </button>
+                    <button class="btn sm danger" id="btnClear">清空</button>
+                </div>
+                <div class="pane-b" id="chatMsgs"></div>
+                <div id="chatInputWrap">
+                    <textarea
+                        id="chatInput"
+                        placeholder="以 {{user}} 的身份说话…（Enter 发送，Shift+Enter 换行）"></textarea>
+                    <div class="chat-acts">
+                        <button class="btn primary" id="btnSend">发送</button>
+                        <button class="btn" id="btnStop" hidden>■ 停止</button>
+                        <span class="hint" id="genState"></span>
+                    </div>
+                </div>
+            </section>
 
-<main>
-  <!-- 左：卡片字段 -->
-  <section class="pane">
-    <div class="pane-h"><h2>卡片字段</h2><span class="tag" id="cardSpec">native</span></div>
-    <div class="pane-b" id="fieldsBox"></div>
-  </section>
+            <!-- 右：装配预览 -->
+            <section class="pane">
+                <div class="pane-h">
+                    <h2>装配预览</h2>
+                    <div class="seg" style="margin-left: auto">
+                        <button id="pvCards" class="on">卡片</button>
+                        <button id="pvRaw">发送 JSON</button>
+                        <button id="pvNet">抓包</button>
+                    </div>
+                </div>
+                <div class="pane-b" id="pvBox">
+                    <div
+                        id="pvWrap"
+                        style="
+                            display: flex;
+                            flex-direction: column;
+                            min-height: 100%;
+                        ">
+                        <div class="pv-bar">
+                            <div class="pv-sum" id="pvSum"></div>
+                            <button
+                                class="btn sm"
+                                id="pvMd"
+                                title="在原文与 Markdown 渲染之间切换">
+                                渲染视图
+                            </button>
+                        </div>
+                        <div id="pvMsgs"></div>
+                    </div>
+                    <pre id="pvJson" hidden></pre>
+                    <div id="pvNetBox" hidden></div>
+                </div>
+            </section>
+        </main>
 
-  <!-- 中：对话 -->
-  <section class="pane">
-    <div class="pane-h">
-      <h2>对话</h2>
-      <button class="btn sm" id="btnRegen" title="撤回上一条回复并重新生成"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.4V5h-2.6"/></svg>重生成</button>
-      <button class="btn sm danger" id="btnClear">清空</button>
-    </div>
-    <div class="pane-b" id="chatMsgs"></div>
-    <div id="chatInputWrap">
-      <textarea id="chatInput" placeholder="以 {{user}} 的身份说话…（Enter 发送，Shift+Enter 换行）"></textarea>
-      <div class="chat-acts">
-        <button class="btn primary" id="btnSend">发送</button>
-        <button class="btn" id="btnStop" hidden>■ 停止</button>
-        <span class="hint" id="genState"></span>
-      </div>
-    </div>
-  </section>
+        <div id="backdrop"></div>
+        <div id="drawer">
+            <h2>
+                <svg viewBox="0 0 16 16">
+                    <circle cx="8" cy="8" r="2.1" />
+                    <path
+                        d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1" /></svg
+                >请求设置
+            </h2>
+            <div class="srow">
+                <label>上游地址（留空用服务端默认 127.0.0.1:3425）</label>
+                <input
+                    type="text"
+                    id="sBase"
+                    placeholder="http://127.0.0.1:3425" />
+            </div>
+            <div class="srow">
+                <label>API Key（本地网关通常留空）</label>
+                <input type="password" id="sKey" placeholder="sk-…" />
+            </div>
+            <div class="srow">
+                <label
+                    >模型
+                    <button
+                        class="btn"
+                        id="btnModels"
+                        style="float: right; padding: 2px 9px">
+                        ↻ 拉取列表
+                    </button></label
+                >
+                <input
+                    type="text"
+                    id="sModel"
+                    list="mdl"
+                    placeholder="deepseek/deepseek-flash" />
+                <datalist id="mdl"></datalist>
+                <div class="note" id="modelNote"></div>
+            </div>
+            <div class="half">
+                <div class="srow">
+                    <label>temperature</label
+                    ><input
+                        type="number"
+                        id="sTemp"
+                        step="0.05"
+                        min="0"
+                        max="2" />
+                </div>
+                <div class="srow">
+                    <label>top_p</label
+                    ><input
+                        type="number"
+                        id="sTopP"
+                        step="0.05"
+                        min="0"
+                        max="1" />
+                </div>
+                <div class="srow">
+                    <label>max_tokens</label
+                    ><input type="number" id="sMax" step="64" min="16" />
+                </div>
+                <div class="srow">
+                    <label>reasoning_effort</label>
+                    <select id="sReason">
+                        <option value="">默认</option>
+                        <option>none</option>
+                        <option>low</option>
+                        <option>high</option>
+                        <option>max</option>
+                    </select>
+                </div>
+            </div>
+            <div class="srow">
+                <label>上下文预警阈值（≈tok，留空关闭）</label
+                ><input
+                    type="number"
+                    id="sCtx"
+                    step="256"
+                    min="0"
+                    placeholder="如 120000" />
+            </div>
+            <div class="srow inline">
+                <input type="checkbox" id="sStream" /><label for="sStream"
+                    >流式输出（SSE）</label
+                >
+            </div>
+            <div class="srow">
+                <label>{{user}} 显示名</label>
+                <input type="text" id="sUser" placeholder="你" />
+            </div>
+            <div
+                class="note"
+                style="
+                    margin-top: 14px;
+                    border-top: 1px solid var(--line);
+                    padding-top: 10px;
+                ">
+                请求经本机代理转发（解决浏览器
+                CORS）。设置与卡片自动保存在浏览器 localStorage。
+            </div>
+        </div>
 
-  <!-- 右：装配预览 -->
-  <section class="pane">
-    <div class="pane-h">
-      <h2>装配预览</h2>
-      <div class="seg" style="margin-left:auto">
-        <button id="pvCards" class="on">卡片</button>
-        <button id="pvRaw">发送 JSON</button>
-        <button id="pvNet">抓包</button>
-      </div>
-    </div>
-    <div class="pane-b" id="pvBox">
-      <div id="pvWrap" style="display:flex;flex-direction:column;min-height:100%">
-        <div class="pv-bar"><div class="pv-sum" id="pvSum"></div><button class="btn sm" id="pvMd" title="在原文与 Markdown 渲染之间切换">渲染视图</button></div>
-        <div id="pvMsgs"></div>
-      </div>
-      <pre id="pvJson" hidden></pre>
-      <div id="pvNetBox" hidden></div>
-    </div>
-  </section>
-</main>
+        <div id="toast"></div>
 
-<div id="backdrop"></div>
-<div id="drawer">
-  <h2><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1"/></svg>请求设置</h2>
-  <div class="srow">
-    <label>上游地址（留空用服务端默认 127.0.0.1:3425）</label>
-    <input type="text" id="sBase" placeholder="http://127.0.0.1:3425">
-  </div>
-  <div class="srow">
-    <label>API Key（本地网关通常留空）</label>
-    <input type="password" id="sKey" placeholder="sk-…">
-  </div>
-  <div class="srow">
-    <label>模型 <button class="btn" id="btnModels" style="float:right;padding:2px 9px">↻ 拉取列表</button></label>
-    <input type="text" id="sModel" list="mdl" placeholder="deepseek/deepseek-flash">
-    <datalist id="mdl"></datalist>
-    <div class="note" id="modelNote"></div>
-  </div>
-  <div class="half">
-    <div class="srow"><label>temperature</label><input type="number" id="sTemp" step="0.05" min="0" max="2"></div>
-    <div class="srow"><label>top_p</label><input type="number" id="sTopP" step="0.05" min="0" max="1"></div>
-    <div class="srow"><label>max_tokens</label><input type="number" id="sMax" step="64" min="16"></div>
-    <div class="srow"><label>reasoning_effort</label>
-      <select id="sReason"><option value="">默认</option><option>none</option><option>low</option><option>high</option><option>max</option></select>
-    </div>
-  </div>
-  <div class="srow"><label>上下文预警阈值（≈tok，留空关闭）</label><input type="number" id="sCtx" step="256" min="0" placeholder="如 120000"></div>
-  <div class="srow inline"><input type="checkbox" id="sStream"><label for="sStream">流式输出（SSE）</label></div>
-  <div class="srow">
-    <label>{{user}} 显示名</label>
-    <input type="text" id="sUser" placeholder="你">
-  </div>
-  <div class="note" style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px">
-    请求经本机代理转发（解决浏览器 CORS）。设置与卡片自动保存在浏览器 localStorage。
-  </div>
-</div>
+        <script>
+            "use strict";
+            /* ================= 工具 ================= */
+            const $ = (s) => document.querySelector(s);
+            const esc = (s) =>
+                (s || "").replace(
+                    /[&<>"']/g,
+                    (c) =>
+                        ({
+                            "&": "&amp;",
+                            "<": "&lt;",
+                            ">": "&gt;",
+                            '"': "&quot;",
+                            "'": "&#39;",
+                        })[c],
+                );
+            function toast(msg, ms = 2200) {
+                const t = $("#toast");
+                t.textContent = msg;
+                t.classList.add("on");
+                clearTimeout(t._h);
+                t._h = setTimeout(() => t.classList.remove("on"), ms);
+            }
+            function debounce(fn, ms) {
+                let h;
+                return (...a) => {
+                    clearTimeout(h);
+                    h = setTimeout(() => fn(...a), ms);
+                };
+            }
+            // 粗估 token：CJK 字符 ≈0.9 token，其余 ≈4 字符 1 token（仅参考）
+            function estTokens(s) {
+                if (!s) return 0;
+                let cjk = 0;
+                for (const ch of s) {
+                    const c = ch.codePointAt(0);
+                    if (
+                        (c >= 0x4e00 && c <= 0x9fff) ||
+                        (c >= 0x3400 && c <= 0x4dbf) ||
+                        (c >= 0x3000 && c <= 0x303f) ||
+                        (c >= 0xff00 && c <= 0xffef)
+                    )
+                        cjk++;
+                }
+                return Math.max(
+                    1,
+                    Math.round(cjk * 0.9 + (s.length - cjk) / 4),
+                );
+            }
 
-<div id="toast"></div>
+            /* ================= 状态与持久化 ================= */
+            const LS = {
+                card: "charlab.card",
+                settings: "charlab.settings",
+                history: "charlab.history",
+                recipe: "charlab.recipe",
+                theme: "charlab.theme",
+                netlog: "charlab.netlog",
+            };
+            const load = (k, d) => {
+                try {
+                    const v = localStorage.getItem(k);
+                    return v ? JSON.parse(v) : d;
+                } catch (e) {
+                    return d;
+                }
+            };
+            const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
-<script>
-"use strict";
-/* ================= 工具 ================= */
-const $ = s => document.querySelector(s);
-const esc = s => (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function toast(msg, ms=2200){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'), ms); }
-function debounce(fn, ms){ let h; return (...a)=>{ clearTimeout(h); h=setTimeout(()=>fn(...a), ms); }; }
-// 粗估 token：CJK 字符 ≈0.9 token，其余 ≈4 字符 1 token（仅参考）
-function estTokens(s){
-  if(!s) return 0;
-  let cjk=0;
-  for(const ch of s){
-    const c=ch.codePointAt(0);
-    if((c>=0x4E00&&c<=0x9FFF)||(c>=0x3400&&c<=0x4DBF)||(c>=0x3000&&c<=0x303F)||(c>=0xFF00&&c<=0xFFEF)) cjk++;
-  }
-  return Math.max(1, Math.round(cjk*0.9 + (s.length-cjk)/4));
-}
+            let card,
+                settings,
+                history = load(LS.history, []);
+            let recipeId = load(LS.recipe, "native");
+            let streaming = false,
+                ctrl = null;
+            let netLog = load(LS.netlog, []); // 抓包记录：完整请求体+原始响应；localStorage 持久化（配额超限自动丢最旧），上限 30 条
+            let netShowRaw = false; // 抓包响应区：false=解析视图（默认），true=协议原文
+            let netIdSeq = netLog.length ? netLog[netLog.length - 1].id : 0;
+            function saveNet() {
+                try {
+                    save(LS.netlog, netLog);
+                } catch (e) {
+                    // 配额超限：丢最旧直到存得下
+                    while (netLog.length) {
+                        netLog.shift();
+                        try {
+                            save(LS.netlog, netLog);
+                            return;
+                        } catch (e2) {}
+                    }
+                }
+            }
+            function saveHistory() {
+                try {
+                    save(LS.history, history);
+                } catch (e) {
+                    toast(
+                        "对话保存失败：localStorage 已满。请清空对话或抓包记录再继续。",
+                        4500,
+                    );
+                }
+            }
 
-/* ================= 状态与持久化 ================= */
-const LS = { card:'charlab.card', settings:'charlab.settings', history:'charlab.history', recipe:'charlab.recipe', theme:'charlab.theme', netlog:'charlab.netlog' };
-const load = (k, d) => { try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } };
-const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+            const DEFAULT_SETTINGS = {
+                baseURL: "",
+                apiKey: "",
+                model: "deepseek/deepseek-flash",
+                temperature: 0.8,
+                top_p: 0.95,
+                max_tokens: 2048,
+                stream: true,
+                reasoning: "",
+                userName: "",
+                ctxWarn: "",
+            };
+            settings = Object.assign(
+                {},
+                DEFAULT_SETTINGS,
+                load(LS.settings, {}),
+            );
 
-let card, settings, history = load(LS.history, []);
-let recipeId = load(LS.recipe, 'native');
-let streaming = false, ctrl = null;
-let netLog = load(LS.netlog, []); // 抓包记录：完整请求体+原始响应；localStorage 持久化（配额超限自动丢最旧），上限 30 条
-let netShowRaw = false; // 抓包响应区：false=解析视图（默认），true=协议原文
-let netIdSeq = netLog.length ? netLog[netLog.length-1].id : 0;
-function saveNet(){
-  try{ save(LS.netlog, netLog); }
-  catch(e){ // 配额超限：丢最旧直到存得下
-    while(netLog.length){ netLog.shift(); try{ save(LS.netlog, netLog); return; }catch(e2){} }
-  }
-}
-function saveHistory(){
-  try{ save(LS.history, history); }
-  catch(e){ toast('对话保存失败：localStorage 已满。请清空对话或抓包记录再继续。', 4500); }
-}
+            /* ================= 字段 schema（扩展点：加字段只改这里） ================= */
+            const FIELD_GROUPS = [
+                {
+                    title: "基础",
+                    fields: [
+                        { key: "name", label: "角色名 {{char}}", type: "text" },
+                        {
+                            key: "user_name",
+                            label: "用户名 {{user}}",
+                            type: "text",
+                            hint: "留空则用「设置」里的 {{user}} 显示名",
+                        },
+                    ],
+                },
+                {
+                    title: "内容",
+                    fields: [
+                        {
+                            key: "persona",
+                            label: "Persona（种子＋动力学）",
+                            rows: 12,
+                            hint: "核心矛盾 / 塑造事件 / 不越的线；内部规律可写硬规则，表面一个字不写",
+                        },
+                        { key: "scenario", label: "Scenario（场景）", rows: 3 },
+                        {
+                            key: "system_prompt",
+                            label: "System Prompt（覆盖主提示）",
+                            rows: 4,
+                            hint: "留空则用内置主提示",
+                        },
+                        {
+                            key: "mes_example",
+                            label: "Mes Example（示例分布）",
+                            rows: 10,
+                            hint: "<START> 分隔；不打状态标签；每条的长度排版就是正文格式合同",
+                        },
+                        {
+                            key: "first_mes",
+                            label: "First Mes（开场白）",
+                            rows: 8,
+                            hint: "写成「好的一天」定基线；它的长度与人称是之后每轮的格式合同",
+                        },
+                    ],
+                },
+                {
+                    title: "运行时",
+                    fields: [
+                        {
+                            key: "status_bar",
+                            label: "状态栏模板（每轮末输出）",
+                            rows: 7,
+                            hint: "只存内部量：数字、事件、未了结的事；禁止「生气/嫉妒」这类情绪标签",
+                        },
+                        {
+                            key: "post_history",
+                            label: "Post-History（反漂移 · 钉在历史之后）",
+                            rows: 9,
+                            hint: "全卡权重最高的位置：不代 {{user}} 发言、变化须有上文之因、反道歉机器",
+                        },
+                    ],
+                },
+            ];
 
-const DEFAULT_SETTINGS = { baseURL:'', apiKey:'', model:'deepseek/deepseek-flash', temperature:0.8, top_p:0.95, max_tokens:2048, stream:true, reasoning:'', userName:'', ctxWarn:'' };
-settings = Object.assign({}, DEFAULT_SETTINGS, load(LS.settings, {}));
-
-/* ================= 字段 schema（扩展点：加字段只改这里） ================= */
-const FIELD_GROUPS = [
-  { title:'基础', fields:[
-    { key:'name',     label:'角色名 {{char}}', type:'text' },
-    { key:'user_name',label:'用户名 {{user}}', type:'text', hint:'留空则用「设置」里的 {{user}} 显示名' },
-  ]},
-  { title:'内容', fields:[
-    { key:'persona',   label:'Persona（种子＋动力学）', rows:12, hint:'核心矛盾 / 塑造事件 / 不越的线；内部规律可写硬规则，表面一个字不写' },
-    { key:'scenario',  label:'Scenario（场景）', rows:3 },
-    { key:'system_prompt', label:'System Prompt（覆盖主提示）', rows:4, hint:'留空则用内置主提示' },
-    { key:'mes_example', label:'Mes Example（示例分布）', rows:10, hint:'<START> 分隔；不打状态标签；每条的长度排版就是正文格式合同' },
-    { key:'first_mes', label:'First Mes（开场白）', rows:8, hint:'写成「好的一天」定基线；它的长度与人称是之后每轮的格式合同' },
-  ]},
-  { title:'运行时', fields:[
-    { key:'status_bar', label:'状态栏模板（每轮末输出）', rows:7, hint:'只存内部量：数字、事件、未了结的事；禁止「生气/嫉妒」这类情绪标签' },
-    { key:'post_history', label:'Post-History（反漂移 · 钉在历史之后）', rows:9, hint:'全卡权重最高的位置：不代 {{user}} 发言、变化须有上文之因、反道歉机器' },
-  ]},
-];
-
-/* ================= 配方注册表（扩展点） ================= */
-const DEFAULT_MAIN_PROMPT =
-`你将扮演 {{char}}，与 {{user}} 对话。要求：
+            /* ================= 配方注册表（扩展点） ================= */
+            const DEFAULT_MAIN_PROMPT = `你将扮演 {{char}}，与 {{user}} 对话。要求：
 - 始终保持角色，不提及自己是 AI 或模型。
 - 以开场白的文体为基准决定回复的长度与排版。
 - 绝不代替 {{user}} 说话、行动或产生心理活动。`;
 
-function subVars(s){
-  const name = (card.name||'').trim() || 'char';
-  const user = (card.user_name||'').trim() || (settings.userName||'').trim() || 'user';
-  return (s||'').replaceAll('{{char}}', name).replaceAll('{{user}}', user);
-}
-const SEC = (field, label, text) => ({field, label, text});
+            function subVars(s) {
+                const name = (card.name || "").trim() || "char";
+                const user =
+                    (card.user_name || "").trim() ||
+                    (settings.userName || "").trim() ||
+                    "user";
+                return (s || "")
+                    .replaceAll("{{char}}", name)
+                    .replaceAll("{{user}}", user);
+            }
+            const SEC = (field, label, text) => ({ field, label, text });
 
-const RECIPES = {
-  native: {
-    label: 'Native（内置风格）',
-    assemble(){
-      const msgs = [];
-      const sys = [];
-      const sp = (card.system_prompt||'').trim();
-      if(sp) sys.push(SEC('system_prompt','system_prompt（覆盖）', subVars(sp)));
-      else sys.push(SEC('__builtin','内置主提示', subVars(DEFAULT_MAIN_PROMPT)));
-      const persona = (card.persona||'').trim();
-      if(persona) sys.push(SEC('persona','persona（种子＋动力学）', subVars(persona)));
-      const sc = (card.scenario||'').trim();
-      if(sc) sys.push(SEC('scenario','scenario', subVars(sc)));
-      const ex = (card.mes_example||'').trim();
-      if(ex) sys.push(SEC('mes_example','mes_example（示例分布 · few-shot）', '[示例对话开始]\n'+subVars(ex)+'\n[示例对话结束]'));
-      const bar = (card.status_bar||'').trim();
-      if(bar) sys.push(SEC('status_bar','status_bar（输出格式）', '[每轮回复末尾按以下模板输出内部状态块；正文不得复述其内容]\n'+subVars(bar)));
-      msgs.push({ role:'system', content: sys.map(x=>x.text).join('\n\n'), sources: sys });
+            const RECIPES = {
+                native: {
+                    label: "Native（内置风格）",
+                    assemble() {
+                        const msgs = [];
+                        const sys = [];
+                        const sp = (card.system_prompt || "").trim();
+                        if (sp)
+                            sys.push(
+                                SEC(
+                                    "system_prompt",
+                                    "system_prompt（覆盖）",
+                                    subVars(sp),
+                                ),
+                            );
+                        else
+                            sys.push(
+                                SEC(
+                                    "__builtin",
+                                    "内置主提示",
+                                    subVars(DEFAULT_MAIN_PROMPT),
+                                ),
+                            );
+                        const persona = (card.persona || "").trim();
+                        if (persona)
+                            sys.push(
+                                SEC(
+                                    "persona",
+                                    "persona（种子＋动力学）",
+                                    subVars(persona),
+                                ),
+                            );
+                        const sc = (card.scenario || "").trim();
+                        if (sc)
+                            sys.push(SEC("scenario", "scenario", subVars(sc)));
+                        const ex = (card.mes_example || "").trim();
+                        if (ex)
+                            sys.push(
+                                SEC(
+                                    "mes_example",
+                                    "mes_example（示例分布 · few-shot）",
+                                    "[示例对话开始]\n" +
+                                        subVars(ex) +
+                                        "\n[示例对话结束]",
+                                ),
+                            );
+                        const bar = (card.status_bar || "").trim();
+                        if (bar)
+                            sys.push(
+                                SEC(
+                                    "status_bar",
+                                    "status_bar（输出格式）",
+                                    "[每轮回复末尾按以下模板输出内部状态块；正文不得复述其内容]\n" +
+                                        subVars(bar),
+                                ),
+                            );
+                        msgs.push({
+                            role: "system",
+                            content: sys.map((x) => x.text).join("\n\n"),
+                            sources: sys,
+                        });
 
-      const fm = (card.first_mes||'').trim();
-      if(fm) msgs.push({ role:'assistant', content: subVars(fm), sources:[SEC('first_mes','first_mes（开场白 · 基线）', subVars(fm))] });
+                        const fm = (card.first_mes || "").trim();
+                        if (fm)
+                            msgs.push({
+                                role: "assistant",
+                                content: subVars(fm),
+                                sources: [
+                                    SEC(
+                                        "first_mes",
+                                        "first_mes（开场白 · 基线）",
+                                        subVars(fm),
+                                    ),
+                                ],
+                            });
 
-      for(const m of history)
-        msgs.push({ role:m.role, content:m.content, sources:[SEC('__hist', m.role==='user'?'用户输入':'角色回复', m.content)] });
+                        for (const m of history)
+                            msgs.push({
+                                role: m.role,
+                                content: m.content,
+                                sources: [
+                                    SEC(
+                                        "__hist",
+                                        m.role === "user"
+                                            ? "用户输入"
+                                            : "角色回复",
+                                        m.content,
+                                    ),
+                                ],
+                            });
 
-      const phi = (card.post_history||'').trim();
-      if(phi) msgs.push({ role:'system', content: subVars(phi), sources:[SEC('post_history','post_history（反漂移 · 权重位）', subVars(phi))], phi:true });
-      return msgs;
-    }
-  },
-};
+                        const phi = (card.post_history || "").trim();
+                        if (phi)
+                            msgs.push({
+                                role: "system",
+                                content: subVars(phi),
+                                sources: [
+                                    SEC(
+                                        "post_history",
+                                        "post_history（反漂移 · 权重位）",
+                                        subVars(phi),
+                                    ),
+                                ],
+                                phi: true,
+                            });
+                        return msgs;
+                    },
+                },
+            };
 
-/* ================= 空白卡 ================= */
-const blankCard = () => ({ spec:'charlab/native@v1', name:'', user_name:'', persona:'', scenario:'', system_prompt:'', mes_example:'', first_mes:'', status_bar:'', post_history:'' });
+            /* ================= 空白卡 ================= */
+            const blankCard = () => ({
+                spec: "charlab/native@v1",
+                name: "",
+                user_name: "",
+                persona: "",
+                scenario: "",
+                system_prompt: "",
+                mes_example: "",
+                first_mes: "",
+                status_bar: "",
+                post_history: "",
+            });
 
-/* ================= 外部格式适配（扩展点：ADAPTERS） ================= */
-const ADAPTERS = {
-  // SillyTavern V2/V3 卡导入（最小适配；character_book 世界书暂不处理）
-  fromST(data){
-    const d = data.data || data;
-    const persona = [d.description, d.personality].filter(x=>x&&String(x).trim()).join('\n\n');
-    return {
-      spec:'charlab/native@v1',
-      name: d.name||'', user_name:'',
-      persona: persona.trim(),
-      scenario: d.scenario||'',
-      system_prompt: d.system_prompt||'',
-      mes_example: d.mes_example||'',
-      first_mes: d.first_mes||'',
-      status_bar: '',
-      post_history: d.post_history_instructions||'',
-    };
-  },
-};
-function importCard(json){
-  if(json && json.spec==='char_card_v2' || json && json.data && json.data.name){ card = ADAPTERS.fromST(json); }
-  else if(json && typeof json.persona==='string'){ card = json; }
-  else if(json && json.description!==undefined){ card = ADAPTERS.fromST(json); }
-  else throw new Error('不认识的卡格式');
-  card.spec = 'charlab/native@v1';
-}
+            /* ================= 外部格式适配（扩展点：ADAPTERS） ================= */
+            const ADAPTERS = {
+                // SillyTavern V2/V3 卡导入（最小适配；character_book 世界书暂不处理）
+                fromST(data) {
+                    const d = data.data || data;
+                    const persona = [d.description, d.personality]
+                        .filter((x) => x && String(x).trim())
+                        .join("\n\n");
+                    return {
+                        spec: "charlab/native@v1",
+                        name: d.name || "",
+                        user_name: "",
+                        persona: persona.trim(),
+                        scenario: d.scenario || "",
+                        system_prompt: d.system_prompt || "",
+                        mes_example: d.mes_example || "",
+                        first_mes: d.first_mes || "",
+                        status_bar: "",
+                        post_history: d.post_history_instructions || "",
+                    };
+                },
+            };
+            function importCard(json) {
+                if (
+                    (json && json.spec === "char_card_v2") ||
+                    (json && json.data && json.data.name)
+                ) {
+                    card = ADAPTERS.fromST(json);
+                } else if (json && typeof json.persona === "string") {
+                    card = json;
+                } else if (json && json.description !== undefined) {
+                    card = ADAPTERS.fromST(json);
+                } else throw new Error("不认识的卡格式");
+                card.spec = "charlab/native@v1";
+            }
 
-/* ================= 左栏：字段面板 ================= */
-// 标签/提示里的 {{变量}} 渲染成代码徽章，和输入框的灰色占位符区分开
-const chipify = s => esc(s).replace(/\{\{(\w+)\}\}/g, '<code class="varchip">{{$1}}</code>');
-function renderFields(){
-  const box = $('#fieldsBox'); box.innerHTML='';
-  for(const g of FIELD_GROUPS){
-    const gd = document.createElement('div'); gd.className='fgroup';
-    gd.innerHTML = `<h3>${esc(g.title)}</h3>`;
-    for(const f of g.fields){
-      const fd = document.createElement('div'); fd.className='field';
-      const isText = f.type==='text';
-      const cnt = `<span class="cnt" id="cnt-${f.key}"></span>`;
-      fd.innerHTML = `<div class="fr"><b>${chipify(f.label)}</b>${cnt}</div>` +
-        (isText
-          ? `<input type="text" data-k="${f.key}" value="${esc(card[f.key]||'')}">`
-          : `<textarea data-k="${f.key}" rows="${f.rows||4}">${esc(card[f.key]||'')}</textarea>`) +
-        (f.hint ? `<div class="hint">${chipify(f.hint)}</div>` : '');
-      gd.appendChild(fd);
-    }
-    box.appendChild(gd);
-  }
-  box.addEventListener('input', onFieldInput);
-  updateCounts();
-}
-function onFieldInput(e){
-  const k = e.target.dataset.k; if(!k) return;
-  card[k] = e.target.value;
-  save(LS.card, card);
-  updateCounts();
-  schedulePreview();
-}
-function updateCounts(){
-  for(const g of FIELD_GROUPS) for(const f of g.fields){
-    const el = document.getElementById('cnt-'+f.key);
-    if(el) el.textContent = (card[f.key]||'').length + ' 字';
-  }
-}
+            /* ================= 左栏：字段面板 ================= */
+            // 标签/提示里的 {{变量}} 渲染成代码徽章，和输入框的灰色占位符区分开
+            const chipify = (s) =>
+                esc(s).replace(
+                    /\{\{(\w+)\}\}/g,
+                    '<code class="varchip">{{$1}}</code>',
+                );
+            function renderFields() {
+                const box = $("#fieldsBox");
+                box.innerHTML = "";
+                for (const g of FIELD_GROUPS) {
+                    const gd = document.createElement("div");
+                    gd.className = "fgroup";
+                    gd.innerHTML = `<h3>${esc(g.title)}</h3>`;
+                    for (const f of g.fields) {
+                        const fd = document.createElement("div");
+                        fd.className = "field";
+                        const isText = f.type === "text";
+                        const cnt = `<span class="cnt" id="cnt-${f.key}"></span>`;
+                        fd.innerHTML =
+                            `<div class="fr"><b>${chipify(f.label)}</b>${cnt}</div>` +
+                            (isText
+                                ? `<input type="text" data-k="${f.key}" value="${esc(card[f.key] || "")}">`
+                                : `<textarea data-k="${f.key}" rows="${f.rows || 4}">${esc(card[f.key] || "")}</textarea>`) +
+                            (f.hint
+                                ? `<div class="hint">${chipify(f.hint)}</div>`
+                                : "");
+                        gd.appendChild(fd);
+                    }
+                    box.appendChild(gd);
+                }
+                box.addEventListener("input", onFieldInput);
+                updateCounts();
+            }
+            function onFieldInput(e) {
+                const k = e.target.dataset.k;
+                if (!k) return;
+                card[k] = e.target.value;
+                save(LS.card, card);
+                updateCounts();
+                schedulePreview();
+            }
+            function updateCounts() {
+                for (const g of FIELD_GROUPS)
+                    for (const f of g.fields) {
+                        const el = document.getElementById("cnt-" + f.key);
+                        if (el)
+                            el.textContent = (card[f.key] || "").length + " 字";
+                    }
+            }
 
-/* ================= 轻量 Markdown（零依赖，仅展示；不改实际发送文本） ================= */
-const MD_MARK = '\u0002';
-const MD_BLOCK_RE = new RegExp('^\\s*' + MD_MARK + 'B\\d+' + MD_MARK + '\\s*$');
-function mdInline(src){
-  const codes = [];
-  let s = src.replace(/`([^`\n]+)`/g, (m,c)=>{ codes.push(c); return '\u0001'+(codes.length-1)+'\u0001'; });
-  s = s.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
-       .replace(/__([^_\n]+)__/g,'<strong>$1</strong>')
-       .replace(/~~([^~\n]+)~~/g,'<del>$1</del>')
-       .replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<em>$2</em>')
-       .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-       .replace(/(^|[\s（(])(https?:\/\/[^\s<）)]+?)([.,;:!?，。；：！？]*)(?=[\s）)]|$)/g,(m,pre,url,tail)=>pre+'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+url+'</a>'+tail);
-  return s.replace(/\u0001(\d+)\u0001/g,(m,i)=>'<code>'+codes[+i]+'</code>');
-}
-function mdTableSep(ln){
-  return /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(ln);
-}
-function mdRender(text){
-  const blocks = [];
-  let s = String(text == null ? '' : text).replace(/```([\w+#.-]*)[ \t]*\n?([\s\S]*?)```/g,(m,lang,code)=>{
-    blocks.push(code.replace(/^\n+|\n+$/g,''));
-    return MD_MARK + 'B' + (blocks.length-1) + MD_MARK;
-  });
-  s = esc(s);
-  const lines = s.split('\n');
-  const out = [];
-  let i = 0;
-  const isBlock = ln => /^\s*(#{1,6})\s+/.test(ln) || /^\s*&gt;/.test(ln) || /^\s*([-*+])\s+/.test(ln) ||
-    /^\s*\d+[.)]\s+/.test(ln) || /^\s*([-*_])\1{2,}\s*$/.test(ln) || MD_BLOCK_RE.test(ln);
-  while(i < lines.length){
-    const line = lines[i], t = line.trim();
-    if(!t){ i++; continue; }
-    let m = t.match(new RegExp('^' + MD_MARK + 'B(\\d+)' + MD_MARK + '$'));
-    if(m){ out.push('<pre class="md-code"><code>'+esc(blocks[+m[1]])+'</code></pre>'); i++; continue; }
-    if(/^\s*([-*_])\1{2,}\s*$/.test(line)){ out.push('<hr>'); i++; continue; }
-    m = line.match(/^\s*(#{1,6})\s+(.*)$/);
-    if(m){
-      const lv = Math.min(m[1].length, 4);
-      out.push('<h'+lv+'>'+mdInline(m[2].replace(/\s*#+\s*$/,''))+'</h'+lv+'>'); i++; continue;
-    }
-    if(/^\s*&gt;/.test(line)){
-      const buf = [];
-      while(i < lines.length && /^\s*&gt;/.test(lines[i])){ buf.push(lines[i].replace(/^\s*&gt;\s?/,'')); i++; }
-      out.push('<blockquote>'+buf.map(x=>mdInline(x)).join('<br>')+'</blockquote>');
-      continue;
-    }
-    if(t.includes('|') && i+1 < lines.length && mdTableSep(lines[i+1])){
-      const cells = x => x.trim().replace(/^\|/,'').replace(/\|$/,'').split('|');
-      const head = cells(line);
-      const aligns = cells(lines[i+1]).map(c=>{
-        const a = c.trim();
-        if(/^:.*:$/.test(a)) return 'center';
-        if(/:$/.test(a)) return 'right';
-        if(/^:/.test(a)) return 'left';
-        return '';
-      });
-      i += 2;
-      const rows = [];
-      while(i < lines.length && lines[i].includes('|') && lines[i].trim()){ rows.push(cells(lines[i])); i++; }
-      const al = idx => aligns[idx] ? ' style="text-align:'+aligns[idx]+'"' : '';
-      out.push('<div class="md-table"><table><thead><tr>' +
-        head.map((c,idx)=>'<th'+al(idx)+'>'+mdInline(c.trim())+'</th>').join('') +
-        '</tr></thead><tbody>' +
-        rows.map(r=>'<tr>'+r.map((c,idx)=>'<td'+al(idx)+'>'+mdInline(c.trim())+'</td>').join('')+'</tr>').join('') +
-        '</tbody></table></div>');
-      continue;
-    }
-    if(/^\s*([-*+])\s+/.test(line)){
-      const items = [];
-      while(i < lines.length && /^\s*([-*+])\s+/.test(lines[i])){ items.push(lines[i].replace(/^\s*[-*+]\s+/,'')); i++; }
-      out.push('<ul>'+items.map(x=>'<li>'+mdInline(x)+'</li>').join('')+'</ul>');
-      continue;
-    }
-    if(/^\s*\d+[.)]\s+/.test(line)){
-      const items = [];
-      while(i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])){ items.push(lines[i].replace(/^\s*\d+[.)]\s+/,'')); i++; }
-      out.push('<ol>'+items.map(x=>'<li>'+mdInline(x)+'</li>').join('')+'</ol>');
-      continue;
-    }
-    const buf = [line]; i++;
-    while(i < lines.length && lines[i].trim() && !isBlock(lines[i]) &&
-          !(lines[i].includes('|') && i+1 < lines.length && mdTableSep(lines[i+1]))){ buf.push(lines[i]); i++; }
-    out.push('<p>'+buf.map(x=>mdInline(x)).join('<br>')+'</p>');
-  }
-  return out.join('');
-}
+            /* ================= 轻量 Markdown（零依赖，仅展示；不改实际发送文本） ================= */
+            const MD_MARK = "\u0002";
+            const MD_BLOCK_RE = new RegExp(
+                "^\\s*" + MD_MARK + "B\\d+" + MD_MARK + "\\s*$",
+            );
+            function mdInline(src) {
+                const codes = [];
+                let s = src.replace(/`([^`\n]+)`/g, (m, c) => {
+                    codes.push(c);
+                    return "\u0001" + (codes.length - 1) + "\u0001";
+                });
+                s = s
+                    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+                    .replace(/__([^_\n]+)__/g, "<strong>$1</strong>")
+                    .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
+                    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+                    .replace(
+                        /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+                        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
+                    )
+                    .replace(
+                        /(^|[\s（(])(https?:\/\/[^\s<）)]+?)([.,;:!?，。；：！？]*)(?=[\s）)]|$)/g,
+                        (m, pre, url, tail) =>
+                            pre +
+                            '<a href="' +
+                            url +
+                            '" target="_blank" rel="noopener noreferrer">' +
+                            url +
+                            "</a>" +
+                            tail,
+                    );
+                return s.replace(
+                    /\u0001(\d+)\u0001/g,
+                    (m, i) => "<code>" + codes[+i] + "</code>",
+                );
+            }
+            function mdTableSep(ln) {
+                return /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(
+                    ln,
+                );
+            }
+            function mdRender(text) {
+                const blocks = [];
+                let s = String(text == null ? "" : text).replace(
+                    /```([\w+#.-]*)[ \t]*\n?([\s\S]*?)```/g,
+                    (m, lang, code) => {
+                        blocks.push(code.replace(/^\n+|\n+$/g, ""));
+                        return MD_MARK + "B" + (blocks.length - 1) + MD_MARK;
+                    },
+                );
+                s = esc(s);
+                const lines = s.split("\n");
+                const out = [];
+                let i = 0;
+                const isBlock = (ln) =>
+                    /^\s*(#{1,6})\s+/.test(ln) ||
+                    /^\s*&gt;/.test(ln) ||
+                    /^\s*([-*+])\s+/.test(ln) ||
+                    /^\s*\d+[.)]\s+/.test(ln) ||
+                    /^\s*([-*_])\1{2,}\s*$/.test(ln) ||
+                    MD_BLOCK_RE.test(ln);
+                while (i < lines.length) {
+                    const line = lines[i],
+                        t = line.trim();
+                    if (!t) {
+                        i++;
+                        continue;
+                    }
+                    let m = t.match(
+                        new RegExp("^" + MD_MARK + "B(\\d+)" + MD_MARK + "$"),
+                    );
+                    if (m) {
+                        out.push(
+                            '<pre class="md-code"><code>' +
+                                esc(blocks[+m[1]]) +
+                                "</code></pre>",
+                        );
+                        i++;
+                        continue;
+                    }
+                    if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
+                        out.push("<hr>");
+                        i++;
+                        continue;
+                    }
+                    m = line.match(/^\s*(#{1,6})\s+(.*)$/);
+                    if (m) {
+                        const lv = Math.min(m[1].length, 4);
+                        out.push(
+                            "<h" +
+                                lv +
+                                ">" +
+                                mdInline(m[2].replace(/\s*#+\s*$/, "")) +
+                                "</h" +
+                                lv +
+                                ">",
+                        );
+                        i++;
+                        continue;
+                    }
+                    if (/^\s*&gt;/.test(line)) {
+                        const buf = [];
+                        while (i < lines.length && /^\s*&gt;/.test(lines[i])) {
+                            buf.push(lines[i].replace(/^\s*&gt;\s?/, ""));
+                            i++;
+                        }
+                        out.push(
+                            "<blockquote>" +
+                                buf.map((x) => mdInline(x)).join("<br>") +
+                                "</blockquote>",
+                        );
+                        continue;
+                    }
+                    if (
+                        t.includes("|") &&
+                        i + 1 < lines.length &&
+                        mdTableSep(lines[i + 1])
+                    ) {
+                        const cells = (x) =>
+                            x
+                                .trim()
+                                .replace(/^\|/, "")
+                                .replace(/\|$/, "")
+                                .split("|");
+                        const head = cells(line);
+                        const aligns = cells(lines[i + 1]).map((c) => {
+                            const a = c.trim();
+                            if (/^:.*:$/.test(a)) return "center";
+                            if (/:$/.test(a)) return "right";
+                            if (/^:/.test(a)) return "left";
+                            return "";
+                        });
+                        i += 2;
+                        const rows = [];
+                        while (
+                            i < lines.length &&
+                            lines[i].includes("|") &&
+                            lines[i].trim()
+                        ) {
+                            rows.push(cells(lines[i]));
+                            i++;
+                        }
+                        const al = (idx) =>
+                            aligns[idx]
+                                ? ' style="text-align:' + aligns[idx] + '"'
+                                : "";
+                        out.push(
+                            '<div class="md-table"><table><thead><tr>' +
+                                head
+                                    .map(
+                                        (c, idx) =>
+                                            "<th" +
+                                            al(idx) +
+                                            ">" +
+                                            mdInline(c.trim()) +
+                                            "</th>",
+                                    )
+                                    .join("") +
+                                "</tr></thead><tbody>" +
+                                rows
+                                    .map(
+                                        (r) =>
+                                            "<tr>" +
+                                            r
+                                                .map(
+                                                    (c, idx) =>
+                                                        "<td" +
+                                                        al(idx) +
+                                                        ">" +
+                                                        mdInline(c.trim()) +
+                                                        "</td>",
+                                                )
+                                                .join("") +
+                                            "</tr>",
+                                    )
+                                    .join("") +
+                                "</tbody></table></div>",
+                        );
+                        continue;
+                    }
+                    if (/^\s*([-*+])\s+/.test(line)) {
+                        const items = [];
+                        while (
+                            i < lines.length &&
+                            /^\s*([-*+])\s+/.test(lines[i])
+                        ) {
+                            items.push(lines[i].replace(/^\s*[-*+]\s+/, ""));
+                            i++;
+                        }
+                        out.push(
+                            "<ul>" +
+                                items
+                                    .map((x) => "<li>" + mdInline(x) + "</li>")
+                                    .join("") +
+                                "</ul>",
+                        );
+                        continue;
+                    }
+                    if (/^\s*\d+[.)]\s+/.test(line)) {
+                        const items = [];
+                        while (
+                            i < lines.length &&
+                            /^\s*\d+[.)]\s+/.test(lines[i])
+                        ) {
+                            items.push(lines[i].replace(/^\s*\d+[.)]\s+/, ""));
+                            i++;
+                        }
+                        out.push(
+                            "<ol>" +
+                                items
+                                    .map((x) => "<li>" + mdInline(x) + "</li>")
+                                    .join("") +
+                                "</ol>",
+                        );
+                        continue;
+                    }
+                    const buf = [line];
+                    i++;
+                    while (
+                        i < lines.length &&
+                        lines[i].trim() &&
+                        !isBlock(lines[i]) &&
+                        !(
+                            lines[i].includes("|") &&
+                            i + 1 < lines.length &&
+                            mdTableSep(lines[i + 1])
+                        )
+                    ) {
+                        buf.push(lines[i]);
+                        i++;
+                    }
+                    out.push(
+                        "<p>" +
+                            buf.map((x) => mdInline(x)).join("<br>") +
+                            "</p>",
+                    );
+                }
+                return out.join("");
+            }
 
-/* ================= 右栏：装配预览 ================= */
-function getMessages(){ return (RECIPES[recipeId]||RECIPES.native).assemble(); }
-function renderPreview(){
-  const msgs = getMessages();
-  let total = 0;
-  const box = $('#pvMsgs'); box.innerHTML='';
-  for(const m of msgs){
-    const tk = estTokens(m.content); total += tk;
-    const el = document.createElement('div');
-    el.className = 'pv-msg' + (m.phi ? ' phi' : '');
-    el.innerHTML = `<div class="pv-h"><span class="badge ${m.role}">${m.role}</span>` +
-      (m.phi ? '<span class="badge phib">PHI · 权重位</span>' : '') +
-      `<span class="tk">≈${tk} tok · ${m.content.length} 字</span></div>`;
-    for(const s of m.sources){
-      const sd = document.createElement('div'); sd.className='pv-src';
-      const body = mdPreview
-        ? `<div class="md md-src">${mdRender(s.text)}</div>`
-        : `<pre>${esc(s.text)}</pre>`;
-      sd.innerHTML = `<span class="chip">${esc(s.label)}</span>${body}`;
-      el.appendChild(sd);
-    }
-    box.appendChild(el);
-  }
-  const lim = Number(settings.ctxWarn);
-  const over = lim > 0 && total > lim;
-  const sum = $('#pvSum');
-  sum.textContent = `配方 ${recipeId} · ${msgs.length} 条消息 · 共 ≈${total} tok` + (over ? ` · ⚠ 超预警阈值 ${lim}` : '');
-  sum.style.color = over ? 'var(--orange)' : '';
-  $('#pvJson').textContent = JSON.stringify(msgs.map(m=>({role:m.role, content:m.content})), null, 2);
-}
-let mdPreview = false;
-function applyPvMdToggle(){
-  const b = $('#pvMd'); if(!b) return;
-  b.classList.toggle('on', mdPreview);
-  b.textContent = mdPreview ? '原文视图' : '渲染视图';
-}
-const schedulePreview = debounce(renderPreview, 250);
-function setPv(mode){
-  $('#pvCards').classList.toggle('on', mode==='cards');
-  $('#pvRaw').classList.toggle('on', mode==='raw');
-  $('#pvNet').classList.toggle('on', mode==='net');
-  $('#pvWrap').style.display = mode==='cards' ? 'flex' : 'none';
-  $('#pvJson').hidden = mode!=='raw';
-  $('#pvNetBox').hidden = mode!=='net';
-  if(mode==='net') renderNet();
-}
-$('#pvCards').onclick = ()=>setPv('cards');
-$('#pvRaw').onclick = ()=>setPv('raw');
-$('#pvNet').onclick = ()=>setPv('net');
-$('#pvMd').onclick = ()=>{ mdPreview = !mdPreview; applyPvMdToggle(); renderPreview(); };
+            /* ================= 右栏：装配预览 ================= */
+            function getMessages() {
+                return (RECIPES[recipeId] || RECIPES.native).assemble();
+            }
+            function renderPreview() {
+                const msgs = getMessages();
+                let total = 0;
+                const box = $("#pvMsgs");
+                box.innerHTML = "";
+                for (const m of msgs) {
+                    const tk = estTokens(m.content);
+                    total += tk;
+                    const el = document.createElement("div");
+                    el.className = "pv-msg" + (m.phi ? " phi" : "");
+                    el.innerHTML =
+                        `<div class="pv-h"><span class="badge ${m.role}">${m.role}</span>` +
+                        (m.phi
+                            ? '<span class="badge phib">PHI · 权重位</span>'
+                            : "") +
+                        `<span class="tk">≈${tk} tok · ${m.content.length} 字</span></div>`;
+                    for (const s of m.sources) {
+                        const sd = document.createElement("div");
+                        sd.className = "pv-src";
+                        const body = mdPreview
+                            ? `<div class="md md-src">${mdRender(s.text)}</div>`
+                            : `<pre>${esc(s.text)}</pre>`;
+                        sd.innerHTML = `<span class="chip">${esc(s.label)}</span>${body}`;
+                        el.appendChild(sd);
+                    }
+                    box.appendChild(el);
+                }
+                const lim = Number(settings.ctxWarn);
+                const over = lim > 0 && total > lim;
+                const sum = $("#pvSum");
+                sum.textContent =
+                    `配方 ${recipeId} · ${msgs.length} 条消息 · 共 ≈${total} tok` +
+                    (over ? ` · ⚠ 超预警阈值 ${lim}` : "");
+                sum.style.color = over ? "var(--orange)" : "";
+                $("#pvJson").textContent = JSON.stringify(
+                    msgs.map((m) => ({ role: m.role, content: m.content })),
+                    null,
+                    2,
+                );
+            }
+            let mdPreview = false;
+            function applyPvMdToggle() {
+                const b = $("#pvMd");
+                if (!b) return;
+                b.classList.toggle("on", mdPreview);
+                b.textContent = mdPreview ? "原文视图" : "渲染视图";
+            }
+            const schedulePreview = debounce(renderPreview, 250);
+            function setPv(mode) {
+                $("#pvCards").classList.toggle("on", mode === "cards");
+                $("#pvRaw").classList.toggle("on", mode === "raw");
+                $("#pvNet").classList.toggle("on", mode === "net");
+                $("#pvWrap").style.display = mode === "cards" ? "flex" : "none";
+                $("#pvJson").hidden = mode !== "raw";
+                $("#pvNetBox").hidden = mode !== "net";
+                if (mode === "net") renderNet();
+            }
+            $("#pvCards").onclick = () => setPv("cards");
+            $("#pvRaw").onclick = () => setPv("raw");
+            $("#pvNet").onclick = () => setPv("net");
+            $("#pvMd").onclick = () => {
+                mdPreview = !mdPreview;
+                applyPvMdToggle();
+                renderPreview();
+            };
 
-/* 抓包视图：每轮请求体 + 原始响应（SSE 解析视图 ⇄ 协议原文） */
-// 把 SSE 原文解析成可读行：剥掉每行重复的 id/model/created，只留 delta/finish/usage
-function fmtSSE(raw){
-  const rows = [];
-  let n = 0;
-  for(const line of (raw||'').split('\n')){
-    const t = line.trim(); if(!t) continue;
-    n++;
-    if(!t.startsWith('data:')){ rows.push({n, cls:'dim', html:esc(t)}); continue; }
-    const data = t.slice(5).trim();
-    if(data === '[DONE]'){ rows.push({n, cls:'done', html:'■ [DONE]'}); continue; }
-    try{
-      const j = JSON.parse(data);
-      const ch = (j.choices && j.choices[0]) || {};
-      const d = ch.delta || {};
-      const bits = [];
-      if(d.role) bits.push(`<span class="k">role</span>=${esc(d.role)}`);
-      if(d.reasoning_content) bits.push(`<span class="crea">💭 ${esc(JSON.stringify(d.reasoning_content).slice(1,-1))}</span>`);
-      if(d.content) bits.push(`<span class="cmsg">💬 ${esc(JSON.stringify(d.content).slice(1,-1))}</span>`);
-      if(ch.finish_reason) bits.push(`<span class="fin">■ finish=${esc(ch.finish_reason)}</span>`);
-      if(j.usage){
-        const u = j.usage, rd = u.completion_tokens_details ? `（思考 ${u.completion_tokens_details.reasoning_tokens ?? '?'}）` : '';
-        bits.push(`<span class="usg">Σ ${u.prompt_tokens ?? '?'} → ${u.completion_tokens ?? '?'}${rd}</span>`);
-      }
-      rows.push({n, cls:'', html: bits.length ? bits.join(' ') : `<span class="dim">${esc(t.slice(0,120))}</span>`});
-    }catch(err){ rows.push({n, cls:'dim', html:esc(t.slice(0,200))}); }
-  }
-  return rows;
-}
-function renderNet(){
-  const box = $('#pvNetBox');
-  if(!netLog.length){
-    box.innerHTML = `<div class="empty" style="padding:36px 20px"><svg viewBox="0 0 32 32"><path d="M8 24a8 8 0 0 1 16 0M12 24a4 4 0 0 1 8 0"/><circle cx="16" cy="24" r="1.4"/><path d="M6 18a12 12 0 0 1 20 0"/></svg><div>还没有请求。发一条消息后，这里记录该轮的完整请求体与原始响应。</div></div>`;
-    return;
-  }
-  box.innerHTML = '';
-  for(const e of [...netLog].reverse()){
-    const el = document.createElement('div'); el.className='net-item';
-    const st = e.error ? `<span class="st err">✗ ${esc(e.error)}</span>` : `<span class="st">HTTP ${e.status}</span>`;
-    const meta = [];
-    if(e.firstTokMs!=null) meta.push(`首字 ${e.firstTokMs}ms`);
-    if(e.durationMs!=null) meta.push(`共 ${(e.durationMs/1000).toFixed(1)}s`);
-    if(e.finishReason) meta.push(`finish=${e.finishReason}`);
-    if(e.usage) meta.push(`tokens ${e.usage.prompt_tokens ?? '?'} → ${e.usage.completion_tokens ?? '?'}`);
-    if(e.stopped) meta.push('手动停止');
-    const rawN = e.raw ? e.raw.split('\n').filter(Boolean).length : 0;
-    const respBody = e.streamed
-      ? (netShowRaw
-          ? `<pre>${esc(e.raw || '（空）')}</pre>`
-          : `<div class="ssebox">${fmtSSE(e.raw).map(r=>`<div class="sr ${r.cls}"><span class="sn">${r.n}</span><span class="sc">${r.html}</span></div>`).join('') || '<div class="sr dim"><span class="sc">（空）</span></div>'}</div>`)
-      : `<pre>${esc(e.raw || '（空）')}</pre>`;
-    const toggle = e.streamed ? `<button class="btn sse-toggle">${netShowRaw?'◂ 解析视图':'原文视图 ▸'}</button>` : '';
-    el.innerHTML =
-      `<div class="net-h"><b>#${e.id}</b><span>${esc(e.time)}</span>${st}<span>${meta.join(' · ')}</span></div>` +
-      `<details open><summary>请求体 → ${esc(e.upstream)}</summary><pre>${esc(JSON.stringify(e.request, null, 2))}</pre></details>` +
-      `<details><summary>原始响应 · ${e.streamed ? `SSE ${rawN} 行` : 'JSON'}${toggle}</summary>${respBody}</details>`;
-    box.appendChild(el);
-  }
-}
-$('#pvNetBox').addEventListener('click', e=>{
-  if(e.target.classList.contains('sse-toggle')){ e.preventDefault(); netShowRaw = !netShowRaw; renderNet(); }
-});
+            /* 抓包视图：每轮请求体 + 原始响应（SSE 解析视图 ⇄ 协议原文） */
+            // 把 SSE 原文解析成可读行：剥掉每行重复的 id/model/created，只留 delta/finish/usage
+            function fmtSSE(raw) {
+                const rows = [];
+                let n = 0;
+                for (const line of (raw || "").split("\n")) {
+                    const t = line.trim();
+                    if (!t) continue;
+                    n++;
+                    if (!t.startsWith("data:")) {
+                        rows.push({ n, cls: "dim", html: esc(t) });
+                        continue;
+                    }
+                    const data = t.slice(5).trim();
+                    if (data === "[DONE]") {
+                        rows.push({ n, cls: "done", html: "■ [DONE]" });
+                        continue;
+                    }
+                    try {
+                        const j = JSON.parse(data);
+                        const ch = (j.choices && j.choices[0]) || {};
+                        const d = ch.delta || {};
+                        const bits = [];
+                        if (d.role)
+                            bits.push(
+                                `<span class="k">role</span>=${esc(d.role)}`,
+                            );
+                        if (d.reasoning_content)
+                            bits.push(
+                                `<span class="crea">💭 ${esc(JSON.stringify(d.reasoning_content).slice(1, -1))}</span>`,
+                            );
+                        if (d.content)
+                            bits.push(
+                                `<span class="cmsg">💬 ${esc(JSON.stringify(d.content).slice(1, -1))}</span>`,
+                            );
+                        if (ch.finish_reason)
+                            bits.push(
+                                `<span class="fin">■ finish=${esc(ch.finish_reason)}</span>`,
+                            );
+                        if (j.usage) {
+                            const u = j.usage,
+                                rd = u.completion_tokens_details
+                                    ? `（思考 ${u.completion_tokens_details.reasoning_tokens ?? "?"}）`
+                                    : "";
+                            bits.push(
+                                `<span class="usg">Σ ${u.prompt_tokens ?? "?"} → ${u.completion_tokens ?? "?"}${rd}</span>`,
+                            );
+                        }
+                        rows.push({
+                            n,
+                            cls: "",
+                            html: bits.length
+                                ? bits.join(" ")
+                                : `<span class="dim">${esc(t.slice(0, 120))}</span>`,
+                        });
+                    } catch (err) {
+                        rows.push({
+                            n,
+                            cls: "dim",
+                            html: esc(t.slice(0, 200)),
+                        });
+                    }
+                }
+                return rows;
+            }
+            function renderNet() {
+                const box = $("#pvNetBox");
+                if (!netLog.length) {
+                    box.innerHTML = `<div class="empty" style="padding:36px 20px"><svg viewBox="0 0 32 32"><path d="M8 24a8 8 0 0 1 16 0M12 24a4 4 0 0 1 8 0"/><circle cx="16" cy="24" r="1.4"/><path d="M6 18a12 12 0 0 1 20 0"/></svg><div>还没有请求。发一条消息后，这里记录该轮的完整请求体与原始响应。</div></div>`;
+                    return;
+                }
+                box.innerHTML = "";
+                for (const e of [...netLog].reverse()) {
+                    const el = document.createElement("div");
+                    el.className = "net-item";
+                    const st = e.error
+                        ? `<span class="st err">✗ ${esc(e.error)}</span>`
+                        : `<span class="st">HTTP ${e.status}</span>`;
+                    const meta = [];
+                    if (e.firstTokMs != null)
+                        meta.push(`首字 ${e.firstTokMs}ms`);
+                    if (e.durationMs != null)
+                        meta.push(`共 ${(e.durationMs / 1000).toFixed(1)}s`);
+                    if (e.finishReason) meta.push(`finish=${e.finishReason}`);
+                    if (e.usage)
+                        meta.push(
+                            `tokens ${e.usage.prompt_tokens ?? "?"} → ${e.usage.completion_tokens ?? "?"}`,
+                        );
+                    if (e.stopped) meta.push("手动停止");
+                    const rawN = e.raw
+                        ? e.raw.split("\n").filter(Boolean).length
+                        : 0;
+                    const respBody = e.streamed
+                        ? netShowRaw
+                            ? `<pre>${esc(e.raw || "（空）")}</pre>`
+                            : `<div class="ssebox">${
+                                  fmtSSE(e.raw)
+                                      .map(
+                                          (r) =>
+                                              `<div class="sr ${r.cls}"><span class="sn">${r.n}</span><span class="sc">${r.html}</span></div>`,
+                                      )
+                                      .join("") ||
+                                  '<div class="sr dim"><span class="sc">（空）</span></div>'
+                              }</div>`
+                        : `<pre>${esc(e.raw || "（空）")}</pre>`;
+                    const toggle = e.streamed
+                        ? `<button class="btn sse-toggle">${netShowRaw ? "◂ 解析视图" : "原文视图 ▸"}</button>`
+                        : "";
+                    el.innerHTML =
+                        `<div class="net-h"><b>#${e.id}</b><span>${esc(e.time)}</span>${st}<span>${meta.join(" · ")}</span></div>` +
+                        `<details open><summary>请求体 → ${esc(e.upstream)}</summary><pre>${esc(JSON.stringify(e.request, null, 2))}</pre></details>` +
+                        `<details><summary>原始响应 · ${e.streamed ? `SSE ${rawN} 行` : "JSON"}${toggle}</summary>${respBody}</details>`;
+                    box.appendChild(el);
+                }
+            }
+            $("#pvNetBox").addEventListener("click", (e) => {
+                if (e.target.classList.contains("sse-toggle")) {
+                    e.preventDefault();
+                    netShowRaw = !netShowRaw;
+                    renderNet();
+                }
+            });
 
-/* ================= 中栏：对话 ================= */
-function renderChat(){
-  const box = $('#chatMsgs'); box.innerHTML='';
-  if(!history.length){
-    box.innerHTML = `<div class="empty"><svg viewBox="0 0 32 32"><path d="M6 7h20v14H14l-6 5v-5H6z"/><path d="M11 13h10M11 17h7"/></svg><div>直接在左侧写字段，右侧是每次请求实际发出的完整 prompt。</div></div>`;
-    return;
-  }
-  const uname = (card.user_name||'').trim() || (settings.userName||'').trim() || 'user';
-  const cname = (card.name||'').trim() || 'char';
-  for(let i=0;i<history.length;i++){
-    const m = history[i];
-    const b = document.createElement('div');
-    b.className = 'bubble ' + (m.role==='user'?'u':'a');
-    b.innerHTML = `<div class="who">${m.role==='user'?esc(uname):esc(cname)}</div>`;
-    if(m.reasoning && m.reasoning.trim()){
-      const d = document.createElement('details'); d.className='think';
-      d.innerHTML = `<summary>💭 思考过程（${m.reasoning.length} 字）</summary><pre>${esc(m.reasoning)}</pre>`;
-      b.appendChild(d);
-    }
-    const body = document.createElement('div');
-    body.innerHTML = renderContent(m.content);
-    b.appendChild(body);
-    if(m.stopped) b.insertAdjacentHTML('beforeend','<div class="stopped">■ 手动停止</div>');
-    const act = document.createElement('button');
-    act.className = 'bact'; act.textContent = '⤺ 回退';
-    act.title = '删除此条及其后的全部内容（抓包记录保留）';
-    act.onclick = ()=>rewindTo(i);
-    b.appendChild(act);
-    box.appendChild(b);
-  }
-  box.scrollTop = box.scrollHeight;
-}
-// 回退到第 i 条之前：该条及其后全部移除
-function rewindTo(i){
-  if(streaming || i<0 || i>=history.length) return;
-  const n = history.length - i;
-  if(!confirm(`回退到第 ${i+1} 条之前？该条及其后的 ${n} 条将被删除（抓包记录保留）。`)) return;
-  history = history.slice(0, i);
-  saveHistory(); renderChat(); renderPreview();
-}
-// 把消息末尾的【…·内部】状态栏折叠成块；正文按 Markdown 渲染
-function renderContent(text){
-  const s = String(text||'');
-  const idx = s.indexOf('·内部】');
-  let body = s, bar = '';
-  if(idx >= 0){
-    const start = s.lastIndexOf('【', idx);
-    if(start >= 0){
-      body = s.slice(0, start);
-      bar = `<details class="sbar"><summary>📋 内部状态栏</summary><pre>${esc(s.slice(start).trim())}</pre></details>`;
-    }
-  }
-  return `<div class="md">${mdRender(body)}</div>` + bar;
-}
-$('#btnClear').onclick = ()=>{
-  if(!history.length || confirm('清空全部对话？')){ history=[]; saveHistory(); renderChat(); renderPreview(); }
-};
-$('#btnRegen').onclick = ()=>{
-  if(streaming) return;
-  while(history.length && history[history.length-1].role==='assistant') history.pop();
-  if(!history.length){ toast('没有可重新生成的内容'); return; }
-  saveHistory(); renderChat(); generate();
-};
+            /* ================= 中栏：对话 ================= */
+            function renderChat() {
+                const box = $("#chatMsgs");
+                box.innerHTML = "";
+                if (!history.length) {
+                    box.innerHTML = `<div class="empty"><svg viewBox="0 0 32 32"><path d="M6 7h20v14H14l-6 5v-5H6z"/><path d="M11 13h10M11 17h7"/></svg><div>直接在左侧写字段，右侧是每次请求实际发出的完整 prompt。</div></div>`;
+                    return;
+                }
+                const uname =
+                    (card.user_name || "").trim() ||
+                    (settings.userName || "").trim() ||
+                    "user";
+                const cname = (card.name || "").trim() || "char";
+                for (let i = 0; i < history.length; i++) {
+                    const m = history[i];
+                    const b = document.createElement("div");
+                    b.className = "bubble " + (m.role === "user" ? "u" : "a");
+                    b.innerHTML = `<div class="who">${m.role === "user" ? esc(uname) : esc(cname)}</div>`;
+                    if (m.reasoning && m.reasoning.trim()) {
+                        const d = document.createElement("details");
+                        d.className = "think";
+                        d.innerHTML = `<summary>💭 思考过程（${m.reasoning.length} 字）</summary><pre>${esc(m.reasoning)}</pre>`;
+                        b.appendChild(d);
+                    }
+                    const body = document.createElement("div");
+                    body.innerHTML = renderContent(m.content);
+                    b.appendChild(body);
+                    if (m.stopped)
+                        b.insertAdjacentHTML(
+                            "beforeend",
+                            '<div class="stopped">■ 手动停止</div>',
+                        );
+                    const act = document.createElement("button");
+                    act.className = "bact";
+                    act.textContent = "⤺ 回退";
+                    act.title = "删除此条及其后的全部内容（抓包记录保留）";
+                    act.onclick = () => rewindTo(i);
+                    b.appendChild(act);
+                    box.appendChild(b);
+                }
+                box.scrollTop = box.scrollHeight;
+            }
+            // 回退到第 i 条之前：该条及其后全部移除
+            function rewindTo(i) {
+                if (streaming || i < 0 || i >= history.length) return;
+                const n = history.length - i;
+                if (
+                    !confirm(
+                        `回退到第 ${i + 1} 条之前？该条及其后的 ${n} 条将被删除（抓包记录保留）。`,
+                    )
+                )
+                    return;
+                history = history.slice(0, i);
+                saveHistory();
+                renderChat();
+                renderPreview();
+            }
+            // 把消息末尾的【…·内部】状态栏折叠成块；正文按 Markdown 渲染
+            function renderContent(text) {
+                const s = String(text || "");
+                const idx = s.indexOf("·内部】");
+                let body = s,
+                    bar = "";
+                if (idx >= 0) {
+                    const start = s.lastIndexOf("【", idx);
+                    if (start >= 0) {
+                        body = s.slice(0, start);
+                        bar = `<details class="sbar"><summary>📋 内部状态栏</summary><pre>${esc(s.slice(start).trim())}</pre></details>`;
+                    }
+                }
+                return `<div class="md">${mdRender(body)}</div>` + bar;
+            }
+            $("#btnClear").onclick = () => {
+                if (!history.length || confirm("清空全部对话？")) {
+                    history = [];
+                    saveHistory();
+                    renderChat();
+                    renderPreview();
+                }
+            };
+            $("#btnRegen").onclick = () => {
+                if (streaming) return;
+                while (
+                    history.length &&
+                    history[history.length - 1].role === "assistant"
+                )
+                    history.pop();
+                if (!history.length) {
+                    toast("没有可重新生成的内容");
+                    return;
+                }
+                saveHistory();
+                renderChat();
+                generate();
+            };
 
-const inputEl = $('#chatInput');
-inputEl.addEventListener('keydown', e=>{
-  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); onSend(); }
-});
-$('#btnSend').onclick = onSend;
-$('#btnStop').onclick = ()=>{ if(ctrl) ctrl.abort(); };
+            const inputEl = $("#chatInput");
+            inputEl.addEventListener("keydown", (e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    onSend();
+                }
+            });
+            $("#btnSend").onclick = onSend;
+            $("#btnStop").onclick = () => {
+                if (ctrl) ctrl.abort();
+            };
 
-function onSend(){
-  const text = inputEl.value.trim();
-  if(!text || streaming) return;
-  inputEl.value='';
-  history.push({role:'user', content:text});
-  saveHistory();
-  renderChat(); renderPreview();
-  generate();
-}
+            function onSend() {
+                const text = inputEl.value.trim();
+                if (!text || streaming) return;
+                inputEl.value = "";
+                history.push({ role: "user", content: text });
+                saveHistory();
+                renderChat();
+                renderPreview();
+                generate();
+            }
 
-async function generate(){
-  streaming = true;
-  $('#btnSend').hidden = true; $('#btnStop').hidden = false;
-  $('#btnRegen').disabled = true;
-  ctrl = new AbortController();
+            async function generate() {
+                streaming = true;
+                $("#btnSend").hidden = true;
+                $("#btnStop").hidden = false;
+                $("#btnRegen").disabled = true;
+                ctrl = new AbortController();
 
-  const box = $('#chatMsgs');
-  const empty = box.querySelector('.empty'); if(empty) empty.remove();
-  const uname = (card.user_name||'').trim() || (settings.userName||'').trim() || 'user';
-  const cname = (card.name||'').trim() || 'char';
-  const b = document.createElement('div'); b.className='bubble a streaming';
-  b.innerHTML = `<div class="who">${esc(cname)}</div><div class="cursor"></div>`;
-  box.appendChild(b); box.scrollTop = box.scrollHeight;
+                const box = $("#chatMsgs");
+                const empty = box.querySelector(".empty");
+                if (empty) empty.remove();
+                const uname =
+                    (card.user_name || "").trim() ||
+                    (settings.userName || "").trim() ||
+                    "user";
+                const cname = (card.name || "").trim() || "char";
+                const b = document.createElement("div");
+                b.className = "bubble a streaming";
+                b.innerHTML = `<div class="who">${esc(cname)}</div><div class="cursor"></div>`;
+                box.appendChild(b);
+                box.scrollTop = box.scrollHeight;
 
-  let text='', reasoning='', stopped=false;
-  let entry=null, t0=0;
-  const paint = ()=>{ b.innerHTML = `<div class="who">${esc(cname)}</div>` +
-    (reasoning ? `<details class="think" open><summary>💭 思考中…</summary><pre>${esc(reasoning)}</pre></details>` : '') +
-    esc(text) + '<span class="cursor"></span>';
-    box.scrollTop = box.scrollHeight; };
+                let text = "",
+                    reasoning = "",
+                    stopped = false;
+                let entry = null,
+                    t0 = 0;
+                const paint = () => {
+                    b.innerHTML =
+                        `<div class="who">${esc(cname)}</div>` +
+                        (reasoning
+                            ? `<details class="think" open><summary>💭 思考中…</summary><pre>${esc(reasoning)}</pre></details>`
+                            : "") +
+                        esc(text) +
+                        '<span class="cursor"></span>';
+                    box.scrollTop = box.scrollHeight;
+                };
 
-  try{
-    const messages = getMessages().map(m=>({role:m.role, content:m.content}));
-    const payload = { model: settings.model, messages, stream: !!settings.stream };
-    if(settings.temperature!=='' && settings.temperature!=null) payload.temperature = Number(settings.temperature);
-    if(settings.top_p!=='' && settings.top_p!=null) payload.top_p = Number(settings.top_p);
-    if(settings.max_tokens) payload.max_tokens = Number(settings.max_tokens);
-    if(settings.reasoning) payload.reasoning_effort = settings.reasoning;
+                try {
+                    const messages = getMessages().map((m) => ({
+                        role: m.role,
+                        content: m.content,
+                    }));
+                    const payload = {
+                        model: settings.model,
+                        messages,
+                        stream: !!settings.stream,
+                    };
+                    if (
+                        settings.temperature !== "" &&
+                        settings.temperature != null
+                    )
+                        payload.temperature = Number(settings.temperature);
+                    if (settings.top_p !== "" && settings.top_p != null)
+                        payload.top_p = Number(settings.top_p);
+                    if (settings.max_tokens)
+                        payload.max_tokens = Number(settings.max_tokens);
+                    if (settings.reasoning)
+                        payload.reasoning_effort = settings.reasoning;
 
-    entry = { id: ++netIdSeq, time: new Date().toLocaleTimeString('zh-CN',{hour12:false}),
-      upstream: settings.baseURL || '默认 3425', request: payload, status:null,
-      raw:'', finishReason:null, usage:null, firstTokMs:null, durationMs:null,
-      streamed: !!settings.stream, error:null, stopped:false };
-    netLog.push(entry);
-    if(netLog.length > 30) netLog.shift();
-    t0 = performance.now();
+                    entry = {
+                        id: ++netIdSeq,
+                        time: new Date().toLocaleTimeString("zh-CN", {
+                            hour12: false,
+                        }),
+                        upstream: settings.baseURL || "默认 3425",
+                        request: payload,
+                        status: null,
+                        raw: "",
+                        finishReason: null,
+                        usage: null,
+                        firstTokMs: null,
+                        durationMs: null,
+                        streamed: !!settings.stream,
+                        error: null,
+                        stopped: false,
+                    };
+                    netLog.push(entry);
+                    if (netLog.length > 30) netLog.shift();
+                    t0 = performance.now();
 
-    const res = await fetch('/api/chat', {
-      method:'POST',
-      headers:{ 'Content-Type':'application/json', 'X-Upstream': settings.baseURL||'', 'X-Api-Key': settings.apiKey||'' },
-      body: JSON.stringify(payload),
-      signal: ctrl.signal,
-    });
-    entry.status = res.status;
-    if(!res.ok){
-      const errText = await res.text().catch(()=>res.statusText);
-      throw new Error(`HTTP ${res.status} — ${errText.slice(0, 400)}`);
-    }
+                    const res = await fetch("/api/chat", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-Upstream": settings.baseURL || "",
+                            "X-Api-Key": settings.apiKey || "",
+                        },
+                        body: JSON.stringify(payload),
+                        signal: ctrl.signal,
+                    });
+                    entry.status = res.status;
+                    if (!res.ok) {
+                        const errText = await res
+                            .text()
+                            .catch(() => res.statusText);
+                        throw new Error(
+                            `HTTP ${res.status} — ${errText.slice(0, 400)}`,
+                        );
+                    }
 
-    if(settings.stream){
-      const reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let buf='';
-      outer:
-      while(true){
-        const {done, value} = await reader.read();
-        if(done) break;
-        buf += dec.decode(value, {stream:true});
-        let nl;
-        while((nl = buf.indexOf('\n')) >= 0){
-          const line = buf.slice(0, nl).trim(); buf = buf.slice(nl+1);
-          if(!line) continue;
-          entry.raw += line + '\n';
-          if(!line.startsWith('data:')) continue;
-          const data = line.slice(5).trim();
-          if(data === '[DONE]') break outer;
-          try{
-            const j = JSON.parse(data);
-            const ch = (j.choices && j.choices[0]) || {};
-            if(ch.finish_reason) entry.finishReason = ch.finish_reason;
-            if(j.usage) entry.usage = j.usage;
-            const d = ch.delta || {};
-            if((d.reasoning_content || d.content) && entry.firstTokMs == null) entry.firstTokMs = Math.round(performance.now()-t0);
-            if(d.reasoning_content) reasoning += d.reasoning_content;
-            if(d.content) text += d.content;
-            paint();
-          }catch(e){ /* 非 JSON 行忽略 */ }
-        }
-      }
-    }else{
-      const j = await res.json();
-      entry.raw = JSON.stringify(j, null, 2);
-      entry.finishReason = (j.choices && j.choices[0] && j.choices[0].finish_reason) || null;
-      entry.usage = j.usage || null;
-      const msg = (j.choices && j.choices[0] && j.choices[0].message) || {};
-      text = msg.content || '';
-      reasoning = msg.reasoning_content || '';
-    }
-  }catch(e){
-    if(e.name === 'AbortError'){ stopped = true; if(entry) entry.stopped = true; }
-    else{
-      // 请求失败不污染 history（下轮发送不能带上错误文本）
-      if(entry) entry.error = String(e.message||e).slice(0, 300);
-      b.innerHTML = `<div class="who">${esc(cname)}</div><div style="color:var(--red);font-family:var(--mono);font-size:12px;white-space:pre-wrap">✗ ${esc(String(e.message||e))}</div>`;
-      toast('请求失败：' + String(e.message||e).slice(0,120), 4000);
-      if(entry) entry.durationMs = Math.round(performance.now()-t0);
-      finishGen(); if($('#pvNet').classList.contains('on')) renderNet(); renderPreview(); return;
-    }
-  }
+                    if (settings.stream) {
+                        const reader = res.body.getReader();
+                        const dec = new TextDecoder();
+                        let buf = "";
+                        outer: while (true) {
+                            const { done, value } = await reader.read();
+                            if (done) break;
+                            buf += dec.decode(value, { stream: true });
+                            let nl;
+                            while ((nl = buf.indexOf("\n")) >= 0) {
+                                const line = buf.slice(0, nl).trim();
+                                buf = buf.slice(nl + 1);
+                                if (!line) continue;
+                                entry.raw += line + "\n";
+                                if (!line.startsWith("data:")) continue;
+                                const data = line.slice(5).trim();
+                                if (data === "[DONE]") break outer;
+                                try {
+                                    const j = JSON.parse(data);
+                                    const ch =
+                                        (j.choices && j.choices[0]) || {};
+                                    if (ch.finish_reason)
+                                        entry.finishReason = ch.finish_reason;
+                                    if (j.usage) entry.usage = j.usage;
+                                    const d = ch.delta || {};
+                                    if (
+                                        (d.reasoning_content || d.content) &&
+                                        entry.firstTokMs == null
+                                    )
+                                        entry.firstTokMs = Math.round(
+                                            performance.now() - t0,
+                                        );
+                                    if (d.reasoning_content)
+                                        reasoning += d.reasoning_content;
+                                    if (d.content) text += d.content;
+                                    paint();
+                                } catch (e) {
+                                    /* 非 JSON 行忽略 */
+                                }
+                            }
+                        }
+                    } else {
+                        const j = await res.json();
+                        entry.raw = JSON.stringify(j, null, 2);
+                        entry.finishReason =
+                            (j.choices &&
+                                j.choices[0] &&
+                                j.choices[0].finish_reason) ||
+                            null;
+                        entry.usage = j.usage || null;
+                        const msg =
+                            (j.choices &&
+                                j.choices[0] &&
+                                j.choices[0].message) ||
+                            {};
+                        text = msg.content || "";
+                        reasoning = msg.reasoning_content || "";
+                    }
+                } catch (e) {
+                    if (e.name === "AbortError") {
+                        stopped = true;
+                        if (entry) entry.stopped = true;
+                    } else {
+                        // 请求失败不污染 history（下轮发送不能带上错误文本）
+                        if (entry)
+                            entry.error = String(e.message || e).slice(0, 300);
+                        b.innerHTML = `<div class="who">${esc(cname)}</div><div style="color:var(--red);font-family:var(--mono);font-size:12px;white-space:pre-wrap">✗ ${esc(String(e.message || e))}</div>`;
+                        toast(
+                            "请求失败：" + String(e.message || e).slice(0, 120),
+                            4000,
+                        );
+                        if (entry)
+                            entry.durationMs = Math.round(
+                                performance.now() - t0,
+                            );
+                        finishGen();
+                        if ($("#pvNet").classList.contains("on")) renderNet();
+                        renderPreview();
+                        return;
+                    }
+                }
 
-  if(text || reasoning) history.push({role:'assistant', content:text, reasoning, stopped});
-  saveHistory();
-  entry.text = text; entry.reasoning = reasoning;
-  entry.durationMs = Math.round(performance.now()-t0);
-  finishGen(); renderChat(); if($('#pvNet').classList.contains('on')) renderNet(); renderPreview();
-}
-function finishGen(){
-  streaming = false; ctrl = null;
-  $('#btnSend').hidden = false; $('#btnStop').hidden = true;
-  $('#btnRegen').disabled = false;
-  $('#genState').textContent = '';
-  saveNet();
-}
+                if (text || reasoning)
+                    history.push({
+                        role: "assistant",
+                        content: text,
+                        reasoning,
+                        stopped,
+                    });
+                saveHistory();
+                entry.text = text;
+                entry.reasoning = reasoning;
+                entry.durationMs = Math.round(performance.now() - t0);
+                finishGen();
+                renderChat();
+                if ($("#pvNet").classList.contains("on")) renderNet();
+                renderPreview();
+            }
+            function finishGen() {
+                streaming = false;
+                ctrl = null;
+                $("#btnSend").hidden = false;
+                $("#btnStop").hidden = true;
+                $("#btnRegen").disabled = false;
+                $("#genState").textContent = "";
+                saveNet();
+            }
 
-/* ================= 顶栏：配方 / 预设 / 导入导出 ================= */
-const recipeSel = $('#recipeSel');
-for(const [id, r] of Object.entries(RECIPES)){
-  const o = document.createElement('option'); o.value=id; o.textContent=r.label;
-  recipeSel.appendChild(o);
-}
-recipeSel.value = recipeId;
-recipeSel.onchange = ()=>{ recipeId = recipeSel.value; save(LS.recipe, recipeId); renderPreview(); };
+            /* ================= 顶栏：配方 / 预设 / 导入导出 ================= */
+            const recipeSel = $("#recipeSel");
+            for (const [id, r] of Object.entries(RECIPES)) {
+                const o = document.createElement("option");
+                o.value = id;
+                o.textContent = r.label;
+                recipeSel.appendChild(o);
+            }
+            recipeSel.value = recipeId;
+            recipeSel.onchange = () => {
+                recipeId = recipeSel.value;
+                save(LS.recipe, recipeId);
+                renderPreview();
+            };
 
-$('#btnExport').onclick = ()=>{
-  const blob = new Blob([JSON.stringify(card, null, 2)], {type:'application/json'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = (card.name||'card') + '.card.json';
-  a.click(); URL.revokeObjectURL(a.href);
-  toast('已导出 ' + a.download);
-};
-$('#btnImport').onclick = ()=> $('#fileIn').click();
-$('#fileIn').onchange = async e=>{
-  const f = e.target.files[0]; if(!f) return;
-  try{
-    const json = JSON.parse(await f.text());
-    importCard(json);
-    save(LS.card, card);
-    renderFields(); renderPreview();
-    toast('已导入：' + (card.name||f.name));
-  }catch(err){ toast('导入失败：' + err.message, 3500); }
-  e.target.value='';
-};
+            $("#btnExport").onclick = () => {
+                const blob = new Blob([JSON.stringify(card, null, 2)], {
+                    type: "application/json",
+                });
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob);
+                a.download = (card.name || "card") + ".card.json";
+                a.click();
+                URL.revokeObjectURL(a.href);
+                toast("已导出 " + a.download);
+            };
+            $("#btnImport").onclick = () => $("#fileIn").click();
+            $("#fileIn").onchange = async (e) => {
+                const f = e.target.files[0];
+                if (!f) return;
+                try {
+                    const json = JSON.parse(await f.text());
+                    importCard(json);
+                    save(LS.card, card);
+                    renderFields();
+                    renderPreview();
+                    toast("已导入：" + (card.name || f.name));
+                } catch (err) {
+                    toast("导入失败：" + err.message, 3500);
+                }
+                e.target.value = "";
+            };
 
-/* ================= 设置抽屉 ================= */
-const drawer=$('#drawer'), backdrop=$('#backdrop');
-function openDrawer(o){ drawer.classList.toggle('open', o); backdrop.classList.toggle('on', o); if(o && !drawer._loaded){ loadModels(); drawer._loaded=true; } }
-$('#btnSettings').onclick = ()=> openDrawer(true);
-backdrop.onclick = ()=> openDrawer(false);
+            /* ================= 设置抽屉 ================= */
+            const drawer = $("#drawer"),
+                backdrop = $("#backdrop");
+            function openDrawer(o) {
+                drawer.classList.toggle("open", o);
+                backdrop.classList.toggle("on", o);
+                if (o && !drawer._loaded) {
+                    loadModels();
+                    drawer._loaded = true;
+                }
+            }
+            $("#btnSettings").onclick = () => openDrawer(true);
+            backdrop.onclick = () => openDrawer(false);
 
-function bindSetting(id, key, transform){
-  const el = $(id);
-  el.value = settings[key];
-  el.addEventListener('input', ()=>{
-    settings[key] = transform ? transform(el) : el.value;
-    save(LS.settings, settings); schedulePreview();
-  });
-}
-bindSetting('#sBase','baseURL');
-bindSetting('#sKey','apiKey');
-bindSetting('#sModel','model');
-bindSetting('#sTemp','temperature');
-bindSetting('#sTopP','top_p');
-bindSetting('#sMax','max_tokens');
-bindSetting('#sReason','reasoning');
-bindSetting('#sCtx','ctxWarn');
-$('#sStream').checked = !!settings.stream;
-$('#sStream').onchange = e=>{ settings.stream = e.target.checked; save(LS.settings, settings); };
-$('#sUser').value = settings.userName||'';
-$('#sUser').addEventListener('input', e=>{ settings.userName=e.target.value; save(LS.settings, settings); schedulePreview(); });
+            function bindSetting(id, key, transform) {
+                const el = $(id);
+                el.value = settings[key];
+                el.addEventListener("input", () => {
+                    settings[key] = transform ? transform(el) : el.value;
+                    save(LS.settings, settings);
+                    schedulePreview();
+                });
+            }
+            bindSetting("#sBase", "baseURL");
+            bindSetting("#sKey", "apiKey");
+            bindSetting("#sModel", "model");
+            bindSetting("#sTemp", "temperature");
+            bindSetting("#sTopP", "top_p");
+            bindSetting("#sMax", "max_tokens");
+            bindSetting("#sReason", "reasoning");
+            bindSetting("#sCtx", "ctxWarn");
+            $("#sStream").checked = !!settings.stream;
+            $("#sStream").onchange = (e) => {
+                settings.stream = e.target.checked;
+                save(LS.settings, settings);
+            };
+            $("#sUser").value = settings.userName || "";
+            $("#sUser").addEventListener("input", (e) => {
+                settings.userName = e.target.value;
+                save(LS.settings, settings);
+                schedulePreview();
+            });
 
-async function loadModels(){
-  $('#modelNote').textContent = '拉取模型列表…';
-  try{
-    const res = await fetch('/api/models', { headers:{ 'X-Upstream': settings.baseURL||'', 'X-Api-Key': settings.apiKey||'' } });
-    if(!res.ok) throw new Error('HTTP ' + res.status);
-    const j = await res.json();
-    const dl = $('#mdl'); dl.innerHTML='';
-    let hits=0;
-    for(const m of (j.data||[])){
-      const o = document.createElement('option'); o.value = m.id;
-      o.label = (m.display_name? m.display_name+' · ' : '') + m.id;
-      dl.appendChild(o); hits++;
-    }
-    $('#modelNote').textContent = `列表拉取成功，${hits} 个模型（输入框可手填任意 id）`;
-  }catch(e){ $('#modelNote').textContent = '拉取失败：' + e.message + '（可手填模型 id）'; }
-}
-$('#btnModels').onclick = loadModels;
+            async function loadModels() {
+                $("#modelNote").textContent = "拉取模型列表…";
+                try {
+                    const res = await fetch("/api/models", {
+                        headers: {
+                            "X-Upstream": settings.baseURL || "",
+                            "X-Api-Key": settings.apiKey || "",
+                        },
+                    });
+                    if (!res.ok) throw new Error("HTTP " + res.status);
+                    const j = await res.json();
+                    const dl = $("#mdl");
+                    dl.innerHTML = "";
+                    let hits = 0;
+                    for (const m of j.data || []) {
+                        const o = document.createElement("option");
+                        o.value = m.id;
+                        o.label =
+                            (m.display_name ? m.display_name + " · " : "") +
+                            m.id;
+                        dl.appendChild(o);
+                        hits++;
+                    }
+                    $("#modelNote").textContent =
+                        `列表拉取成功，${hits} 个模型（输入框可手填任意 id）`;
+                } catch (e) {
+                    $("#modelNote").textContent =
+                        "拉取失败：" + e.message + "（可手填模型 id）";
+                }
+            }
+            $("#btnModels").onclick = loadModels;
 
-/* ================= 启动 ================= */
-applyPvMdToggle();
-card = load(LS.card, null) || blankCard();
-save(LS.card, card);
-renderFields();
-renderChat();
-renderPreview();
+            /* ================= 启动 ================= */
+            applyPvMdToggle();
+            card = load(LS.card, null) || blankCard();
+            save(LS.card, card);
+            renderFields();
+            renderChat();
+            renderPreview();
 
-/* ================= 主题切换 ================= */
-let theme = load(LS.theme, 'dark');
-const ICON_SUN = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 .9v1.9M8 13.2v1.9M.9 8h1.9M13.2 8h1.9M3 3l1.3 1.3M11.7 11.7 13 13M13 3l-1.3 1.3M4.3 11.7 3 13"/></svg>';
-const ICON_MOON = '<svg viewBox="0 0 16 16"><path d="M13.4 9.6A5.6 5.6 0 1 1 6.4 2.6a4.4 4.4 0 0 0 7 7z"/></svg>';
-function applyTheme(){
-  document.documentElement.dataset.theme = theme;
-  $('#btnTheme').innerHTML = theme==='dark' ? ICON_SUN : ICON_MOON;
-}
-$('#btnTheme').onclick = ()=>{
-  theme = theme==='dark' ? 'light' : 'dark';
-  save(LS.theme, theme);
-  applyTheme();
-};
-applyTheme();
+            /* ================= 主题切换 ================= */
+            let theme = load(LS.theme, "dark");
+            const ICON_SUN =
+                '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 .9v1.9M8 13.2v1.9M.9 8h1.9M13.2 8h1.9M3 3l1.3 1.3M11.7 11.7 13 13M13 3l-1.3 1.3M4.3 11.7 3 13"/></svg>';
+            const ICON_MOON =
+                '<svg viewBox="0 0 16 16"><path d="M13.4 9.6A5.6 5.6 0 1 1 6.4 2.6a4.4 4.4 0 0 0 7 7z"/></svg>';
+            function applyTheme() {
+                document.documentElement.dataset.theme = theme;
+                $("#btnTheme").innerHTML =
+                    theme === "dark" ? ICON_SUN : ICON_MOON;
+            }
+            $("#btnTheme").onclick = () => {
+                theme = theme === "dark" ? "light" : "dark";
+                save(LS.theme, theme);
+                applyTheme();
+            };
+            applyTheme();
 
-/* 自动化测试钩子 */
-window.__charlab = {
-  get card(){ return card; },
-  get history(){ return history; },
-  get netLog(){ return netLog; },
-  RECIPES, blankCard, getMessages, estTokens, subVars, saveNet,
-};
-</script>
-</body>
+            /* 自动化测试钩子 */
+            window.__charlab = {
+                get card() {
+                    return card;
+                },
+                get history() {
+                    return history;
+                },
+                get netLog() {
+                    return netLog;
+                },
+                RECIPES,
+                blankCard,
+                getMessages,
+                estTokens,
+                subVars,
+                saveNet,
+            };
+        </script>
+    </body>
 </html>
