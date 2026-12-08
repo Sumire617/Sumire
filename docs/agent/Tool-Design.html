@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工具设计 · 工程篇 08</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · 模型看不到你的代码</div>
+<p>你写的实现、注释、单元测试、内部文档，模型<b>一个字都看不到</b>。它看到的只有 tools 数组里的三样东西：</p>
+
+<div class="flow">
+  <span class="node hot">name</span><span class="arrow">·</span>
+  <span class="node hot">description</span><span class="arrow">·</span>
+  <span class="node hot">parameters</span>
+</div>
+
+<p>所以「工具设计」的真实含义是：<b>给一个从没进过这栋楼的人画指路牌</b>，而不是写函数文档。指路牌写得含糊，他就在走廊里乱转 —— 而你不会收到任何报错，只会看到「它好像不太聪明」。</p>
+<p>这一页的判断都来自本机实测：qwen3.5-4b，temperature 0，只改名字和 description，其余不动。</p>
+
+<div class="panel">
+  <h2>正文 <span class="tag">名字 · 描述 · 参数 · 返回 · 错误 · 幂等 · 数量</span></h2>
+
+<div class="subh">02 · 实测 A：名字清楚时，描述几乎白写</div>
+<p>六个工具，名字都是「动词 + 对象」写清楚的：<code>search_web</code> / <code>search_files</code> / <code>grep_files</code> / <code>read_file</code> / <code>write_file</code> / <code>run_command</code>。十二句用户请求，每句只有一个正确答案。</p>
+<table>
+  <tr><th>组</th><th>description 的写法</th><th>结果</th></tr>
+  <tr><td>A</td><td>函数式 —— 只写「能干什么」：「搜索互联网。」「读取文件。」</td><td><b>12 / 12</b></td></tr>
+  <tr><td>B</td><td>触发式 —— 写「什么时候该用」：「当用户想了解本机之外的信息时使用……」</td><td><b>12 / 12</b></td></tr>
+</table>
+<p>两组一模一样。<b>模型靠名字就够了</b>，description 写得再细也没有增量。</p>
+<p>这不能推出「描述不重要」，只能推出一件事：<b>名字是第一道筛选，描述是第二道。</b>第一道就把人拦住了，第二道根本没机会发挥作用。</p>
+
+<div class="subh">03 · 实测 B：名字撞车时，描述是唯一线索</div>
+<p>换成真实代码库里常见的抽象命名：<code>search</code> / <code>grep</code> / <code>find</code> 三个都叫「搜」，<code>read</code> / <code>fetch</code> / <code>query</code> 三个都叫「取」，一共十个工具。十句请求。</p>
+<table>
+  <tr><th>组</th><th>description 的写法</th><th>结果</th></tr>
+  <tr><td>A</td><td>函数式：「搜索。」「查找。」「查询。」「读取。」</td><td>9 / 10</td></tr>
+  <tr><td>B</td><td>触发式：「当用户要查<b>数据库</b>里的记录、条数、表结构时使用……」</td><td><b>10 / 10</b></td></tr>
+</table>
+<p>翻车的是这一条：</p>
+<pre><code>请求：订单表里现在有多少条记录
+期望：query        实得：read
+原因：A 组里 query 的描述只有「查询。」两个字 —— 模型看不出它连的是数据库，
+      而 read 的描述是「读取。」，同样含糊，于是猜了一个。</code></pre>
+<p>B 组把描述改成「查数据库里的记录、条数、表结构」之后，这一条就对了。</p>
+
+<div class="callout">
+  <span class="tag">结论</span>
+  <b>名字烂的时候，描述必须补位；两个都烂就真的崩。</b>
+  反过来，名字写清楚了，描述可以省 —— 但这只在「工具少、名字不撞车」时成立。
+  <br><span style="color:var(--faint)">样本 10 条，看趋势不看小数点。真正的教训来自那条错题：含糊的描述让模型只能猜。</span>
+</div>
+
+<div class="subh">04 · 名字怎么起</div>
+<table>
+  <tr><th>原则</th><th>反例</th><th>正例</th></tr>
+  <tr><td>动词 + 具体对象</td><td><code>get</code> / <code>handle</code> / <code>process</code></td><td><code>read_file</code> / <code>send_email</code></td></tr>
+  <tr><td>不要同义撞车</td><td><code>search</code> + <code>find</code> + <code>query</code> 并存</td><td>只留一个 <code>search</code>，其余用 <code>grep_files</code> / <code>db_query</code> 区分</td></tr>
+  <tr><td>名词指向操作对象</td><td><code>get_by_name</code>（按什么查？）</td><td><code>find_file_by_name</code></td></tr>
+  <tr><td>前缀分组</td><td>十个工具全平铺</td><td><code>db_*</code> / <code>file_*</code> / <code>web_*</code></td></tr>
+</table>
+<p>中文用户说「搜索」的时候，心里可能指的是搜网页、搜文件、搜数据库内容 —— 这三件事在模型看来必须靠<b>名字里的名词</b>区分，而不是靠动词。</p>
+
+<div class="subh">05 · 描述怎么写</div>
+<p>写触发条件，不写功能说明。一条好的 description 回答三件事：</p>
+<ol>
+  <li><b>什么时候用</b> —— 用户说什么话、处在什么状态时该选它</li>
+  <li><b>什么时候别用</b> —— 和哪个工具容易混，混的时候怎么分</li>
+  <li><b>吐出来的是什么</b> —— 一段文本？一个列表？带不带分页游标？</li>
+</ol>
+<pre><code>反例：获取天气数据。
+正例：当用户想知道某地今天或明天的天气、气温、要不要带伞时使用。
+      用户问的是历史气候统计时不要用，那属于数据库查询。</code></pre>
+<p>这和「技能渐进披露」那一页是同一个道理：L1 索引里的 description 也是<b>路由指令</b>，不是文档摘要。写 <code>helps with stuff</code> 等于没写。</p>
+
+<div class="subh">06 · 参数与返回</div>
+<p><b>参数：少而粗，优于多而细。</b></p>
+<table>
+  <tr><th>做法</th><th>为什么</th></tr>
+  <tr><td>能推断的不要问</td><td>多一个必填参数，就多一次填错的机会</td></tr>
+  <tr><td>枚举用 <code>enum</code></td><td>让模型在有限选项里挑，而不是自由发挥</td></tr>
+  <tr><td>扁平优于嵌套</td><td>两层嵌套对象的字段漏填率明显更高</td></tr>
+  <tr><td>给默认值</td><td>可选参数不该变成必答题</td></tr>
+</table>
+<p><b>返回：模型的注意力很窄。</b>一次工具调用返回 10 KB 的 JSON，模型抓不住重点；返回 200 字摘要加几个关键字段，它才真的用得上。</p>
+<p>大结果要分页或截断 —— 这和「MCP 与工具协议」里那条「结果过大」是同一个坑：一次灌满上下文，后面几轮都得为它付钱。</p>
+
+<div class="subh">07 · 错误文案是写给模型的</div>
+<p>错误信息的第一读者不是人，是模型。栈信息对它毫无意义，它需要的是<b>下一步能做什么</b>。</p>
+<pre><code>反例：Error: ENOENT: no such file or directory, open 'G:\data\a.csv'
+正例：文件不存在：G:\data\a.csv。可以先用 list_dir 看 G:\data 下有什么。</code></pre>
+<p>错误里不带「下一步」，模型只会把同样的调用再发一遍 —— 然后你再重试三次，账单涨了，问题没动。</p>
+
+<div class="subh">08 · 幂等：能不能安全重试</div>
+<p>只有幂等的工具才配得上自动重试。读操作天然幂等；写操作要么设计成幂等（带 <code>request_id</code>、用 upsert 而不是 insert），要么在 schema 里明确标成<b>不可重试</b>。</p>
+<p>「可靠性」那页讲的重试策略，前提就在这里：<b>给一个不幂等的工具配自动重试，等于给事故装了加速器。</b></p>
+
+<div class="subh">09 · 工具数量：什么时候开始互相干扰</div>
+<p>工具数量有两笔账，很多人只算第一笔。</p>
+<table>
+  <tr><th>账</th><th>表现</th><th>怎么省</th></tr>
+  <tr><td>Token 账</td><td>每个工具的 name + description + schema 都常驻在 tools 里，每轮重发</td><td>描述写短；用前缀分组；按任务裁剪</td></tr>
+  <tr><td>选择账</td><td>名字相近的工具越多，误选率越高</td><td>合并同类项；超过二三十个就按需加载</td></tr>
+</table>
+<p>第二笔账才是致命的。工具从 6 个涨到 10 个，实测里的错题就出现了 —— 而且它<b>不会报错</b>，只会悄悄选错。</p>
+<p>工具多到一定程度，正确做法和技能一样：<b>先给目录，用到哪个再展开</b>，而不是把五十个工具的完整 schema 全塞进第一轮。</p>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">加一个新工具前过一遍</span></h2>
+
+<ul>
+  <li>名字是「动词 + 具体对象」吗？和现有工具会不会同义撞车？</li>
+  <li>description 写的是<b>什么时候用</b>，还是只写了「能干什么」？</li>
+  <li>有没有写「什么时候<b>别</b>用」？和最容易混的那个工具怎么分？</li>
+  <li>必填参数能不能再少一个？能推断的是不是都给了默认值？</li>
+  <li>枚举字段用了 <code>enum</code> 吗？</li>
+  <li>返回有多大？超过几千字有没有摘要或分页？</li>
+  <li>错误信息里有没有「下一步可以做什么」？</li>
+  <li>这个工具幂等吗？不幂等的话，有没有标记成不可重试？</li>
+  <li>加上它之后总共几个工具了？名字相近的有几个？</li>
+</ul>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="RAG.html">← 07 · RAG 与向量检索</a>
+    <a href="Glossary.html">术语表 →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t19" title="函数调用">函数调用</a> · <a href="Glossary.html#t22" title="宿主">宿主</a> · <a href="Glossary.html#t31" title="渐进披露">渐进披露</a> · <a href="Glossary.html#t34" title="幂等">幂等</a> · <a href="Glossary.html#t38" title="MCP">MCP</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</div>
+</body>
+</html>
