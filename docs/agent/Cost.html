@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>成本工程 · 工程篇 15</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · 成本不是一个数字，是四个乘数</div>
+<p>「这个模型多少钱一百万 token」是最没用的一个数字。真实账单是四个量相乘：</p>
+
+<div class="flow">
+  <span class="node">轮数</span><span class="arrow">×</span>
+  <span class="node">每轮 token</span><span class="arrow">×</span>
+  <span class="node hot">单价</span><span class="arrow">×</span>
+  <span class="node">（1 − 缓存命中率）</span>
+</div>
+
+<p>四个量里，<b>最容易动的不是单价</b>。换个便宜模型省一半，改好缓存命中率能省八成。</p>
+
+<div class="panel">
+  <h2>正文 <span class="tag">缓存杠杆 · 模型分层 · 检索成本 · 预算熔断 · 算一笔账</span></h2>
+
+<div class="subh">02 · 缓存命中率才是杠杆</div>
+<p>模型没有记忆，每一轮都要把整个 messages 重发一遍（见「上下文窗口」页）。所以第 6 轮的输入是第 1 轮的六倍。</p>
+<p>但这里有个关键机制：<b>不动的前缀可以命中缓存，按缓存读价计费</b>。典型价格是输入 $2 / 百万，缓存读 $0.5 / 百万 —— <b>差四倍</b>。</p>
+<table>
+  <tr><th>做法</th><th>对命中率的影响</th></tr>
+  <tr><td>system、工具声明放在最前面且不变</td><td>整段前缀持续命中</td></tr>
+  <tr><td>每轮往 system 里插时间戳 / 用户名</td><td><b>前缀全废</b>，每轮全价</td></tr>
+  <tr><td>检索结果放在 messages 中段</td><td>命中到插入点为止，后面全失效</td></tr>
+  <tr><td>压缩 / 摘要历史</td><td>压缩点之后缓存重建</td></tr>
+</table>
+<p>第二行是最冤的一种浪费：<b>为了「让模型知道现在几点」，把整个缓存打掉。</b>时间这类易变量应该放在最后一条消息里，别放 system。</p>
+
+<div class="subh">03 · 模型分层：大部分调用不需要大模型</div>
+<p>一条 agent 轨迹里，不同步骤对智力的要求差得很远：</p>
+<table>
+  <tr><th>步骤</th><th>需要多聪明</th><th>用什么</th></tr>
+  <tr><td>判断意图、选工具</td><td>低</td><td>小模型 / 规则</td></tr>
+  <tr><td>填参数</td><td>低</td><td>小模型</td></tr>
+  <tr><td>读工具结果、决定下一步</td><td>中</td><td>中模型</td></tr>
+  <tr><td>复杂推理、写最终答案</td><td>高</td><td>大模型</td></tr>
+</table>
+<p>把前两步交给小模型，整条轨迹的成本能掉一大截，而且<b>延迟也会明显下降</b>（小模型快得多）。</p>
+<p>这就是本机那套配置的意义：4B 模型 54 t/s 跑日常任务，真遇到硬骨头再调大的。<b>不是所有 token 都值同样的钱。</b></p>
+
+<div class="subh">04 · 工具返回和 RAG 是最容易被忽略的两笔</div>
+<table>
+  <tr><th>来源</th><th>为什么贵</th><th>怎么省</th></tr>
+  <tr><td>工具返回</td><td>一次返回 10 KB JSON，之后每轮都重发</td><td>返回摘要 + 关键字段；大结果分页</td></tr>
+  <tr><td>RAG 片段</td><td>取 4 段 × 400 字 ≈ 1200 token，且每轮不同 → 打断缓存</td><td>控制 k；片段去重；同一话题复用</td></tr>
+  <tr><td>历史截图</td><td>一张 1500 token，十张就一万五</td><td>用完即弃，只留最近一张</td></tr>
+  <tr><td>待办清单</td><td>每轮全量重发</td><td>清单别写长；用工具调用代替常驻</td></tr>
+</table>
+<p>「工具设计」页讲的「返回要短」，成本上也是同一个理由：<b>工具返回的内容会一直留在上下文里，为后面每一轮付费。</b></p>
+
+<div class="subh">05 · 预算与熔断</div>
+<p>没有上限的 agent 是最危险的组件，因为它会<b>一边失败一边烧钱</b>。三道闸：</p>
+<table>
+  <tr><th>闸</th><th>阈值</th><th>触发后</th></tr>
+  <tr><td>单任务 token 上限</td><td>按任务类型定，比如 50k</td><td>停止并返回已完成部分</td></tr>
+  <tr><td>单任务金额上限</td><td>比如 0.2 元</td><td>同上，并记一条告警</td></tr>
+  <tr><td>步数上限</td><td>比如 30 步</td><td>强制收敛，让模型总结现状</td></tr>
+</table>
+<p>关键是<b>阈值要按任务类型分开</b>。查天气和写报告用同一个上限，要么浪费要么误杀。</p>
+<p>还有一条常被忽略：<b>循环检测</b>。同一个工具用同样的参数连调三次，基本可以确定卡住了 —— 这时候停掉比继续试便宜得多。</p>
+
+<div class="subh">06 · 算一笔真实的账</div>
+<p>一个 6 轮的客服问答，system + 工具声明固定 4k token，每轮用户输入 200 token，模型输出 300 token，RAG 每轮插 1200 token。</p>
+<table>
+  <tr><th>项目</th><th>算法</th><th>结果</th></tr>
+  <tr><td>前缀（可缓存）</td><td>4k × 6 轮，按缓存价</td><td>24k × $0.5/M ≈ $0.012</td></tr>
+  <tr><td>变动输入</td><td>(200 + 1200) × 6，按全价</td><td>8.4k × $2/M ≈ $0.017</td></tr>
+  <tr><td>输出</td><td>300 × 6，按输出价 $8/M</td><td>1.8k × $8/M ≈ $0.014</td></tr>
+  <tr><td><b>合计</b></td><td></td><td><b>≈ $0.043 / 次会话</b></td></tr>
+</table>
+<p>同样的事，如果把 RAG 去掉、把 4 段材料常驻进 system（假设 5k token）：</p>
+<table>
+  <tr><th>做法</th><th>每次会话</th><th>能覆盖的资料量</th></tr>
+  <tr><td>RAG 每轮取 4 段</td><td>≈ $0.043</td><td>理论上无限</td></tr>
+  <tr><td>资料全塞 system</td><td>≈ $0.055（5k×6 全价，且打断缓存）</td><td>一本小册子</td></tr>
+</table>
+<p>RAG 不只是「更便宜」，它是<b>唯一能把成本压成常数、同时让资料量无上限的办法</b>。但它每轮换片段，会持续打断缓存 —— 这个代价要算进去。</p>
+
+<div class="callout">
+  <span class="tag">一句话</span>
+  优化成本按这个顺序找：<b>缓存命中率 → 工具返回体积 → 模型分层 → 检索 k 值 → 单价</b>。
+  从后往前找，通常白忙。
+</div>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">上线前过一遍</span></h2>
+
+<ul>
+  <li>system 和工具声明在最前面且<b>不变</b>吗？有没有往里塞时间戳这类易变量？</li>
+  <li>缓存命中率能看到吗？有没有按轮统计？</li>
+  <li>哪些步骤其实不需要大模型？分层的收益算过吗？</li>
+  <li>工具返回有多大？它会在上下文里留多久？</li>
+  <li>RAG 的 k 取几条？片段会不会大量重复？</li>
+  <li>单任务有 token / 金额 / 步数三道上限吗？阈值按任务类型分开了吗？</li>
+  <li>有循环检测吗？同一调用重复几次会中止？</li>
+  <li>账单是能按任务、按用户拆开的吗？还是只有一个总数？</li>
+</ul>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="Multimodal.html">← 14 · 多模态输入</a>
+    <a href="Glossary.html">术语表 →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t15" title="压缩">压缩</a> · <a href="Glossary.html#t37" title="检索增强">检索增强</a> · <a href="Glossary.html#t41" title="评测">评测</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</div>
+</body>
+</html>

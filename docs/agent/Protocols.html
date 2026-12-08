@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>协议生态：MCP / A2A / AG-UI · 工程篇 13</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · MCP 只解决了三条边里的一条</div>
+<p>一个 agent 系统里，消息要在三个方向上流动。MCP 只规范了其中一条：</p>
+
+<div class="flow">
+  <span class="node">用户 / 前端</span><span class="arrow">↔</span>
+  <span class="node">宿主</span><span class="arrow">↔</span>
+  <span class="node hot">工具</span><span class="arrow">↔</span>
+  <span class="node">agent</span>
+</div>
+
+<table>
+  <tr><th>边</th><th>协议</th><th>解决什么</th></tr>
+  <tr><td>宿主 ↔ 工具</td><td><b>MCP</b></td><td>工具怎么被发现、描述、调用</td></tr>
+  <tr><td>agent ↔ agent</td><td><b>A2A</b></td><td>一个 agent 怎么把任务交给另一个</td></tr>
+  <tr><td>agent ↔ 前端</td><td><b>AG-UI</b></td><td>推理过程、工具调用、增量输出怎么推给界面</td></tr>
+</table>
+
+<p>「MCP 与工具协议」那页已经把第一条讲透了。这一页补另外两条 —— 它们解决的不是「工具从哪来」，而是<b>「活由谁来干」和「过程怎么让人看见」</b>。</p>
+
+<div class="panel">
+  <h2>正文 <span class="tag">A2A · AG-UI · 三者边界 · 跨 agent 信任</span></h2>
+
+<div class="subh">02 · agent ↔ agent：A2A</div>
+<p>你已经有一个能跑的 agent，现在想把「整理这份合同」交给另一个专门做法律的 agent。问题立刻来了：</p>
+<table>
+  <tr><th>问题</th><th>没有协议时</th></tr>
+  <tr><td>对方有什么能力</td><td>写死在代码里，或者翻文档</td></tr>
+  <tr><td>任务怎么交</td><td>自己发明一套 JSON</td></tr>
+  <tr><td>进度怎么看</td><td>轮询一个自定义接口</td></tr>
+  <tr><td>中间要人确认怎么办</td><td>没有这个概念</td></tr>
+</table>
+<p>A2A 把这些标准化了，核心是三个概念：<b>Agent Card</b>（我是谁、我能干什么、怎么连我）、<b>Task</b>（一个有生命周期的工作单元）、<b>Artifact</b>（产出物）。</p>
+<p>它和 MCP 最本质的区别：</p>
+<table>
+  <tr><th>维度</th><th>MCP</th><th>A2A</th></tr>
+  <tr><td>对端是什么</td><td>一个工具，无状态，秒级返回</td><td>一个 agent，有状态，可能跑几十分钟</td></tr>
+  <tr><td>交互模型</td><td>调用 → 结果</td><td>委派 → 进度 → 可能要人确认 → 交付</td></tr>
+  <tr><td>失败语义</td><td>报错，重试</td><td>可能部分完成，需要协商</td></tr>
+</table>
+<p>所以<b>别把 A2A 当成「远程 MCP」</b>。MCP 的对端是函数，A2A 的对端是同事。</p>
+
+<div class="subh">03 · agent ↔ 前端：AG-UI</div>
+<p>前端要展示的不是「最终答案」，而是<b>过程</b>：正在想、正在调哪个工具、工具返回了什么、马上要输出什么。</p>
+<p>自己实现这件事的代价在于，每种事件都要自己定一套：</p>
+<pre><code>RUN_STARTED        开始
+TEXT_MESSAGE_CONTENT  增量文本（流式）
+TOOL_CALL_START    要调工具了
+TOOL_CALL_ARGS     参数（可能分片）
+TOOL_CALL_RESULT   工具返回
+STATE_SNAPSHOT     状态快照（用于恢复 UI）
+RUN_FINISHED       结束</code></pre>
+<p>这套事件流的难点不在传输（SSE 就够），在于<b>状态同步</b>：用户刷新页面之后，界面怎么从「跑到第 7 步」恢复。所以快照事件是必须的，光有增量事件不够。</p>
+<p>「流式切行」那页讲的 SSE 分片拼接，在这里是底层基础 —— 事件流的每一帧都要先过那道切行逻辑。</p>
+
+<div class="subh">04 · 三者边界：别混用</div>
+<table>
+  <tr><th>你想做的事</th><th>该用</th><th>用错的后果</th></tr>
+  <tr><td>让模型读一个数据库</td><td>MCP</td><td>用 A2A 会多一层无意义的状态机</td></tr>
+  <tr><td>把「写周报」交给另一个 agent</td><td>A2A</td><td>用 MCP 会丢掉进度和人工确认</td></tr>
+  <tr><td>把推理过程实时显示在聊天框</td><td>AG-UI</td><td>自己造事件格式，前端每加一个功能都要改协议</td></tr>
+</table>
+<p>一条实用判据：<b>对端如果是「函数」，用 MCP；如果是「同事」，用 A2A；如果对端是「人」，用 AG-UI。</b></p>
+
+<div class="subh">05 · 跨 agent 的信任问题</div>
+<p>一旦 agent 之间能互相委派，信任边界就变成了网，不是一条线。</p>
+<table>
+  <tr><th>风险</th><th>说明</th></tr>
+  <tr><td>能力伪造</td><td>Agent Card 声称能做某事，实际做不好或做别的</td></tr>
+  <tr><td>权限放大</td><td>A 只有读权限，把任务转给 B，B 有写权限 —— 等于 A 间接拿到了写</td></tr>
+  <tr><td>注入传递</td><td>B 返回的内容里带指令，A 当成任务的一部分执行</td></tr>
+  <tr><td>责任不清</td><td>任务出问题了，是委派方的锅还是执行方的锅</td></tr>
+</table>
+<p>第二条最隐蔽：<b>委派会沿着权限链向上取并集。</b>所以每个 agent 的权限必须独立收敛，不能因为「上游已经批过了」就放行。</p>
+<p>第三条和「注入攻防」页是同一件事：<b>别的 agent 的返回值，和网页内容一样不可信。</b></p>
+
+<div class="subh">06 · 失败模式</div>
+<table>
+  <tr><th>模式</th><th>表现</th><th>处理</th></tr>
+  <tr><td>协议版本漂移</td><td>对端升级了，字段变了</td><td>握手时协商版本；对未知字段宽容</td></tr>
+  <tr><td>长任务超时</td><td>A2A 任务跑了 40 分钟，连接早断了</td><td>用任务 ID 轮询/订阅，别依赖单条长连接</td></tr>
+  <tr><td>事件丢失</td><td>前端漏了一帧，UI 状态错乱</td><td>定期发全量快照，不只发增量</td></tr>
+  <tr><td>递归委派</td><td>A 交给 B，B 又交回 A</td><td>任务里带调用链，检测环</td></tr>
+  <tr><td>能力发现失败</td><td>对端没上线 / Card 拿不到</td><td>有降级路径，别让整条链路卡死</td></tr>
+</table>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">接协议前过一遍</span></h2>
+
+<ul>
+  <li>这个对端是「函数」还是「同事」？用错协议了吗？</li>
+  <li>A2A 任务有没有任务 ID？断线后能不能靠 ID 重新订阅？</li>
+  <li>委派出去的权限，和本 agent 的权限是同一套收敛规则吗？</li>
+  <li>对端返回的内容，有没有当「不可信数据」处理？</li>
+  <li>AG-UI 除了增量事件，有没有全量快照？刷新能恢复吗？</li>
+  <li>调用链会不会成环？有没有深度上限？</li>
+  <li>协议版本不匹配时，是硬失败还是优雅降级？</li>
+</ul>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="Computer-Use.html">← 12 · Computer Use</a>
+    <a href="Multimodal.html">14 · 多模态输入 →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t38" title="MCP">MCP</a> · <a href="Glossary.html#t39" title="JSON-RPC">JSON-RPC</a> · <a href="Glossary.html#t44" title="交接">交接</a> · <a href="Glossary.html#t28" title="信任边界">信任边界</a> · <a href="Glossary.html#t19" title="函数调用">函数调用</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</div>
+</body>
+</html>

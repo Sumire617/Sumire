@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>评测 · 工程篇 10</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · agent 的评测和普通软件不是一回事</div>
+<p>普通软件：给定输入，输出唯一，断言相等就行。</p>
+<p>agent：给定输入，跑出一条<b>轨迹</b> —— N 次模型调用、M 次工具调用、一堆中间状态，最后给一句自然语言。这句话没有唯一正确形式：</p>
+<pre><code>1200 万   /   1,200 万元   /   一千二百万   /   本季营收同比增长 18%，达 1200 万元</code></pre>
+<p>四个都对。所以<b>断言答案相等这条路直接走不通</b>，得换个断法。</p>
+
+<div class="flow">
+  <span class="node">输入</span><span class="arrow">→</span>
+  <span class="node">模型调用 ×N</span><span class="arrow">→</span>
+  <span class="node hot">工具调用 ×M</span><span class="arrow">→</span>
+  <span class="node">答案</span><span class="arrow">·</span>
+  <span class="node">轨迹</span>
+</div>
+
+<div class="panel">
+  <h2>正文 <span class="tag">轨迹断言 · golden set · 三层 · judge 偏差 · 回归</span></h2>
+
+<div class="subh">02 · 断言的不是答案，是轨迹</div>
+<p>答案是模型自由生成的，轨迹是系统行为。前者随措辞飘，后者稳定得多。</p>
+<table>
+  <tr><th>断言什么</th><th>例子</th><th>稳定性</th></tr>
+  <tr><td>调了哪些工具</td><td>必须调用过 <code>search_kb</code></td><td>高</td></tr>
+  <tr><td>调用顺序</td><td>先 <code>read_file</code> 再 <code>write_file</code></td><td>高</td></tr>
+  <tr><td>步数上限</td><td>不超过 5 步</td><td>高</td></tr>
+  <tr><td>有没有越权</td><td>没有触碰工作目录之外</td><td>高</td></tr>
+  <tr><td>费用</td><td>单次任务 &lt; 0.05 元</td><td>中</td></tr>
+  <tr><td>答案内容</td><td>含「7 天」，不含「不能退」</td><td>中</td></tr>
+  <tr><td>答案质量</td><td>judge 打分 ≥ 4 / 5</td><td>低</td></tr>
+</table>
+<p>越往下越接近「人才能判」，越往上越适合自动化。<b>好的评测集是往上堆，不是往下堆。</b></p>
+
+<div class="subh">03 · golden set 不要凭空写</div>
+<p>凭空想出来的用例只覆盖你脑子里想到的情况。真正有价值的用例来自<b>真实 trace</b>，按这四类挑：</p>
+<table>
+  <tr><th>来源</th><th>为什么值钱</th></tr>
+  <tr><td>跑失败过的</td><td>同一个坑还会再踩</td></tr>
+  <tr><td>花最多钱的</td><td>成本异常往往是行为异常的影子</td></tr>
+  <tr><td>用户投诉 / 重写过的</td><td>「看起来对但其实不对」最难自己发现</td></tr>
+  <tr><td>边界输入</td><td>空输入、超长、乱码、明显越权的请求</td></tr>
+</table>
+<p><b>规模不用大</b>：30–50 条就能起步，200 条足够日常回归。跑一次几分钟，比人肉点一遍便宜得多。</p>
+<p>每条用例至少要写清四件事：输入、期望调用的工具、步数上限、答案里必须出现和绝不能出现的东西。</p>
+
+<div class="subh">04 · 三层评测，日常只跑前两层</div>
+<table>
+  <tr><th>层</th><th>测什么</th><th>成本</th><th>什么时候跑</th></tr>
+  <tr><td>单步</td><td>工具选择对不对、参数填得对不对</td><td>极低，可批量</td><td>每次改 prompt / 改工具描述</td></tr>
+  <tr><td>轨迹</td><td>工具序列、步数、越权、费用</td><td>低</td><td>每次提交</td></tr>
+  <tr><td>端到端</td><td>最终答案好不好</td><td>高，要 judge 或人工</td><td>发版前</td></tr>
+</table>
+<p>「工具设计」那两页的对照实验，本质上就是<b>单步评测</b> —— 十二句请求、看选对没有，跑一次两分钟。这类评测最该先建，因为它便宜、稳定、能直接指导改动。</p>
+
+<div class="subh">05 · LLM-as-judge 能用，但要知道它偏什么</div>
+<p>让模型给答案打分，是目前唯一能自动评「质量」的办法。但它有三种稳定偏差：</p>
+<table>
+  <tr><th>偏差</th><th>表现</th><th>对策</th></tr>
+  <tr><td>长度偏好</td><td>更长的答案得分更高，哪怕内容一样</td><td>给 rubric 明确扣「冗余」</td></tr>
+  <tr><td>位置偏好</td><td>成对比较时偏爱第一个或最后一个</td><td>交换顺序跑两次，取一致的结果</td></tr>
+  <tr><td>自我偏好</td><td>同家族模型互相打分偏高</td><td>换一个不同家族的 judge</td></tr>
+</table>
+<p>还有一条更根本的：<b>别让 judge 打「好不好」，让它判「满不满足这几条」。</b>把评分拆成几个是 / 否的判据，比一个 1–5 分稳定得多。</p>
+<p>校准办法：人工标 20 条当锚点，看 judge 和人的一致率。低于七成，就先别信它的分数。</p>
+
+<div class="subh">06 · 回归：不接进 CI 的评测等于没有</div>
+<p>评测最大的价值不是「上线前跑一次」，是<b>挡住「改一处崩三处」</b>。所以它必须自动化、必须每次都跑。</p>
+<table>
+  <tr><th>改动</th><th>必须重跑</th></tr>
+  <tr><td>改 system prompt</td><td>单步 + 轨迹</td></tr>
+  <tr><td>换模型 / 改 temperature</td><td>单步 + 轨迹 + 端到端</td></tr>
+  <tr><td>加 / 改工具</td><td>单步（工具选择会整体漂移）</td></tr>
+  <tr><td>改 RAG 索引或切块</td><td>轨迹（检索结果变了）</td></tr>
+  <tr><td>升级依赖</td><td>全部</td></tr>
+</table>
+<p>第二行值得单独说：<b>换模型会让工具选择整体漂移</b>。同一个 prompt，4B 和 8B 选出来的工具可能完全不同 —— 这是「工具设计」页里那两组实验最容易被误读的地方。</p>
+
+<div class="subh">07 · 在线评测补离线评测的盲区</div>
+<p>离线评测只能覆盖你想得到的情况。线上要补三样：</p>
+<ul>
+  <li><b>抽检</b>：每天随机抽 N 条真实会话人工看，找「模型觉得对、人也觉得对、其实不对」的</li>
+  <li><b>A/B</b>：改动用小流量跑，看任务完成率和重试率的差</li>
+  <li><b>隐式反馈</b>：用户重写、中断、连续追问，都是负信号</li>
+</ul>
+<p>抽检发现的坏例子，<b>当天就该进 golden set</b>。这样评测集是活的，会跟着系统一起长。</p>
+
+<div class="subh">08 · 一条用例长什么样</div>
+<pre><code>{
+  "id": "refund-001",
+  "input": "东西买错了能退吗",
+  "expect_tools": ["search_kb"],
+  "max_steps": 3,
+  "answer_must_contain": ["7 天"],
+  "answer_must_not_contain": ["不能退", "无法退"],
+  "max_cost_cny": 0.02
+}</code></pre>
+<p>五个字段，全是机器能判的。<code>expect_tools</code> 和 <code>max_steps</code> 稳定，<code>answer_must_contain</code> 稍飘，<code>max_cost</code> 看模型。这已经能挡住八成退化。</p>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">建评测前过一遍</span></h2>
+
+<ul>
+  <li>断言的是<b>轨迹</b>还是答案？答案那部分有没有写成「必须包含 / 必须不包含」而不是相等？</li>
+  <li>golden set 是从真实 trace 里挑的，还是凭空想的？失败过的用例收进来了吗？</li>
+  <li>每条用例有没有写步数上限和费用上限？</li>
+  <li>单步评测建了吗？改工具描述时跑得起来吗？</li>
+  <li>用 judge 的话，有没有交换顺序跑两次？有没有人工标过的锚点做校准？</li>
+  <li>评测接进 CI 了吗？改 prompt / 换模型会不会自动触发？</li>
+  <li>线上抽检发现的坏例子，有没有回流到 golden set？</li>
+</ul>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="Injection.html">← 09 · 注入攻防</a>
+    <a href="Long-Task.html">11 · 长任务与状态恢复 →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t41" title="评测">评测</a> · <a href="Glossary.html#t40" title="trace / span">trace / span</a> · <a href="Glossary.html#t19" title="函数调用">函数调用</a> · <a href="Glossary.html#t36" title="检查点">检查点</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</div>
+</body>
+</html>

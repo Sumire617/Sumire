@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Computer Use · 工程篇 12</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · 没有结构化接口的 agent</div>
+<p>前面十几页讲的 agent 都有一个共同前提：<b>工具是声明好的</b>，模型输出 JSON，宿主去执行。Computer Use 把这个前提拆了 —— 目标系统不给你 API，只给你一块屏幕。</p>
+<table>
+  <tr><th>维度</th><th>API agent</th><th>Computer Use</th></tr>
+  <tr><td>动作</td><td>结构化调用，参数有 schema</td><td>点坐标、敲键盘、滚轮</td></tr>
+  <tr><td>反馈</td><td>JSON 结果</td><td>一张截图</td></tr>
+  <tr><td>失败</td><td>返回 error</td><td>什么也没发生，或者点错了</td></tr>
+  <tr><td>可重放</td><td>幂等键能兜</td><td><b>几乎不能</b> —— 页面状态一直在变</td></tr>
+</table>
+<p>所以它不是一个「多了一种工具」的扩展，而是一套完全不同的可靠性模型。</p>
+
+<div class="flow">
+  <span class="node">截图</span><span class="arrow">→</span>
+  <span class="node hot">模型看坐标</span><span class="arrow">→</span>
+  <span class="node">点击</span><span class="arrow">→</span>
+  <span class="node">再截图</span><span class="arrow">→</span>
+  <span class="node">验证</span>
+</div>
+
+<div class="panel">
+  <h2>正文 <span class="tag">三种定位 · 坐标漂移 · 截图预算 · 验证</span></h2>
+
+<div class="subh">02 · 三种定位方式，精度和成本完全不同</div>
+<table>
+  <tr><th>方式</th><th>怎么拿到目标</th><th>优点</th><th>代价</th></tr>
+  <tr><td>DOM 选择器</td><td>从页面结构里取 <code>#submit</code></td><td>精确、可重放</td><td>只对浏览器有效；动态页面容易失配</td></tr>
+  <tr><td>可访问性树</td><td>取按钮的 role + name</td><td>跨应用通用、语义稳定</td><td>很多应用根本没实现好</td></tr>
+  <tr><td>像素坐标</td><td>模型看图，直接给 (x, y)</td><td>任何界面都能用</td><td>脆、贵、不可重放</td></tr>
+</table>
+<p>能拿到前两种就<b>绝不要用第三种</b>。像素坐标是最后手段，不是首选方案 —— 它的失败率比前两者高一个数量级，而且失败时没有错误信息。</p>
+
+<div class="subh">03 · 坐标漂移：同一张图，换个环境就点偏</div>
+<p>模型给的是「图上第 640 行第 320 列那个按钮」，但这张图和你实际点的那块屏幕之间，隔着好几层换算：</p>
+<table>
+  <tr><th>变量</th><th>后果</th></tr>
+  <tr><td>缩放（125% / 150%）</td><td>截图尺寸 ≠ 逻辑像素，坐标整体偏移</td></tr>
+  <tr><td>DPI 与多显示器</td><td>不同屏分辨率不同，跨屏点击直接错位</td></tr>
+  <tr><td>页面滚动</td><td>截完图之后页面动了一格，坐标全废</td></tr>
+  <tr><td>窗口大小变化</td><td>响应式布局重排，元素换位置</td></tr>
+</table>
+<p>工程上的做法只有一条：<b>截图、推理、点击三步之间不要插入任何可能改变界面的操作</b>，并且在点击前用一次轻量校验（比如取该坐标附近的可访问性节点）确认目标还在。</p>
+
+<div class="subh">04 · 截图预算：图比字贵得多</div>
+<p>一张图进上下文，token 是按<b>分块</b>算的，不是按「一张」算。量级参考：</p>
+<table>
+  <tr><th>图像</th><th>粗略 token</th><th>对比</th></tr>
+  <tr><td>512 × 512</td><td>≈ 200–300</td><td>约 150 个汉字</td></tr>
+  <tr><td>1024 × 1024</td><td>≈ 800–1100</td><td>约 600 个汉字</td></tr>
+  <tr><td>1920 × 1080 全屏截图</td><td>≈ 1500–2500</td><td>一整页文档</td></tr>
+</table>
+<p>而 Computer Use 每走一步都要一张截图。跑 20 步，光是截图就可能吃掉三四万 token —— 这还没算历史截图一直留在上下文里的部分。</p>
+<p>两条省钱规则：<b>① 只截需要看的区域</b>（元素 bounding box 附近），<b>② 旧截图用完就丢</b>，别让十张历史截图常驻。</p>
+
+<div class="subh">05 · 动作空间要小</div>
+<p>给模型的动作越少，它越不容易乱来。一个够用的最小集：</p>
+<pre><code>click(x, y)          left / right / double
+type(text)
+key(combo)           Enter / Tab / Ctrl+A / Esc
+scroll(dx, dy)
+wait(ms)
+screenshot()         需要时才调，不是每步都调</code></pre>
+<p>不要给 <code>drag</code>、不要给 <code>hover</code>、不要给 <code>右键菜单第 3 项</code> —— 每多一个动作，模型就多一个用错的机会，而错误在屏幕上不会报错。</p>
+
+<div class="subh">06 · 等待与验证：怎么知道点成功了</div>
+<p>API agent 靠返回值判断成败，Computer Use 只能靠<b>再截一张图</b>。这带来一个经典问题：<b>等多久</b>。</p>
+<table>
+  <tr><th>做法</th><th>问题</th></tr>
+  <tr><td>固定 sleep 2 秒</td><td>慢的页面没加载完，快的页面白等</td></tr>
+  <tr><td>点完立刻截图</td><td>截到的是加载中的样子，模型以为失败了</td></tr>
+  <tr><td>轮询直到画面稳定</td><td>正确做法，但要设上限</td></tr>
+</table>
+<p>推荐：<b>连续两帧截图差异小于阈值</b>才认为稳定，最多等 5 秒。这比任何固定 sleep 都可靠。</p>
+
+<div class="subh">07 · 失败模式</div>
+<table>
+  <tr><th>模式</th><th>表现</th><th>怎么防</th></tr>
+  <tr><td>误点</td><td>点到了相邻元素，触发了别的流程</td><td>点击前校验目标节点；点后立即截图确认</td></tr>
+  <tr><td>死循环</td><td>反复点同一个地方，因为每次都「没成功」</td><td>记录最近 N 个动作，重复就中止</td></tr>
+  <tr><td>看不见目标</td><td>元素在视口外，模型开始瞎猜</td><td>先滚动到可见再截，或直接用可访问性树定位</td></tr>
+  <tr><td>不可逆操作</td><td>误点了「删除」「提交」「付款」</td><td>这类动作必须人工确认 —— 见「权限与注入」页</td></tr>
+  <tr><td>凭据泄漏</td><td>截图里带着密码、token、聊天记录</td><td>截图前遮罩敏感区域；别把截图长期留存</td></tr>
+</table>
+<p>最后一条常被忽略：<b>屏幕截图本身就是数据外泄面</b>。一张全屏截图可能包含通知栏里的验证码。</p>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">做视觉 agent 前过一遍</span></h2>
+
+<ul>
+  <li>能用 DOM 或可访问性树定位吗？确认过真的拿不到，才用像素坐标？</li>
+  <li>缩放、DPI、多显示器这几项换算处理了吗？</li>
+  <li>截图是全屏还是局部？旧截图会不会一直留在上下文里？</li>
+  <li>动作空间是不是已经最小化了？</li>
+  <li>点击后靠什么判断成功？是固定 sleep 还是画面稳定检测？</li>
+  <li>有死循环检测吗？重复同一个动作几次会中止？</li>
+  <li>不可逆操作（删除 / 提交 / 付款）会不会停下来问人？</li>
+  <li>截图里会不会带出密码、验证码、聊天记录？</li>
+</ul>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="Long-Task.html">← 11 · 长任务与状态恢复</a>
+    <a href="Protocols.html">13 · 协议生态 →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t43" title="沙箱">沙箱</a> · <a href="Glossary.html#t28" title="信任边界">信任边界</a> · <a href="Glossary.html#t22" title="宿主">宿主</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</div>
+</body>
+</html>

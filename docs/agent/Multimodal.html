@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多模态输入 · 工程篇 14</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · 同一个字，图和文的账差一个数量级</div>
+<p>「上下文窗口」那页算的是文字账：一个字约 0.7 token。图片完全不是这个算法 —— 它按<b>分块</b>计价，而且分多少块由分辨率决定。</p>
+
+<div class="flow">
+  <span class="node">图片</span><span class="arrow">→</span>
+  <span class="node hot">切块</span><span class="arrow">→</span>
+  <span class="node">每块一串 token</span><span class="arrow">→</span>
+  <span class="node">进上下文</span>
+</div>
+
+<p>所以「把截图发给我看看」这句话的代价，可能比发一整篇文章还高。</p>
+
+<div class="panel">
+  <h2>正文 <span class="tag">图像 token · 分辨率取舍 · PDF 三条路 · 音频 · 失败模式</span></h2>
+
+<div class="subh">02 · 图像 token 的量级</div>
+<p>各家切块规则不同，但量级差不多 —— 按 512 见方或 768 见方切，每块一两百 token，再加一个固定底数。</p>
+<table>
+  <tr><th>图像</th><th>粗略 token</th><th>大致相当于</th></tr>
+  <tr><td>256 × 256</td><td>≈ 100</td><td>70 个汉字</td></tr>
+  <tr><td>512 × 512</td><td>≈ 250</td><td>180 个汉字</td></tr>
+  <tr><td>1024 × 1024</td><td>≈ 1000</td><td>700 个汉字</td></tr>
+  <tr><td>1920 × 1080</td><td>≈ 1500–2500</td><td>一整页文档</td></tr>
+</table>
+<p>注意这是<b>单张</b>。十张截图的对话，光图片就吃掉两万 token，而且每一轮都要重发一遍（见「上下文窗口」页）。</p>
+
+<div class="subh">03 · 分辨率的取舍：不是越高越好</div>
+<p>直觉是「图越清晰越好」，实际是两头都有坑：</p>
+<table>
+  <tr><th>太低</th><th>太高</th></tr>
+  <tr><td>小字看不清，模型开始编</td><td>token 暴涨，且模型对超长上下文的注意力会稀释</td></tr>
+  <tr><td>表格线糊在一起</td><td>同一张图切出几十块，块与块之间的关联反而丢了</td></tr>
+</table>
+<p>实用做法：<b>按「最小可读」定尺寸</b>。截图里最关键的字是多高？保证它在缩放后仍占 12–16 像素即可，不要为了「保险」上 4K。</p>
+<p>如果图里有必须精确读出的数字（金额、单号），<b>别指望视觉</b> —— 用 OCR 或直接走文本层，把结果作为文本喂进去，比让它看像素可靠得多。</p>
+
+<div class="subh">04 · PDF 的三条路，代价完全不同</div>
+<table>
+  <tr><th>做法</th><th>怎么做</th><th>代价</th><th>什么时候用</th></tr>
+  <tr><td>文本层提取</td><td>直接抽 <code>/Text</code> 流</td><td>最便宜，几乎等于纯文本</td><td>电子生成的 PDF，首选</td></tr>
+  <tr><td>页面转图</td><td>每页渲染成图再喂</td><td>一页 1000+ token，20 页就两万</td><td>扫描件、复杂排版、图表为主</td></tr>
+  <tr><td>版面解析</td><td>先跑一次版面模型，输出结构化文本</td><td>多一次调用，但结果可复用、可检索</td><td>要建索引、要反复查同一批文档</td></tr>
+</table>
+<p>最常见的错误是<b>「一上来就转图」</b>。电子版 PDF 的文本层是免费的，先抽一遍看看质量，抽不出来（乱码、缺字）再考虑转图。</p>
+<p>要建 RAG 索引的话，第三条路几乎是必选 —— 因为索引需要的是<b>可切块的文本</b>，不是图（见「RAG 与向量检索」页）。</p>
+
+<div class="subh">05 · 音频：按秒算，不按字算</div>
+<p>语音输入的计价单位是<b>时长</b>，而且通常先过一遍 ASR 转文字。两种形态要分清：</p>
+<table>
+  <tr><th>形态</th><th>流程</th><th>特点</th></tr>
+  <tr><td>录音转写</td><td>音频 → 文本 → 进上下文</td><td>便宜、可检索、可缓存；丢掉语气和停顿</td></tr>
+  <tr><td>原生音频</td><td>音频直接进模型</td><td>保留语气，但贵，且上下文里没法检索</td></tr>
+</table>
+<p>做 agent 的话，<b>默认走第一条</b>。只有做实时对话、需要判断语气时才用第二条。</p>
+
+<div class="subh">06 · 多模态的失败模式</div>
+<table>
+  <tr><th>模式</th><th>表现</th><th>怎么防</th></tr>
+  <tr><td>细节幻觉</td><td>小字看不清，模型编一个「看起来合理」的数字</td><td>关键数字走 OCR；让它标出不确定的地方</td></tr>
+  <tr><td>块间断裂</td><td>大图切块后，跨块的信息关联不上</td><td>控制单图尺寸；必要时先裁成几张逻辑完整的子图</td></tr>
+  <tr><td>格式混淆</td><td>把表格读成流水句，行列关系全丢</td><td>先用版面解析转结构化，再喂文本</td></tr>
+  <tr><td>成本失控</td><td>用户连发十张图，账单翻十倍</td><td>限制单轮图片数；大图先压缩</td></tr>
+  <tr><td>敏感信息</td><td>截图里带验证码、聊天记录、身份证</td><td>入库前遮罩；别把原图长期留存</td></tr>
+</table>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">接图片 / PDF 前过一遍</span></h2>
+
+<ul>
+  <li>这张图必须走视觉吗？能拿到文本层或 OCR 结果吗？</li>
+  <li>尺寸是按「最小可读」定的，还是随手传了原图？</li>
+  <li>单轮最多几张图？有没有上限？</li>
+  <li>历史图片会不会一直留在上下文里重复计费？</li>
+  <li>PDF 是先试文本层，还是一上来就转图？</li>
+  <li>关键数字（金额、单号）有没有走 OCR 而不是靠眼睛？</li>
+  <li>音频走的是转写还是原生？确认过必要性吗？</li>
+  <li>图片里会不会带出验证码、聊天记录这类敏感内容？</li>
+</ul>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="Protocols.html">← 13 · 协议生态</a>
+    <a href="Cost.html">15 · 成本工程 →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t15" title="压缩">压缩</a> · <a href="Glossary.html#t35" title="压缩">压缩</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</div>
+</body>
+</html>

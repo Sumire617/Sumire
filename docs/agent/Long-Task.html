@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>长任务与状态恢复 · 工程篇 11</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · agent 是长事务，不是请求-响应</div>
+<p>一个跑了 40 步的任务，在第 31 步崩溃了。这时候你面对的不是「重试一次请求」，而是四个问题：</p>
+<table>
+  <tr><th>问题</th><th>为什么难</th></tr>
+  <tr><td>状态存在哪</td><td>messages 只是其中一部分，还有工具结果、文件改动、预算</td></tr>
+  <tr><td>从哪继续</td><td>不能简单截断 messages，中间状态不完整</td></tr>
+  <tr><td>副作用怎么办</td><td>那 12 封已经发出去的邮件不会自己撤回</td></tr>
+  <tr><td>怎么知道没重复</td><td>恢复时重跑第 31 步，会不会又发一封</td></tr>
+</table>
+<p>「可靠性」那页讲的是<b>单次调用失败</b>怎么重试；这一页讲<b>整条任务崩了</b>怎么续。</p>
+
+<div class="flow">
+  <span class="node">步骤 1…30</span><span class="arrow">→</span>
+  <span class="node hot">崩</span><span class="arrow">→</span>
+  <span class="node">恢复</span><span class="arrow">→</span>
+  <span class="node">步骤 31…40</span>
+</div>
+
+<div class="panel">
+  <h2>正文 <span class="tag">状态边界 · checkpoint · 重放 · 幂等键 · 取消</span></h2>
+
+<div class="subh">02 · 状态到底有哪些</div>
+<p>只存 messages 是不够的。完整的状态至少四层：</p>
+<table>
+  <tr><th>层</th><th>内容</th><th>能不能重建</th></tr>
+  <tr><td>对话</td><td>messages 数组（含工具调用与结果）</td><td>能，存下来就行</td></tr>
+  <tr><td>任务</td><td>待办清单、当前步骤、已完成项</td><td>能，但必须和 messages 对齐</td></tr>
+  <tr><td>外部</td><td>写过的文件、发过的请求、改过的数据库</td><td><b>不能</b>，只能靠记录</td></tr>
+  <tr><td>预算</td><td>已花 token、已用时间、剩余步数</td><td>能，但要累加而不是重置</td></tr>
+</table>
+<p>前两层是「重放得出来」的，第三层是<b>不可逆的既成事实</b>。恢复的难点全在第三层。</p>
+
+<div class="subh">03 · checkpoint：多久存一次</div>
+<p>存太勤，IO 比干活还贵；存太疏，一崩就白干一大截。经验做法：</p>
+<ul>
+  <li><b>每个工具调用成功之后存一次</b> —— 这是天然的边界，因为副作用就发生在这一步</li>
+  <li>纯模型推理步骤不用单独存，它们在 messages 里</li>
+  <li>存的是<b>追加日志</b>而不是快照 —— 快照会越存越慢，日志只追加</li>
+</ul>
+<p>「检查点」在「上下文压缩与记忆」页里是作为「压缩后还能续跑」出现的，那是同一个机制的另一个用途。</p>
+
+<div class="subh">04 · 恢复时 messages 怎么重建</div>
+<p>最容易犯的错：把 messages 截到最后一个完整轮次再继续。这会丢东西 ——</p>
+<table>
+  <tr><th>丢什么</th><th>后果</th></tr>
+  <tr><td>工具结果在中间被截断</td><td>模型看到「调了工具但没有结果」，会重新调一次</td></tr>
+  <tr><td>待办清单和 messages 不同步</td><td>它以为没做完的其实做完了，重复执行</td></tr>
+  <tr><td>压缩摘要丢失</td><td>上下文突然变短，模型失去前情</td></tr>
+</table>
+<p>正确做法：<b>恢复点必须是一个「工具调用 + 工具结果」都完整的边界</b>，并且同时把待办清单和预算一起还原。三者不对齐就别恢复，从头来更安全。</p>
+
+<div class="subh">05 · 副作用重放：这是真正的难点</div>
+<p>把动作按「重放安全性」分三类：</p>
+<table>
+  <tr><th>类型</th><th>例子</th><th>恢复策略</th></tr>
+  <tr><td>只读</td><td>读文件、查数据库、搜索</td><td>随便重放</td></tr>
+  <tr><td>幂等写</td><td>写文件（覆盖）、upsert、PUT</td><td>可以重放</td></tr>
+  <tr><td>非幂等写</td><td>发邮件、下单、扣款、POST 创建</td><td><b>绝不能盲重放</b></td></tr>
+</table>
+<p>第三类必须靠<b>幂等键</b>兜住：每个动作带一个由「任务 ID + 步骤号 + 动作摘要」算出来的 key，执行前先查去重表，执行后写进去重表。</p>
+<pre><code>key = sha256(task_id + step_no + tool_name + args_digest)
+if key in done_set:  return cached_result      # 已经做过，直接返回上次结果
+result = execute(tool, args)
+done_set.add(key, result)                       # 和副作用在同一个事务里落盘</code></pre>
+<p>关键在最后一行：<b>去重表的写入必须和副作用在同一个事务里</b>，否则「做了但没记上」和「记上了但没做」两种情况都会出现。</p>
+
+<div class="callout bad">
+  <span class="tag">最坏的情况</span>
+  非幂等动作执行成功、但记录没落盘 → 恢复时重放 → <b>同一封邮件发两遍</b>。
+  这类事故不会报错，只会让用户收到重复通知，或者让账户被扣两次钱。
+  所以宁可「记录了但不确定做没做」（恢复时问人），也不要「做了但没记录」。
+</div>
+
+<div class="subh">06 · 取消与超时怎么传播</div>
+<p>长任务必须能被叫停，而且停得干净：</p>
+<table>
+  <tr><th>要停的</th><th>怎么做</th></tr>
+  <tr><td>正在跑的模型请求</td><td>中断 HTTP 流，别等它吐完</td></tr>
+  <tr><td>正在跑的工具</td><td>杀子进程 / 发取消信号，注意清理临时文件</td></tr>
+  <tr><td>排队的子 agent</td><td>递归取消，父取消要传下去</td></tr>
+  <tr><td>已经写了一半的状态</td><td>标记成「已取消」，不要留半成品被后续误读</td></tr>
+</table>
+<p>「多 Agent 运行时」页讲过的失败传播是同一件事：<b>父取消了，子还在跑，账单继续涨。</b></p>
+
+<div class="subh">07 · 失败分类决定恢复策略</div>
+<p>不是所有崩溃都该恢复。先分类再决定：</p>
+<table>
+  <tr><th>失败类型</th><th>该做什么</th></tr>
+  <tr><td>瞬时（网络、限流、5xx）</td><td>原地重试，指数退避</td></tr>
+  <tr><td>进程崩溃 / 机器重启</td><td>从 checkpoint 恢复</td></tr>
+  <tr><td>工具持续报错</td><td>换路径或降级，别死磕</td></tr>
+  <tr><td>模型输出格式坏掉</td><td>重问一次，再坏就中止</td></tr>
+  <tr><td>越权 / 策略拒绝</td><td><b>不恢复</b>，直接报给人</td></tr>
+</table>
+<p>最后一行很重要：<b>把「被拒绝」当成「可以重试」是安全事故的开端。</b></p>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">做长任务前过一遍</span></h2>
+
+<ul>
+  <li>状态除了 messages，还存了待办清单、预算、副作用记录吗？</li>
+  <li>checkpoint 是追加日志还是快照？每个工具调用之后存一次吗？</li>
+  <li>恢复点是不是「工具调用 + 结果」都完整的边界？三份状态对得齐吗？</li>
+  <li>哪些工具是非幂等的？有没有幂等键和去重表？</li>
+  <li>去重表的写入和副作用在同一个事务里吗？</li>
+  <li>取消能不能传到子进程和子 agent？半成品状态有没有标记？</li>
+  <li>失败分类做了吗？「被拒绝」有没有被误当成可重试？</li>
+</ul>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="Evaluation.html">← 10 · 评测</a>
+    <a href="Computer-Use.html">12 · Computer Use →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t36" title="检查点">检查点</a> · <a href="Glossary.html#t34" title="幂等">幂等</a> · <a href="Glossary.html#t35" title="压缩">压缩</a> · <a href="Glossary.html#t40" title="trace / span">trace / span</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</div>
+</body>
+</html>
