@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>向量语义实验室 · qwen3-embedding-0.6b</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 64px;
+    background: #f5f6f8;
+    color: #1a1d23;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+
+  header { margin-bottom: 22px; }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.2px; }
+  .sub { font-size: 13px; color: #6b7280; margin: 0; }
+  .dot {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; padding: 3px 10px; border-radius: 99px;
+    background: #eef1f5; color: #6b7280; margin-top: 10px;
+  }
+  .dot i { width: 7px; height: 7px; border-radius: 50%; background: #c0c6cf; }
+  .dot.ok { background: #e8f6ee; color: #147a4a; }
+  .dot.ok i { background: #22a06b; }
+  .dot.bad { background: #fdeceb; color: #b42318; }
+  .dot.bad i { background: #e5484d; }
+
+  nav { display: flex; gap: 4px; margin-bottom: 16px; }
+  nav button {
+    border: 0; background: transparent; color: #6b7280;
+    font: inherit; font-size: 13px; padding: 7px 14px;
+    border-radius: 8px; cursor: pointer; transition: .15s;
+  }
+  nav button:hover { background: #ebedf1; color: #1a1d23; }
+  nav button.on { background: #fff; color: #1a1d23; box-shadow: 0 1px 3px rgba(16,24,40,.09); font-weight: 600; }
+
+  .panel { display: none; }
+  .panel.on { display: block; animation: fade .18s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+  .card {
+    background: #fff; border-radius: 12px; padding: 18px 20px;
+    box-shadow: 0 1px 3px rgba(16,24,40,.06), 0 1px 2px rgba(16,24,40,.04);
+  }
+  .card + .card { margin-top: 14px; }
+
+  .row { display: flex; gap: 10px; }
+  input[type=text], textarea {
+    flex: 1; width: 100%; font: inherit; font-size: 14px;
+    padding: 11px 14px; border: 1px solid #dfe3e9; border-radius: 9px;
+    background: #fff; color: inherit; outline: none; transition: .15s;
+  }
+  input[type=text]:focus, textarea:focus { border-color: #2f6fed; box-shadow: 0 0 0 3px rgba(47,111,237,.12); }
+  textarea { resize: vertical; min-height: 62px; line-height: 1.5; }
+
+  button.primary {
+    font: inherit; font-size: 14px; font-weight: 600;
+    padding: 11px 22px; border: 0; border-radius: 9px;
+    background: #2f6fed; color: #fff; cursor: pointer; transition: .15s;
+    white-space: nowrap;
+  }
+  button.primary:hover { background: #2059d4; }
+  button.primary:disabled { background: #b9c6e2; cursor: default; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+  .chip {
+    font-size: 12.5px; padding: 5px 11px; border-radius: 99px;
+    background: #f0f2f5; color: #4b5563; cursor: pointer; border: 0;
+    font-family: inherit; transition: .15s;
+  }
+  .chip:hover { background: #e4e8ee; color: #1a1d23; }
+
+  .result { padding: 11px 0; border-bottom: 1px solid #f0f2f5; }
+  .result:last-child { border-bottom: 0; }
+  .result .txt { font-size: 14px; margin-bottom: 7px; }
+  .result .bar { height: 6px; background: #eef1f5; border-radius: 99px; overflow: hidden; }
+  .result .bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg,#7aa5f5,#2f6fed); }
+  .result .num {
+    float: right; font-size: 12.5px; font-variant-numeric: tabular-nums;
+    color: #6b7280; font-weight: 600;
+  }
+  .result.top .txt { font-weight: 600; }
+  .result.top .bar span { background: linear-gradient(90deg,#5eead4,#0d9488); }
+
+  .heat { display: grid; gap: 2px; margin-top: 4px; }
+  .cell { aspect-ratio: 1; border-radius: 3px; cursor: default; transition: .1s; }
+  .cell:hover { outline: 2px solid #2f6fed; outline-offset: -1px; z-index: 2; }
+
+  .legend { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 12px; color: #6b7280; }
+  .legend .scale { height: 8px; width: 150px; border-radius: 99px;
+    background: linear-gradient(90deg,#f1f5f9,#c7d7f7,#7aa5f5,#2f6fed,#1e3a8a); }
+
+  ol.sents { margin: 14px 0 0; padding-left: 22px; font-size: 12.5px; color: #4b5563; line-height: 1.85; }
+  ol.sents li::marker { color: #9aa3b0; font-variant-numeric: tabular-nums; }
+
+  .hint { font-size: 12.5px; color: #6b7280; line-height: 1.7; margin: 0 0 14px; }
+
+  .big { font-size: 46px; font-weight: 700; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
+  .verdict { font-size: 13.5px; color: #4b5563; margin-top: 4px; }
+  .pairgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pairgrid label { font-size: 12px; color: #6b7280; display: block; margin-bottom: 6px; }
+
+  .empty { font-size: 13px; color: #9aa3b0; padding: 14px 0; }
+  #tip {
+    position: fixed; pointer-events: none; z-index: 99; max-width: 320px;
+    background: #1a1d23; color: #fff; font-size: 12px; line-height: 1.6;
+    padding: 8px 11px; border-radius: 8px; opacity: 0; transition: opacity .12s;
+  }
+  @media (max-width: 620px) { .pairgrid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>向量语义实验室</h1>
+    <p class="sub">qwen3-embedding-0.6b · 1024 维 · 本地 127.0.0.1:8081</p>
+    <span class="dot" id="status"><i></i><span id="statusText">检测服务…</span></span>
+  </header>
+
+  <nav>
+    <button data-tab="search" class="on">语义检索</button>
+    <button data-tab="matrix">相似度矩阵</button>
+    <button data-tab="pair">两两对比</button>
+  </nav>
+
+  <section class="panel on" id="panel-search">
+    <div class="card">
+      <div class="row">
+        <input type="text" id="q" placeholder="输入一句话，按语义找最接近的…">
+        <button class="primary" id="go">检索</button>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="card" id="results"><div class="empty">输入一句话试试。注意看：字面上完全不像的句子，也会被排到前面。</div></div>
+  </section>
+
+  <section class="panel" id="panel-matrix">
+    <div class="card">
+      <p class="hint">每一格是两句话的语义相似度，颜色越深越接近。四个话题的句子会自动聚成四个深色方块 —— 没人告诉它谁和谁是一类。</p>
+      <div class="heat" id="heat"></div>
+      <div class="legend"><span>无关</span><div class="scale"></div><span>同义</span></div>
+      <ol class="sents" id="sents"></ol>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-pair">
+    <div class="card">
+      <div class="pairgrid">
+        <div><label>句子 A</label><textarea id="ta">这个苹果很好吃</textarea></div>
+        <div><label>句子 B</label><textarea id="tb">苹果发布了新手机</textarea></div>
+      </div>
+      <div style="margin-top:14px;display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+        <button class="primary" id="cmp">计算相似度</button>
+        <div><div class="big" id="score">—</div><div class="verdict" id="verdict"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <p class="hint" style="margin:0">
+        参考刻度（这个模型的经验区间）：<b>0.75 以上</b>基本同义 · <b>0.60–0.75</b>同话题相关 · <b>0.50–0.60</b>弱相关 · <b>0.50 以下</b>基本无关。
+        注意「这个苹果很好吃」和「苹果发布了新手机」得分反而高于和「香蕉很甜」—— 0.6B 小模型分不清一词多义，这是它的真实短板。
+      </p>
+    </div>
+  </section>
+</div>
+<div id="tip"></div>
+
+<script>
+// 同源托管时用相对路径（无 CORS/CSP 问题）；直接双击 file:// 打开时回落到 8081
+const BASE = location.protocol === 'file:' ? 'http://127.0.0.1:8081' : '';
+const API = BASE + '/v1/embeddings';
+
+const CORPUS = [
+  '我的笔记本开机要等三分钟',
+  '电脑运行特别慢，打开个网页都卡',
+  '这台机器性能太差了',
+  '风扇一直响，摸着烫手',
+  '今天中午炒了个青椒肉丝',
+  '厨房里炖着排骨汤',
+  '晚上想吃火锅',
+  '盐放多了，有点咸',
+  '这段代码有个死循环',
+  '程序报错了，空指针异常',
+  '重构一下这个函数',
+  '接口返回 500，服务挂了',
+  '外面下雨了，记得带伞',
+  '今天气温只有五度',
+  '明天预报有暴雨',
+  '太阳好大，晒得睁不开眼'
+];
+
+const PRESETS = ['我的电脑好卡啊', '想吃点热的', '代码出 bug 了', '出门要不要带伞'];
+
+const cache = new Map();
+let corpusVecs = null;
+
+async function embed(texts) {
+  const need = texts.filter(t => !cache.has(t));
+  if (need.length) {
+    const r = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'embed', input: need })
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    j.data.forEach((d, i) => cache.set(need[i], d.embedding));
+  }
+  return texts.map(t => cache.get(t));
+}
+
+function cos(a, b) {
+  let d = 0, na = 0, nb = 0;
+  for (let i = 0; i < a.length; i++) { d += a[i]*b[i]; na += a[i]*a[i]; nb += b[i]*b[i]; }
+  return d / (Math.sqrt(na) * Math.sqrt(nb));
+}
+
+function scale(s) { return Math.max(0, Math.min(1, (s - 0.3) / 0.6)); }
+
+// ---- tabs ----
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === btn));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'panel-' + btn.dataset.tab));
+    if (btn.dataset.tab === 'matrix') buildMatrix();
+  };
+});
+
+// ---- status ----
+(async () => {
+  const el = document.getElementById('status');
+  try {
+    const r = await fetch(BASE + '/health');
+    const j = await r.json();
+    if (j.status === 'ok') { el.classList.add('ok'); document.getElementById('statusText').textContent = '服务在线'; }
+    else throw new Error();
+  } catch (e) {
+    el.classList.add('bad');
+    document.getElementById('statusText').textContent = '服务未启动 · 双击 G:\\AI\\llama.cpp\\start-embed.vbs';
+  }
+})();
+
+// ---- search ----
+const qEl = document.getElementById('q');
+const resEl = document.getElementById('results');
+
+PRESETS.forEach(p => {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = p;
+  b.onclick = () => { qEl.value = p; doSearch(); };
+  document.getElementById('chips').appendChild(b);
+});
+
+async function doSearch() {
+  const q = qEl.value.trim();
+  if (!q) return;
+  resEl.innerHTML = '<div class="empty">计算中…</div>';
+  try {
+    const [qv] = await embed([q]);
+    if (!corpusVecs) corpusVecs = await embed(CORPUS);
+    const rows = CORPUS.map((s, i) => ({ s, v: cos(qv, corpusVecs[i]) }))
+                       .sort((a, b) => b.v - a.v);
+    resEl.innerHTML = rows.map((r, i) => `
+      <div class="result ${i === 0 ? 'top' : ''}">
+        <div class="txt"><span class="num">${r.v.toFixed(3)}</span>${r.s}</div>
+        <div class="bar"><span style="width:${(scale(r.v)*100).toFixed(1)}%"></span></div>
+      </div>`).join('');
+  } catch (e) {
+    resEl.innerHTML = '<div class="empty">调用失败：' + e.message + '（检查 8081 端口服务）</div>';
+  }
+}
+document.getElementById('go').onclick = doSearch;
+qEl.addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+
+// ---- matrix ----
+let matrixBuilt = false;
+async function buildMatrix() {
+  if (matrixBuilt) return;
+  const heat = document.getElementById('heat');
+  heat.innerHTML = '<div class="empty">计算中…</div>';
+  try {
+    corpusVecs = await embed(CORPUS);
+    const n = CORPUS.length;
+    heat.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+    heat.innerHTML = '';
+    const tip = document.getElementById('tip');
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const s = cos(corpusVecs[i], corpusVecs[j]);
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        const t = scale(s);
+        // 冷色顺序色阶：浅灰蓝 -> 深蓝
+        const stops = [[241,245,249],[199,215,247],[122,165,245],[47,111,237],[30,58,138]];
+        const p = t * (stops.length - 1), k = Math.min(Math.floor(p), stops.length - 2), f = p - k;
+        const c = stops[k].map((v, m) => Math.round(v + (stops[k+1][m] - v) * f));
+        cell.style.background = `rgb(${c.join(',')})`;
+        cell.onmouseenter = ev => {
+          tip.textContent = `${CORPUS[i]}  ↔  ${CORPUS[j]}   ${s.toFixed(3)}`;
+          tip.style.opacity = 1;
+          const r = ev.target.getBoundingClientRect();
+          tip.style.left = Math.min(r.left, window.innerWidth - 340) + 'px';
+          tip.style.top = (r.top - 44) + 'px';
+        };
+        cell.onmouseleave = () => { tip.style.opacity = 0; };
+        heat.appendChild(cell);
+      }
+    }
+    document.getElementById('sents').innerHTML = CORPUS.map(s => `<li>${s}</li>`).join('');
+    matrixBuilt = true;
+  } catch (e) {
+    heat.innerHTML = '<div class="empty">调用失败：' + e.message + '</div>';
+  }
+}
+
+// ---- pair ----
+document.getElementById('cmp').onclick = async () => {
+  const a = document.getElementById('ta').value.trim();
+  const b = document.getElementById('tb').value.trim();
+  if (!a || !b) return;
+  const sc = document.getElementById('score');
+  const vd = document.getElementById('verdict');
+  sc.textContent = '…'; vd.textContent = '';
+  try {
+    const [va, vb] = await embed([a, b]);
+    const s = cos(va, vb);
+    sc.textContent = s.toFixed(3);
+    let txt, color;
+    if (s >= 0.75) { txt = '基本是同一个意思'; color = '#0d9488'; }
+    else if (s >= 0.60) { txt = '同一个话题，相关'; color = '#2f6fed'; }
+    else if (s >= 0.50) { txt = '只有一点关系'; color = '#b45309'; }
+    else { txt = '基本无关'; color = '#9aa3b0'; }
+    vd.textContent = txt;
+    vd.style.color = color;
+    sc.style.color = color;
+  } catch (e) {
+    sc.textContent = '—'; vd.textContent = '调用失败：' + e.message;
+  }
+};
+</script>
+</body>
+</html>
