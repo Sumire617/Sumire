@@ -17,6 +17,7 @@ window.BOOK = {
     { no:'E4', title:'Prompt 层级与结构化输出', file:'agent/Prompt-Structured.html', group:'ext', hub:{"kind":"eng","title":"Prompt 层级与结构化输出 —— 让人说的、模型说的、工具说的各归其位","lead":"Prompt 不是一段越长越好的字符串，而是有角色、优先级和数据边界的消息序列。结构化输出则把「希望模型这样答」变成可校验的契约。","sections":["01 · 消息角色与优先级","02 · 指令冲突怎么处理","03 · 结构化输出：三种常见形态","04 · 一个可校验的契约","05 · 流式输出与部分 JSON","06 · Prompt 设计的失败模式","07 · 检查表"],"kv":"格式约束是契约，不是安全边界"} },
     { no:'E5', title:'工具执行沙箱', file:'agent/Sandbox.html', group:'ext', hub:{"kind":"eng","title":"工具执行沙箱 —— 命令和代码到底在哪跑","lead":"权限页回答「这次调用该不该批」；沙箱回答「批了之后，它能在什么范围内乱来」。两者缺一不可：只审批不隔离，一次误批就是全盘；只隔离不审批，模型可以合法地做破坏性操作。","sections":["01 · 威胁模型","02 · 隔离阶梯","03 · 一次执行流水线","04 · 权限矩阵示例","05 · 容易漏掉的攻击面","06 · 并行工具调用","07 · 检查表"],"kv":"权限判断在宿主，隔离执行在沙箱"} },
     { no:'E6', title:'多 Agent 运行时', file:'agent/Multi-Agent.html', group:'ext', hub:{"kind":"eng","title":"多 Agent 运行时 —— 上下文隔离了，账单和失败没有","lead":"委派页讲的是「子 agent 是一段新对话」；这一页讲跑起来之后：谁管谁、怎么交任务、怎么取消、怎么防止十个子 agent 同时烧钱。","sections":["01 · 三种运行时拓扑","02 · Handoff 契约","03 · 共享什么，不共享什么","04 · 取消、超时与失败传播","05 · 并发、成本与失控扇出","06 · 追踪与汇总","07 · 检查表"],"kv":"上下文隔离了，账单和失败没有隔离"} },
+    { no:'E7', title:'RAG 与向量检索', file:'agent/RAG.html', group:'ext', hub:{"kind":"eng","title":"🔎 RAG 与向量检索 —— 把外部资料变成可检索的记忆","lead":"RAG 不是某个模型，是一条<b>检索 + 生成</b>的流水线，embedding 只是其中「把文字变成数字」的一环。这一页把整条链路拆开：切块、向量化、1024 次乘法、存在哪、什么时候该上向量库，以及<b>六个静默翻车</b>的地方。所有数字都来自本机 qwen3-embedding-0.6b 的实测。","sections":["01 · RAG 不是模型，是一条流水线","02 · 建索引：切块 → 向量化 → 存","03 · 一次查询：两次向量化，一次乘法","04 · 检索的数学：1024 次乘法，没有魔法","05 · 存在哪：一个文件就够","06 · 规模：什么时候才需要向量数据库","07 · 六个真正会翻车的地方","08 · 它和上下文窗口是什么关系","检查表"],"kv":"换模型不重建索引 —— 不报错，只静默变烂"} },
     { no:'▤', title:'术语表', file:'agent/Glossary.html', group:'ref', ancillary:true },
   ],
   mysql: {
@@ -186,7 +187,7 @@ window.BOOK.domains = [
     key:'agent', label:'AGENT', nav:'工程篇', title:'历史 × 工程', primary:true,
     home:'agent/index.html',
     readKey:'agent-book-read', stateKey:'agent-book-reading-state',
-    desc:'从「模型怎么表达要调工具」一路读到「多 Agent 运行时怎么不炸」。十篇机制 + 六篇工程 + 发展史与术语表。',
+    desc:'从「模型怎么表达要调工具」一路读到「多 Agent 运行时怎么不炸」。机制篇 + 工程篇 + 发展史与术语表。',
     chapters: window.BOOK.chapters.filter(function (c) { return !c.ancillary; }),
     extra:[{ label:'术语表', file:'agent/Glossary.html' }, { label:'工程篇目录', file:'agent/index.html' }]
   },

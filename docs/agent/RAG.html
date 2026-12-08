@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG 与向量检索 · 工程篇 07</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/doc.css">
+<link rel="stylesheet" href="../assets/site.css?v=20261207182219">
+<link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
+<script src="../assets/theme.js?v=20261207182219"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+</head>
+<body>
+<main>
+
+<div class="subh">01 · RAG 不是模型，是一条流水线</div>
+<p>最常见的误解是把 RAG 当成"某个模型"。它不是。RAG 是<b>检索 + 生成</b>两段拼起来的一条流程，embedding 只是这条流程里负责"把文字变成数字"的那一环。包含关系是：</p>
+
+<div class="flow">
+  <span class="node hot">embedding</span><span class="arrow">⊂</span>
+  <span class="node">检索系统</span><span class="arrow">⊂</span>
+  <span class="node">RAG</span><span class="arrow">⊂</span>
+  <span class="node">一个 AI 应用</span>
+</div>
+
+<p>换成图书馆更好懂：</p>
+<table>
+  <tr><th>图书馆里</th><th>对应</th><th>在本机是什么</th></tr>
+  <tr><td>管理员按主题给书包上索书号</td><td><b>embedding</b>（向量化）</td><td><code>127.0.0.1:8081</code></td></tr>
+  <tr><td>书架</td><td>向量库</td><td>一个 <code>kb.db</code></td></tr>
+  <tr><td>读者问「有没有讲明朝历史的」</td><td>查询</td><td>用户那句话</td></tr>
+  <tr><td>管理员去架上取几本最相关的</td><td>检索</td><td>余弦相似度排序</td></tr>
+  <tr><td>馆员翻着书给你讲</td><td><b>生成</b></td><td><code>127.0.0.1:11434</code></td></tr>
+</table>
+
+<p>索书号编得烂，后面全白搭；但图书馆能不能用，还取决于书架怎么摆、找书规则、馆员会不会讲。<b>换 embedding 模型往往是最不该先动的那颗螺丝。</b></p>
+
+<div class="panel">
+  <h2>正文 <span class="tag">两段流水线 · 检索数学 · 存储 · 规模 · 六个坑</span></h2>
+
+<div class="subh">02 · 建索引：切块 → 向量化 → 存</div>
+<p>索引是一次性的（之后只处理改动过的文件）。三步，没有第四步：</p>
+<pre><code>遍历目录 → 切块 → 批量 POST /v1/embeddings → 写进 SQLite
+             │
+             └─ 每块 ≤ 400 字，相邻重叠 80 字</code></pre>
+<p>重叠那一项容易被忽略，但它决定了一件事：<b>如果答案正好被切在两块中间，不重叠就永远搜不到。</b>80 字是中文的经验值，大约两句话。</p>
+<p>本机实测（qwen3-embedding-0.6b，纯 CPU）：</p>
+<table>
+  <tr><th>语料</th><th>块数</th><th>耗时</th></tr>
+  <tr><td>3 个 markdown 文件（15 KB）</td><td>35 块</td><td>4.1 s（含进程冷启动）</td></tr>
+  <tr><td>单批 16 条</td><td>—</td><td>268 ms</td></tr>
+  <tr><td>单句</td><td>—</td><td>≈ 15 ms</td></tr>
+</table>
+<p>折算约 <b>60 块/秒</b>。1 万块大约 3 分钟，10 万块半小时 —— 建索引慢是正常的，不是坏了。</p>
+
+<div class="subh">03 · 一次查询：两次向量化，一次乘法</div>
+<p>整条链路里，向量化只出现两次，而且<b>必须是同一个模型</b>：</p>
+<table>
+  <tr><th>阶段</th><th>输入</th><th>输出</th><th>数量</th></tr>
+  <tr><td>建索引</td><td>每个块</td><td>1024 维向量</td><td>N 个（成千上万）</td></tr>
+  <tr><td>查询</td><td>用户问题</td><td>1024 维向量</td><td>1 个</td></tr>
+</table>
+<p>然后是纯数学：拿这 1 个向量去和库里 N 个向量挨个比。比完取前 k 条，拼进 prompt 交给生成模型。</p>
+<p>一次请求的全部内容就这么点：</p>
+<pre><code>POST /v1/embeddings
+{"model":"embed","input":["退款政策：下单后 7 天内可无理由退货"]}
+
+→ {"data":[{"embedding":[-0.0652, 0.0604, -0.0087, ... 共 1024 个]}]}</code></pre>
+<p><b>一句话 = 4 KB 的数字。</b>（1024 × float32）一百万条文档就是 4 GB 的向量。</p>
+
+<div class="subh">04 · 检索的数学：1024 次乘法，没有魔法</div>
+<p>向量已经归一化成单位长度，所以<b>点积直接等于余弦相似度</b>：</p>
+<pre><code>score = a[0]*b[0] + a[1]*b[1] + ... + a[1023]*b[1023]</code></pre>
+<p>本机实测。三条客服文档，问「东西买错了能退吗」：</p>
+<table>
+  <tr><th>相似度</th><th>文档</th></tr>
+  <tr><td><b>0.6547</b></td><td>退款政策：下单后 7 天内可无理由退货</td></tr>
+  <tr><td>0.4623</td><td>发货说明：付款后 48 小时内发出，偏远地区顺延</td></tr>
+  <tr><td>0.4262</td><td>发票开具：支持电子发票，下单时填写抬头</td></tr>
+</table>
+<p>问题和第一条<b>没有一个共同的词</b>，但排第一。再看一组更极端的（12 句语料，问「我的电脑好卡啊」）：</p>
+<table>
+  <tr><th>相似度</th><th>句子</th><th>字面重合</th></tr>
+  <tr><td><b>0.77</b></td><td>电脑运行特别慢，打开个网页都卡</td><td>「卡」</td></tr>
+  <tr><td><b>0.61</b></td><td>我的笔记本开机要等三分钟</td><td>无</td></tr>
+  <tr><td><b>0.58</b></td><td>这台机器性能太差了</td><td>无</td></tr>
+  <tr><td>0.38</td><td>程序报错了，空指针异常</td><td>无</td></tr>
+</table>
+<p>0.58 到 0.38 是<b>断层</b>。检索质量好不好，看的就是这个断层清不清楚，而不是最高分有多高。</p>
+
+<div class="callout">
+  <span class="tag">别用绝对阈值</span>
+  这个模型里，<b>无关内容大概在 0.46 上下</b>（「明天要交报告」vs「股票今天涨了」= 0.4645），相关的大多在 0.60 以上。但换成别的模型，分布会整体平移 —— 阈值不能照抄别人的。
+</div>
+
+<div class="subh">05 · 存在哪：一个文件就够</div>
+<p>不是一堆 <code>.txt</code>，也不用装 MySQL。<b>SQLite 一个文件</b>：零安装、能存二进制、能带元数据。</p>
+<pre><code>kb.db
+ ├── files 表    路径 / 修改时间 / 大小 / 块数   ← 判断哪些文件改过
+ └── chunks 表   来源 / 第几块 / 原文 / 向量(4 KB BLOB)</code></pre>
+<p>为什么不存文本文件：一条向量是 1024 个浮点数，写成文本要一千多个数字，读回来还得解析。<code>BLOB</code> 字段配 <code>np.frombuffer</code> 一行就读回来了。</p>
+
+<div class="subh">06 · 规模：什么时候才需要向量数据库</div>
+<p>因为相似度就是一次矩阵乘法，<b>小规模下暴力遍历比任何索引都快</b> —— 省掉了索引维护和网络往返。</p>
+<table>
+  <tr><th>块数</th><th>向量内存</th><th>一次查询</th><th>该用什么</th></tr>
+  <tr><td>1 千</td><td>4 MB</td><td>&lt; 1 ms</td><td>numpy 一把梭</td></tr>
+  <tr><td>1 万</td><td>40 MB</td><td>≈ 2 ms</td><td>numpy 一把梭</td></tr>
+  <tr><td>10 万</td><td>400 MB</td><td>≈ 20 ms</td><td>还是够用</td></tr>
+  <tr><td>100 万</td><td>4 GB</td><td>≈ 200 ms</td><td>该上 HNSW 了</td></tr>
+</table>
+<p>个人知识库、项目文档、笔记检索，全在 1 万以内。<b>这时候引入向量数据库是给自己加运维。</b></p>
+
+<div class="subh">07 · 六个真正会翻车的地方</div>
+<table>
+  <tr><th>坑</th><th>表现</th><th>为什么会这样</th></tr>
+  <tr><td><b>换模型不重建索引</b></td><td>搜出来的东西莫名其妙，且<b>不报错</b></td><td>旧向量是旧模型算的，新问题在新模型的坐标系里 —— 两个空间根本不可比</td></tr>
+  <tr><td>切块切断答案</td><td>人明明记得文档里有，就是搜不到</td><td>关键句被切在两块中间，且没有重叠</td></tr>
+  <tr><td>阈值照抄</td><td>要么全召回噪声，要么一条都进不来</td><td>不同模型分数分布整体平移，0.7 在 A 是高分、在 B 是垃圾</td></tr>
+  <tr><td>维度不匹配</td><td>报错，或读出乱码</td><td>换了 768 维模型，程序还按 1024 去读</td></tr>
+  <tr><td>top-k 太小</td><td>答案就在第 6 条，你只取了 5</td><td>向量检索是<b>召回</b>，不是精确匹配；要给重排留余量</td></tr>
+  <tr><td>只做向量不做关键词</td><td>型号、单号、错误码永远搜不到</td><td>这类内容没有"语义"，只有字面。要混 BM25</td></tr>
+</table>
+
+<div class="callout bad">
+  <span class="tag">第一条最狠</span>
+  「换模型没重建索引」不会抛异常、不会写日志，只会让检索质量静默下降。<b>凡是换了 embedding 模型，就必须全量重算</b> —— 没有例外，也没有增量方案。
+</div>
+
+<p>还有一个模型本身的短板，得说清楚：小模型分不清一词多义。实测：</p>
+<table>
+  <tr><th>对比</th><th>相似度</th><th>判读</th></tr>
+  <tr><td>这个苹果很好吃 ↔ 香蕉很甜</td><td>0.6254</td><td>都是水果，应该高</td></tr>
+  <tr><td>这个苹果很好吃 ↔ 苹果发布了新手机</td><td><b>0.6738</b></td><td>被"苹果"字面带偏，<b>反而更高</b></td></tr>
+</table>
+<p>所以 0.6B 这类小模型适合<b>粗筛</b>（从几千条里捞出几十条候选），不适合<b>精判</b>。要精判就加一层 rerank，而不是换更大的 embedding。</p>
+
+<div class="subh">08 · 它和上下文窗口是什么关系</div>
+<p>RAG 的目的不是"让模型知道更多"，而是<b>让每一轮少发一点</b>。回顾上下文页：模型没有记忆，每轮都要把整个 messages 重发一遍。</p>
+<table>
+  <tr><th>做法</th><th>每轮固定成本</th><th>能覆盖的资料量</th></tr>
+  <tr><td>全塞进 system</td><td>10 万字 ≈ 7 万 tok</td><td>一本小册子</td></tr>
+  <tr><td>RAG 取 4 段</td><td>1600 字 ≈ 1200 tok</td><td>理论上无限</td></tr>
+</table>
+<p>差了近两个数量级。代价是：<b>检索段落在 messages 里，会打断前缀缓存</b> —— 每轮取到的片段不一样，缓存命中率就掉。这一点在上下文页讲过，RAG 是同一个账本上的另一笔支出。</p>
+
+<div class="callout">
+  <span class="tag">和记忆分层的区别</span>
+  「上下文压缩与记忆」解决的是<b>对话太长</b>；RAG 解决的是<b>知识太多</b>。前者处理的是自己说过的话，后者处理的是外部资料。两者都往上下文里塞东西，但来源、更新频率、可信度完全不同。
+</div>
+
+</div>
+
+<div class="panel">
+  <h2>检查表 <span class="tag">上线前过一遍</span></h2>
+
+<ul>
+  <li>索引和查询用的是<b>同一个</b> embedding 模型？换过模型的全量重建了？</li>
+  <li>切块大小和重叠量定了吗？答案会不会正好被切断？</li>
+  <li>相似度阈值是<b>在本库上量出来的</b>，还是从别处抄的？</li>
+  <li>top-k 取几条？有没有给 rerank 留余量？</li>
+  <li>型号、单号、错误码这类字面查询，有没有混 BM25？</li>
+  <li>检索结果为空时，生成模型是<b>说"没找到"</b>，还是硬编一个答案？</li>
+  <li>索引文件多大？超过 100 万块了吗（超过就该换存储）？</li>
+</ul>
+
+
+<footer>
+  <div class="prev-next">
+    <a href="Multi-Agent.html">← 06 · 多 Agent 运行时</a>
+    <a href="Glossary.html">术语表 →</a>
+  </div>
+</footer>
+
+</main>
+<div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t37" title="检索增强">检索增强</a> · <a href="Glossary.html#t15" title="压缩">压缩</a> · <a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t22" title="宿主">宿主</a> · <a href="Glossary.html#t41" title="评测">评测</a></div>
+<script src="../assets/book-data.js?v=20261207182219"></script>
+<script src="../assets/book-shell.js?v=20261207182219"></script>
+</div>
+</body>
+</html>

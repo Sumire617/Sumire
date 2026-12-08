@@ -45,7 +45,7 @@
   .intro .lead { color:var(--dim); font-size:12.5px; line-height:1.7; max-width:440px; }
   .intro .lead b { color:var(--fg); font-weight:600; }
 
-  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(64px,1fr)); gap:5px; }
   .stat { background:var(--panel2); border:1px solid var(--border); border-radius:6px; padding:5px 6px; }
   .stat b { display:block; font-family:var(--mono); font-size:14px; line-height:1.2; color:var(--accent); }
   .stat span { display:block; color:var(--faint); font-size:9.5px; line-height:1.35; margin-top:1px; }
@@ -166,16 +166,16 @@
 
   <aside class="intro">
     <div>
-      <p class="kicker">II · ENGINEERING · 16 DOCS</p>
+      <p class="kicker">II · ENGINEERING · <span data-stat="docs">—</span> DOCS</p>
       <h1>会动之后<br><span>怎么把它管住</span></h1>
-      <p class="lead">十页机制回答「它怎么动」；六页工程回答「怎么让它<b>长期、可靠、安全地动</b>」。左边是路径，中间选文档，右边看要点和目录。</p>
+      <p class="lead">机制篇回答「它怎么动」；工程篇回答「怎么让它<b>长期、可靠、安全地动</b>」。左边是路径，中间选文档，右边看要点和目录。</p>
     </div>
 
     <div class="stats">
-      <div class="stat"><b>10</b><span>机制</span></div>
-      <div class="stat"><b>6</b><span>工程</span></div>
-      <div class="stat"><b>16</b><span>文档</span></div>
-      <div class="stat"><b>45</b><span>术语</span></div>
+      <div class="stat"><b data-stat="mech">—</b><span>机制</span></div>
+      <div class="stat"><b data-stat="eng">—</b><span>工程</span></div>
+      <div class="stat"><b data-stat="docs">—</b><span>文档</span></div>
+      <div class="stat" data-stat-gloss><b data-stat="gloss">—</b><span>术语</span></div>
     </div>
 
     <div class="path-title"><span>四段路径</span><span>READING PATH</span></div>
@@ -197,14 +197,14 @@
       </a>
       <a class="path-row d" href="Context-Memory.html">
         <span class="tag">D</span>
-        <span class="pb"><b>长期可靠地跑</b><small>记忆 · MCP · 可靠性 · 沙箱 · 多 Agent</small></span>
+        <span class="pb"><b>长期可靠地跑</b><small>记忆 · MCP · 可靠性 · 沙箱 · 多 Agent · RAG</small></span>
         <span class="go">→</span>
       </a>
     </div>
 
     <div class="jump">
       <a href="History.html">发展史</a>
-      <a href="Glossary.html">术语表 45</a>
+      <a href="Glossary.html">术语表</a>
       <a href="../index.html">总览</a>
       <a href="../projects/index.html">项目</a>
     </div>
@@ -214,12 +214,12 @@
     <div class="doc-top">
       <div class="filters">
         <button class="filter on" data-kind="all" onclick="setKind('all')">全部</button>
-        <button class="filter" data-kind="mech" onclick="setKind('mech')">机制 10</button>
-        <button class="filter" data-kind="eng" onclick="setKind('eng')">工程 6</button>
+        <button class="filter" data-kind="mech" onclick="setKind('mech')">机制 <span data-stat="mech"></span></button>
+        <button class="filter" data-kind="eng" onclick="setKind('eng')">工程 <span data-stat="eng"></span></button>
       </div>
       <div class="search-row">
         <input id="q" placeholder="搜：缓存 / 沙箱 / MCP …" oninput="applyFilter()">
-        <span id="count">16 / 16</span>
+        <span id="count"></span>
       </div>
     </div>
     <div class="doc-list" id="docList"></div>
@@ -229,7 +229,7 @@
     <div class="detail-scroll" id="detail"></div>
     <div class="detail-foot">
       <button class="foot-btn" id="prevBtn" type="button" onclick="step(-1)">← 上一篇</button>
-      <span class="foot-pos" id="pos">1 / 16</span>
+      <span class="foot-pos" id="pos"></span>
       <button class="foot-btn" id="nextBtn" type="button" onclick="step(1)">下一篇 →</button>
       <a class="foot-btn foot-read" id="readBtn" href="Agent-Loop.html">阅读全文 →</a>
     </div>
@@ -361,6 +361,43 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
   if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
 });
+</script>
+
+<script>
+/* 所有计数都从 book-data.js 现算，页面里不再写死任何数字。
+   加一章只需要改 book-data.js，这里自动跟上。 */
+(function () {
+  var CH = (window.BOOK && window.BOOK.chapters) || [];
+  var hubs = CH.filter(function (c) { return c.hub; });
+
+  function count(kind) {
+    return hubs.filter(function (c) { return c.hub.kind === kind; }).length;
+  }
+  function put(key, val) {
+    var nodes = document.querySelectorAll('[data-stat="' + key + '"]');
+    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = val;
+  }
+
+  put('mech', count('mech'));
+  put('eng', count('eng'));
+  put('docs', hubs.length);
+
+  /* 术语数只能从 Glossary.html 里数出来。
+     读不到就整格移除 —— 宁可不显示，也不显示一个会过期的数字。 */
+  var drop = function () {
+    var cells = document.querySelectorAll('[data-stat-gloss]');
+    for (var i = 0; i < cells.length; i++) cells[i].remove();
+  };
+  try {
+    fetch('Glossary.html', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (html) {
+        var n = (html.match(/id="t\d+"/g) || []).length;
+        if (n > 0) put('gloss', n); else drop();
+      })
+      .catch(drop);
+  } catch (e) { drop(); }
+})();
 </script>
 </body>
 </html>
