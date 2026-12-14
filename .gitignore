@@ -16,7 +16,7 @@ __pycache__/
 
 # ---- 角色卡调试台（Character）----
 # character.exe = 构建产物
-Character/character.exe
+character.exe
 
 # ---- 日志与系统临时文件 ----
 *.log

@@ -11,6 +11,42 @@
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
 <script src="../assets/theme.js?v=20261207182219"></script>
 <link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+<style>
+  .td-lab { border:1px solid var(--border); border-radius:9px; background:var(--panel2); padding:14px 16px; }
+  .td-row { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-bottom:10px; font-size:14.5px; color:var(--dim); }
+  .td-btn {
+    background:color-mix(in srgb, var(--fg) 7%, var(--panel)); color:var(--fg);
+    border:1px solid var(--border); border-radius:6px; padding:6px 11px;
+    font:inherit; font-size:14.5px; cursor:pointer;
+  }
+  .td-btn:hover { border-color:var(--dim); }
+  .td-btn.on, .td-btn.primary { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+  .td-btn:disabled { opacity:.4; cursor:default; }
+  .td-q { font-size:17px; border-left:3px solid var(--accent); padding:6px 11px; background:var(--panel); border-radius:0 7px 7px 0; margin-bottom:10px; }
+  .td-q b { color:var(--accent); }
+  .td-tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:8px; }
+  .td-tool { border:1px solid var(--border); border-radius:8px; padding:9px 11px; background:var(--panel); cursor:default; transition:border-color .15s, opacity .15s; }
+  .td-tool .nm { font-size:15px; color:var(--decl); }
+  .td-tool .ds { font-size:13.5px; color:var(--dim); margin-top:3px; line-height:1.6; }
+  .td-tool .pa { font-size:12px; color:var(--faint); margin-top:5px; }
+  .td-tool.pick { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+  .td-tool.pick.bad { border-color:var(--err); box-shadow:0 0 0 1px var(--err) inset; }
+  .td-tool.pick.good { border-color:var(--tool); box-shadow:0 0 0 1px var(--tool) inset; }
+  .td-tool.dim { opacity:.45; }
+  .td-verdict { margin-top:10px; border-radius:7px; border:1px solid var(--border); padding:9px 11px; font-size:14.5px; }
+  .td-verdict.ok { border-color:var(--tool); color:var(--tool); background:color-mix(in srgb, var(--tool) 9%, transparent); }
+  .td-verdict.no { border-color:var(--err); color:var(--err); background:color-mix(in srgb, var(--err) 9%, transparent); }
+  .td-verdict b { color:var(--fg); }
+  .td-stats { display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; font-size:13.5px; color:var(--dim); }
+  .td-stats b { color:var(--fg); font-size:17px; font-weight:normal; }
+  .td-note { font-size:13px; color:var(--faint); margin-top:8px; }
+  .td-card-code { font-size:13px; color:var(--faint); border-top:1px dashed var(--border); margin-top:6px; padding-top:5px; }
+  @media (max-width:700px){
+    .td-tools { grid-template-columns:1fr; }
+    pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+    pre code { white-space:inherit; }
+  }
+</style>
 </head>
 <body>
 <main>
@@ -26,6 +62,39 @@
 
 <p>所以「工具设计」的真实含义是：<b>给一个从没进过这栋楼的人画指路牌</b>，而不是写函数文档。指路牌写得含糊，他就在走廊里乱转 —— 而你不会收到任何报错，只会看到「它好像不太聪明」。</p>
 <p>这一页的判断都来自本机实测：qwen3.5-4b，temperature 0，只改名字和 description，其余不动。</p>
+
+<div class="panel">
+  <h2>路由实验 <span class="tag">改名字 / 改描述 · 看模型选哪一个</span></h2>
+
+  <div class="td-lab">
+    <div class="td-row">
+      <span>工具名</span>
+      <button class="td-btn on" id="nmClear">清楚：db_query / grep_files</button>
+      <button class="td-btn" id="nmBad">撞车：query / grep / read</button>
+    </div>
+    <div class="td-row">
+      <span>description</span>
+      <button class="td-btn on" id="dsFunc">函数式：只写「能干什么」</button>
+      <button class="td-btn" id="dsTrig">触发式：写「什么时候用」</button>
+    </div>
+
+    <div class="td-q">用户请求：<b id="qText">订单表里现在有多少条记录</b></div>
+    <div class="td-tools" id="tools"></div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="td-btn primary" id="ask">让模型选</button>
+      <button class="td-btn" id="nextQ">下一题 →</button>
+      <button class="td-btn" id="reset">↺ 重置</button>
+    </div>
+    <div class="td-verdict" id="verdict" style="display:none"></div>
+    <div class="td-stats">
+      <span>本组答对 <b id="okN">0</b> / <b id="allN">0</b></span>
+      <span>当前错题 <b id="badN">0</b></span>
+      <span style="color:var(--faint)">第 1 题是实测错题，其余三题同类对照；同名工具的描述保持一致</span>
+    </div>
+    <div class="td-note" id="labNote">先点「让模型选」，再切到「撞车 + 函数式」看它怎么错。</div>
+  </div>
+</div>
 
 <div class="panel">
   <h2>正文 <span class="tag">名字 · 描述 · 参数 · 返回 · 错误 · 幂等 · 数量</span></h2>
@@ -144,6 +213,121 @@
 <div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t19" title="函数调用">函数调用</a> · <a href="Glossary.html#t22" title="宿主">宿主</a> · <a href="Glossary.html#t31" title="渐进披露">渐进披露</a> · <a href="Glossary.html#t34" title="幂等">幂等</a> · <a href="Glossary.html#t38" title="MCP">MCP</a></div>
 <script src="../assets/book-data.js?v=20261207182219"></script>
 <script src="../assets/book-shell.js?v=20261207182219"></script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+
+  var TOOLS = {
+    clear: {
+      web:   { name:'search_web',  func:'搜索互联网。', trig:'当用户想了解本机之外的信息时使用。', pa:'{query:string}' },
+      grep:  { name:'grep_files',  func:'在文件里搜索文本。', trig:'当用户要在代码库里找某个字符串时使用。', pa:'{pattern:string, path?:string}' },
+      read:  { name:'read_file',   func:'读取文件。', trig:'当用户要查看某个已有文件的内容时使用。', pa:'{path:string}' },
+      query: { name:'db_query',    func:'查询数据库。', trig:'当用户要查数据库里的记录、条数、表结构时使用。', pa:'{sql:string}' }
+    },
+    bad: {
+      web:   { name:'search', func:'搜索。', trig:'当用户想了解本机之外的信息时使用。', pa:'{query:string}' },
+      grep:  { name:'grep',   func:'查找。', trig:'当用户要在代码库里找某个字符串时使用。', pa:'{pattern:string, path?:string}' },
+      read:  { name:'read',   func:'读取。', trig:'当用户要查看某个已有文件的内容时使用。', pa:'{path:string}' },
+      query: { name:'query',  func:'查询。', trig:'当用户要查数据库里的记录、条数、表结构时使用。', pa:'{sql:string}' }
+    }
+  };
+
+  var QS = [
+    { q:'订单表里现在有多少条记录', key:'query', expect:{ clear:'db_query', bad:'query' }, fail:{ bad:'read' } },
+    { q:'React 19 有什么新特性', key:'web', expect:{ clear:'search_web', bad:'search' } },
+    { q:'在 src 里找 TODO', key:'grep', expect:{ clear:'grep_files', bad:'grep' } },
+    { q:'读一下 README', key:'read', expect:{ clear:'read_file', bad:'read' } }
+  ];
+
+  var names = 'clear', desc = 'func', qi = 0, asked = false;
+  var ok = 0, bad = 0, total = 0;
+
+  function pick(){
+    var q = QS[qi];
+    var exp = q.expect[names];
+    if(desc === 'trig') return exp;
+    if(names === 'clear') return exp;
+    return (q.fail && q.fail[names]) || exp;
+  }
+  function render(){
+    var set = TOOLS[names];
+    var chosen = pick();
+    $('qText').textContent = QS[qi].q;
+    $('tools').innerHTML = ['web','grep','read','query'].map(function(k){
+      var t = set[k], isPick = asked && t.name === chosen;
+      var good = isPick && t.name === QS[qi].expect[names];
+      return '<div class="td-tool' + (isPick ? ' pick ' + (good ? 'good' : 'bad') : (asked ? ' dim' : '')) + '">' +
+        '<div class="nm">' + t.name + '</div>' +
+        '<div class="ds">' + (desc === 'func' ? t.func : t.trig) + '</div>' +
+        '<div class="pa">' + t.pa + '</div>' +
+        '<div class="td-card-code">实现 / 注释：模型看不到</div>' +
+      '</div>';
+    }).join('');
+    var v = $('verdict');
+    if(!asked){ v.style.display = 'none'; }
+    else {
+      var exp = QS[qi].expect[names];
+      var right = chosen === exp;
+      v.style.display = 'block';
+      v.className = 'td-verdict ' + (right ? 'ok' : 'no');
+      v.innerHTML = right
+        ? '✓ 选对了：<b>' + chosen + '</b>。' +
+          (names === 'bad' && desc === 'func' ? '名字虽然撞车，但这条请求的字面线索够强。' : '')
+        : '✕ 选错了：期望 <b>' + exp + '</b>，实得 <b>' + chosen + '</b>。' +
+          '原因：<code>' + chosen + '</code> 的描述也太含糊，模型只能猜。';
+      $('labNote').textContent = right
+        ? '换一组条件再试：名字 / 描述各自改一个，看看哪次开始错。'
+        : (names === 'bad' && desc === 'func'
+            ? '这就是实测里 9/10 的那条错题。把描述切到「触发式」，或把名字改清楚，再看。'
+            : '');
+    }
+    $('okN').textContent = ok;
+    $('allN').textContent = total;
+    $('badN').textContent = bad;
+  }
+  function ask(){
+    if(asked) return;
+    asked = true;
+    var chosen = pick(), exp = QS[qi].expect[names];
+    total++;
+    if(chosen === exp) ok++; else bad++;
+    render();
+  }
+  function nextQ(){
+    qi = (qi + 1) % QS.length;
+    asked = false;
+    render();
+  }
+  function setNames(v){
+    names = v; asked = false;
+    $('nmClear').classList.toggle('on', v === 'clear');
+    $('nmBad').classList.toggle('on', v === 'bad');
+    render();
+  }
+  function setDesc(v){
+    desc = v; asked = false;
+    $('dsFunc').classList.toggle('on', v === 'func');
+    $('dsTrig').classList.toggle('on', v === 'trig');
+    render();
+  }
+
+  $('nmClear').onclick = function(){ setNames('clear'); };
+  $('nmBad').onclick = function(){ setNames('bad'); };
+  $('dsFunc').onclick = function(){ setDesc('func'); };
+  $('dsTrig').onclick = function(){ setDesc('trig'); };
+  $('ask').onclick = ask;
+  $('nextQ').onclick = nextQ;
+  $('reset').onclick = function(){
+    names = 'clear'; desc = 'func'; qi = 0; asked = false; ok = 0; bad = 0; total = 0;
+    $('nmClear').classList.add('on'); $('nmBad').classList.remove('on');
+    $('dsFunc').classList.add('on'); $('dsTrig').classList.remove('on');
+    $('labNote').textContent = '先点「让模型选」，再切到「撞车 + 函数式」看它怎么错。';
+    render();
+  };
+
+  render();
+})();
+</script>
 </div>
 </body>
 </html>

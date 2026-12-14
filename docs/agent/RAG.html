@@ -11,6 +11,54 @@
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
 <script src="../assets/theme.js?v=20261207182219"></script>
 <link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+<style>
+  .rg-lab { border:1px solid var(--border); border-radius:9px; background:var(--panel2); padding:14px 16px; }
+  .rg-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .rg-btn {
+    background:color-mix(in srgb, var(--fg) 7%, var(--panel)); color:var(--fg);
+    border:1px solid var(--border); border-radius:6px; padding:6px 11px;
+    font:inherit; font-size:14.5px; cursor:pointer;
+  }
+  .rg-btn:hover { border-color:var(--dim); }
+  .rg-btn.on, .rg-btn.primary { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+  .rg-btn:disabled { opacity:.4; cursor:default; }
+  .rg-ctl { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; font-size:14.5px; color:var(--dim); margin-bottom:12px; }
+  .rg-ctl input[type=range] { accent-color:var(--accent); width:120px; vertical-align:middle; }
+  .rg-stage { display:grid; grid-template-columns:minmax(0,1fr) 230px; gap:14px; }
+  .rg-main { min-height:190px; border:1px solid var(--border); border-radius:8px; padding:12px 14px; background:var(--panel); }
+  .rg-side { display:flex; flex-direction:column; gap:8px; }
+  .rg-gauge { border:1px solid var(--border); border-radius:8px; padding:8px 10px; background:var(--panel); }
+  .rg-gauge span { display:block; color:var(--dim); font-size:12.5px; }
+  .rg-gauge b { font-size:20px; font-weight:normal; color:var(--fg); font-variant-numeric:tabular-nums; }
+  .rg-gauge b em { font-style:normal; font-size:12.5px; color:var(--dim); }
+  .rg-q { font-size:17px; margin-bottom:10px; }
+  .rg-q b { color:var(--accent); }
+  .rg-code { font-size:13px; line-height:1.65; color:var(--dim); white-space:pre-wrap; word-break:break-word; }
+  .rg-code .k { color:var(--decl); }
+  .rg-code .v { color:var(--accent); }
+  .rg-rank { display:flex; flex-direction:column; gap:8px; margin-top:6px; }
+  .rg-hit { display:grid; grid-template-columns:minmax(0,1fr) 58px; gap:4px 10px; align-items:center; }
+  .rg-hit .txt { font-size:14.5px; }
+  .rg-hit .txt small { display:block; color:var(--dim); font-size:12.5px; }
+  .rg-hit .num { text-align:right; font-variant-numeric:tabular-nums; color:var(--dim); font-size:14px; }
+  .rg-hit .track { grid-column:1/-1; height:8px; border-radius:4px; background:var(--panel2); border:1px solid var(--border); overflow:hidden; }
+  .rg-hit .track i { display:block; height:100%; background:var(--user); width:0; transition:width .35s; }
+  .rg-hit.first .track i { background:var(--tool); }
+  .rg-hit.dim { opacity:.45; }
+  .rg-alert { margin-top:10px; border-left:3px solid var(--err); padding:7px 10px; color:var(--err); font-size:14px; background:color-mix(in srgb, var(--err) 8%, transparent); }
+  .rg-ok { border-left-color:var(--tool); color:var(--tool); background:color-mix(in srgb, var(--tool) 8%, transparent); }
+  .rg-step { font-size:13px; color:var(--faint); margin-top:8px; }
+  .rg-chunks { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+  .rg-chunk { border:1px solid var(--border); border-radius:7px; padding:8px 10px; background:var(--panel); font-size:14px; line-height:1.7; }
+  .rg-chunk .no { color:var(--dim); font-size:12.5px; margin-right:6px; }
+  .rg-chunk mark { background:color-mix(in srgb, var(--accent) 26%, transparent); color:var(--fg); border-radius:3px; padding:0 2px; }
+  .rg-chunk.bad mark { background:color-mix(in srgb, var(--err) 25%, transparent); color:var(--err); }
+  .rg-scale { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px; }
+  .rg-scale div { border:1px solid var(--border); border-radius:8px; padding:8px 10px; background:var(--panel2); }
+  .rg-scale span { display:block; color:var(--dim); font-size:12.5px; }
+  .rg-scale b { font-size:18px; font-weight:normal; }
+  @media (max-width:820px){ .rg-stage { grid-template-columns:1fr; } .rg-side { flex-direction:row; flex-wrap:wrap; } .rg-gauge { flex:1 1 30%; } .rg-scale { grid-template-columns:repeat(2,1fr); } }
+</style>
 </head>
 <body>
 <main>
@@ -38,6 +86,36 @@
 <p>索书号编得烂，后面全白搭；但图书馆能不能用，还取决于书架怎么摆、找书规则、馆员会不会讲。<b>换 embedding 模型往往是最不该先动的那颗螺丝。</b></p>
 
 <div class="panel">
+  <h2>检索现场 <span class="tag">选一个问题 · 单步走完整条链</span></h2>
+
+  <div class="rg-lab">
+    <div class="rg-tabs" id="qTabs"></div>
+    <div class="rg-ctl">
+      <label>top-k <input id="topk" type="range" min="1" max="4" value="3"> <b id="kOut">3</b></label>
+      <span style="color:var(--faint)">|</span>
+      <button class="rg-btn primary" id="run">▶ 自动检索</button>
+      <button class="rg-btn" id="step">⏭ 单步</button>
+      <button class="rg-btn" id="reset">↺ 重置</button>
+      <span id="stepNo" class="rg-step">第 0 / 4 步</span>
+    </div>
+
+    <div class="rg-stage">
+      <div class="rg-main" id="stage"></div>
+      <div class="rg-side">
+        <div class="rg-gauge"><span>库里向量数</span><b id="gN">3</b></div>
+        <div class="rg-gauge"><span>一次查询乘法</span><b id="gMul">3,072</b></div>
+        <div class="rg-gauge"><span>检索耗时</span><b id="gMs">&lt;1 <em>ms</em></b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top:14px">
+    <span class="tag">看断层，不看最高分</span>
+    0.65 → 0.46 → 0.43 这种断层，比「最高分 0.65」更能说明检索是否可靠。
+  </div>
+</div>
+
+<div class="panel">
   <h2>正文 <span class="tag">两段流水线 · 检索数学 · 存储 · 规模 · 六个坑</span></h2>
 
 <div class="subh">02 · 建索引：切块 → 向量化 → 存</div>
@@ -46,6 +124,18 @@
              │
              └─ 每块 ≤ 400 字，相邻重叠 80 字</code></pre>
 <p>重叠那一项容易被忽略，但它决定了一件事：<b>如果答案正好被切在两块中间，不重叠就永远搜不到。</b>80 字是中文的经验值，大约两句话。</p>
+
+<div class="rg-lab" style="margin:14px 0">
+  <div class="rg-ctl" style="margin-bottom:6px">
+    <b style="color:var(--fg)">切块演示</b>
+    <button class="rg-btn on" id="ov0">重叠 0 字</button>
+    <button class="rg-btn" id="ov80">重叠 80 字</button>
+  </div>
+  <p style="font-size:14px;color:var(--dim);margin:4px 0 0">要检索的答案：<code>7 天内可无理由退货</code>。看它有没有被切在缝里。</p>
+  <div class="rg-chunks" id="chunks"></div>
+  <div class="rg-step" id="chunkNote"></div>
+</div>
+
 <p>本机实测（qwen3-embedding-0.6b，纯 CPU）：</p>
 <table>
   <tr><th>语料</th><th>块数</th><th>耗时</th></tr>
@@ -104,6 +194,21 @@
 
 <div class="subh">06 · 规模：什么时候才需要向量数据库</div>
 <p>因为相似度就是一次矩阵乘法，<b>小规模下暴力遍历比任何索引都快</b> —— 省掉了索引维护和网络往返。</p>
+<div class="rg-lab" style="margin:14px 0">
+  <div class="rg-tabs" id="scaleTabs">
+    <button class="rg-btn on" data-n="1000">1 千块</button>
+    <button class="rg-btn" data-n="10000">1 万块</button>
+    <button class="rg-btn" data-n="100000">10 万块</button>
+    <button class="rg-btn" data-n="1000000">100 万块</button>
+  </div>
+  <div class="rg-scale">
+    <div><span>向量内存</span><b id="sMem">4 MB</b></div>
+    <div><span>一次查询</span><b id="sMs">&lt; 1 ms</b></div>
+    <div><span>该用什么</span><b id="sHow" style="font-size:15px">numpy 一把梭</b></div>
+    <div><span>4 KB × 块数</span><b id="sBytes">4 MB</b></div>
+  </div>
+  <p class="rg-step" id="scaleNote">个人知识库、项目文档、笔记检索，大多在 1 万以内。</p>
+</div>
 <table>
   <tr><th>块数</th><th>向量内存</th><th>一次查询</th><th>该用什么</th></tr>
   <tr><td>1 千</td><td>4 MB</td><td>&lt; 1 ms</td><td>numpy 一把梭</td></tr>
@@ -178,6 +283,172 @@
 <div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t37" title="检索增强">检索增强</a> · <a href="Glossary.html#t15" title="压缩">压缩</a> · <a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t22" title="宿主">宿主</a> · <a href="Glossary.html#t41" title="评测">评测</a></div>
 <script src="../assets/book-data.js?v=20261207182219"></script>
 <script src="../assets/book-shell.js?v=20261207182219"></script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var DATA = {
+    refund: {
+      label: '退款', q: '东西买错了能退吗', n: 3, ms: '<1', dims: 1024,
+      docs: [
+        { s: 0.6547, t: '退款政策：下单后 7 天内可无理由退货', src: 'refund.md' },
+        { s: 0.4623, t: '发货说明：付款后 48 小时内发出，偏远地区顺延', src: 'shipping.md' },
+        { s: 0.4262, t: '发票开具：支持电子发票，下单时填写抬头', src: 'invoice.md' }
+      ],
+      note: '问题里没有「退款」两个字，却排第一 —— 语义检索在起作用。'
+    },
+    slow: {
+      label: '电脑卡', q: '我的电脑好卡啊', n: 12, ms: '2', dims: 1024,
+      docs: [
+        { s: 0.77, t: '电脑运行特别慢，打开个网页都卡', src: 's01' },
+        { s: 0.61, t: '我的笔记本开机要等三分钟', src: 's02' },
+        { s: 0.58, t: '这台机器性能太差了', src: 's03' },
+        { s: 0.38, t: '程序报错了，空指针异常', src: 's04' }
+      ],
+      note: '0.58 到 0.38 之间是断层；前三条相关，第四条无关。'
+    },
+    apple: {
+      label: '苹果歧义', q: '这个苹果很好吃', n: 2, ms: '<1', dims: 1024,
+      docs: [
+        { s: 0.6738, t: '苹果发布了新手机', src: 'news.md' },
+        { s: 0.6254, t: '香蕉很甜', src: 'fruit.md' }
+      ],
+      note: '「苹果手机」反而比「香蕉」更像「苹果好吃」—— 小模型被字面带偏。'
+    }
+  };
+  var cur = 'refund', step = 0, timer = null;
+
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function fmt(n){ return n.toLocaleString('en-US'); }
+  function docRows(d, k, reveal){
+    return d.docs.map(function(x, i){
+      var shown = reveal && i < k;
+      var pct = Math.max(2, x.s * 100);
+      return '<div class="rg-hit' + (i === 0 ? ' first' : '') + (reveal && !shown ? ' dim' : '') + '">' +
+        '<div class="txt">' + esc(x.t) + '<small>' + esc(x.src) + '</small></div>' +
+        '<div class="num">' + (reveal ? x.s.toFixed(4) : '—') + '</div>' +
+        '<div class="track"><i style="width:' + (reveal ? pct : 0) + '%"></i></div>' +
+      '</div>';
+    }).join('');
+  }
+  function draw(){
+    var d = DATA[cur], k = +$('topk').value;
+    $('kOut').textContent = k;
+    $('gN').textContent = fmt(d.n);
+    $('gMul').textContent = fmt(d.n * d.dims);
+    $('gMs').innerHTML = d.ms + ' <em>ms</em>';
+    $('stepNo').textContent = '第 ' + step + ' / 4 步';
+    var s = '';
+    if(step === 0){
+      s = '<div class="rg-q">用户问题：<b>' + esc(d.q) + '</b></div>' +
+        '<div class="rg-code"><span class="k">模型调用</span> 还没有发生。\n' +
+        '先看两件事：库里有多少块（<span class="v">' + fmt(d.n) + '</span>），以及你打算取几条（<span class="v">k=' + k + '</span>）。</div>' +
+        '<div class="rg-step">下一步：把问题送进 embedding 模型。</div>';
+    } else if(step === 1){
+      s = '<div class="rg-q">① 查询向量化</div>' +
+        '<div class="rg-code">POST /v1/embeddings\n{"model":"embed","input":["' + esc(d.q) + '"]}\n\n' +
+        '← [-0.0652, 0.0604, -0.0087, 0.0331, 0.0912, -0.0148, 0.0077, 0.0524, …]\n' +
+        '   <span class="k">共 ' + d.dims + ' 维 · 4 KB</span></div>' +
+        '<div class="rg-step">只算这一次。查询侧永远只有 1 个向量。</div>';
+    } else if(step === 2){
+      s = '<div class="rg-q">② 和库里每个向量比一次</div>' +
+        '<div class="rg-code">for chunk in db:\n    score = dot(query_vec, chunk.vec)   <span class="k">// ' + d.dims + ' 次乘加</span>\n\n' +
+        '比了 <span class="v">' + fmt(d.n) + '</span> 个向量 · 共 <span class="v">' + fmt(d.n * d.dims) + '</span> 次乘加 · ' + d.ms + ' ms</div>' +
+        '<div class="rg-step">没有索引、没有倒排，就是一次矩阵乘法。</div>';
+    } else if(step === 3){
+      s = '<div class="rg-q">③ 排序，取前 ' + k + ' 条</div>' +
+        '<div class="rg-rank">' + docRows(d, k, true) + '</div>' +
+        (k < Math.min(3, d.docs.length)
+          ? '<div class="rg-alert">k=' + k + ' 只取到第 ' + k + ' 条；后面还有分数接近的候选。向量检索是召回，给 rerank 留点余量。</div>'
+          : '<div class="rg-alert rg-ok">取到的前 ' + k + ' 条覆盖了断层以上的候选。</div>') +
+        '<div class="rg-step">' + esc(d.note) + '</div>';
+    } else {
+      s = '<div class="rg-q">④ 拼进 prompt，交给生成模型</div>' +
+        '<div class="rg-code"><span class="k">[system]</span> 你是客服助手，只根据材料回答。\n\n' +
+        '<span class="k">[材料 1]</span> ' + esc(d.docs[0].t) + '\n' +
+        (k > 1 ? '<span class="k">[材料 2]</span> ' + esc(d.docs[1].t) + '\n' : '') +
+        (k > 2 && d.docs[2] ? '<span class="k">[材料 3]</span> ' + esc(d.docs[2].t) + '\n' : '') +
+        '\n<span class="k">[用户]</span> ' + esc(d.q) + '\n\n' +
+        '<span class="v">≈ ' + fmt(1200 + 300 + k * 400) + ' token</span>（材料 + 问题，未含输出）</div>' +
+        '<div class="rg-step">到这一步，RAG 结束；后面是普通生成。</div>';
+    }
+    $('stage').innerHTML = s;
+  }
+  function reset(){ step = 0; if(timer){ clearInterval(timer); timer = null; } draw(); }
+  function next(){
+    if(step >= 4) return false;
+    step++; draw();
+    return step < 4;
+  }
+  function run(){
+    reset();
+    timer = setInterval(function(){ if(!next()){ clearInterval(timer); timer = null; } }, 520);
+    next();
+  }
+  function tabs(){
+    $('qTabs').innerHTML = Object.keys(DATA).map(function(k){
+      return '<button class="rg-btn' + (k === cur ? ' on' : '') + '" data-q="' + k + '">' + DATA[k].label + '</button>';
+    }).join('');
+  }
+  $('qTabs').addEventListener('click', function(e){
+    var b = e.target.closest('[data-q]'); if(!b) return;
+    cur = b.getAttribute('data-q');
+    tabs(); reset();
+  });
+  $('topk').addEventListener('input', function(){ if(step >= 3) draw(); else { $('kOut').textContent = this.value; } });
+  $('run').onclick = run;
+  $('step').onclick = function(){ if(timer){ clearInterval(timer); timer = null; } next(); };
+  $('reset').onclick = reset;
+
+  /* 切块演示 */
+  var CH = {
+    none: [
+      '售后说明：商品签收后请先检查外观。退款政策：下单后 7 天',
+      '内可无理由退货，超过 7 天只能换货。发票请在订单页申请。'
+    ],
+    overlap: [
+      '售后说明：商品签收后请先检查外观。退款政策：下单后 7 天内可无理由',
+      '7 天内可无理由退货，超过 7 天只能换货。发票请在订单页申请。'
+    ]
+  };
+  function drawChunks(mode){
+    $('ov0').classList.toggle('on', mode === 'none');
+    $('ov80').classList.toggle('on', mode === 'overlap');
+    var arr = CH[mode];
+    $('chunks').innerHTML = arr.map(function(t, i){
+      var bad = mode === 'none' && i === 0;
+      return '<div class="rg-chunk' + (bad ? ' bad' : '') + '"><span class="no">块 ' + (i+1) + '</span>' + esc(t) + '</div>';
+    }).join('');
+    $('chunkNote').innerHTML = mode === 'none'
+      ? '<span style="color:var(--err)">「7 天内」被切成两半：两块各自都不含完整答案，检索命中不了。</span>'
+      : '<span style="color:var(--tool)">重叠 80 字后，两块都含完整答案；哪块被命中都能用。</span>';
+  }
+  $('ov0').onclick = function(){ drawChunks('none'); };
+  $('ov80').onclick = function(){ drawChunks('overlap'); };
+
+  /* 规模 */
+  var SCALE = [
+    { n:1000, mem:'4 MB', ms:'< 1 ms', how:'numpy 一把梭', note:'个人笔记、少量项目文档。' },
+    { n:10000, mem:'40 MB', ms:'≈ 2 ms', how:'numpy 一把梭', note:'一个中型项目/知识库，仍在舒适区。' },
+    { n:100000, mem:'400 MB', ms:'≈ 20 ms', how:'还是够用', note:'开始吃内存，但仍不需要向量数据库。' },
+    { n:1000000, mem:'4 GB', ms:'≈ 200 ms', how:'该上 HNSW 了', note:'暴力遍历开始变慢，索引的维护成本才划算。' }
+  ];
+  function drawScale(i){
+    document.querySelectorAll('#scaleTabs .rg-btn').forEach(function(b, j){ b.classList.toggle('on', j === i); });
+    var x = SCALE[i];
+    $('sMem').textContent = x.mem;
+    $('sMs').textContent = x.ms;
+    $('sHow').textContent = x.how;
+    $('sBytes').textContent = x.mem;
+    $('scaleNote').textContent = x.note;
+  }
+  $('scaleTabs').addEventListener('click', function(e){
+    var b = e.target.closest('[data-n]'); if(!b) return;
+    drawScale(SCALE.findIndex(function(x){ return x.n == b.getAttribute('data-n'); }));
+  });
+
+  tabs(); draw(); drawChunks('none'); drawScale(0);
+})();
+</script>
 </div>
 </body>
 </html>

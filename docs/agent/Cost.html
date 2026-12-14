@@ -11,6 +11,47 @@
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
 <script src="../assets/theme.js?v=20261207182219"></script>
 <link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+<style>
+  .ct-lab { display:grid; grid-template-columns:minmax(280px,.9fr) minmax(340px,1.1fr); gap:18px; }
+  .ct-ctl { display:flex; flex-direction:column; gap:12px; }
+  .ct-row { display:grid; grid-template-columns:1fr auto; gap:2px 10px; align-items:center; font-size:15px; color:var(--dim); }
+  .ct-row output { color:var(--fg); font-variant-numeric:tabular-nums; }
+  .ct-row input[type=range] { grid-column:1/-1; width:100%; accent-color:var(--accent); }
+  .ct-toggles { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+  .ct-btn, .ct-tab {
+    background:color-mix(in srgb, var(--fg) 7%, var(--panel)); color:var(--fg);
+    border:1px solid var(--border); border-radius:6px; padding:6px 11px;
+    font:inherit; font-size:14.5px; cursor:pointer;
+  }
+  .ct-btn:hover, .ct-tab:hover { border-color:var(--dim); }
+  .ct-btn.primary, .ct-tab.on { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+  .ct-btn:disabled { opacity:.4; cursor:default; }
+  .ct-read { border:1px solid var(--border); border-radius:9px; padding:14px 16px; background:var(--panel2); }
+  .ct-total { display:flex; align-items:baseline; justify-content:space-between; gap:10px; border-bottom:1px dashed var(--border); padding-bottom:10px; }
+  .ct-total span { color:var(--dim); font-size:14.5px; }
+  .ct-total strong { font-size:33px; color:var(--accent); font-variant-numeric:tabular-nums; line-height:1.1; }
+  .ct-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px 12px; margin-top:10px; }
+  .ct-cell { font-size:13.5px; color:var(--dim); }
+  .ct-cell b { display:block; color:var(--fg); font-size:16px; font-weight:normal; font-variant-numeric:tabular-nums; }
+  .ct-bar { display:flex; height:16px; border-radius:5px; overflow:hidden; margin-top:12px; border:1px solid var(--border); background:var(--panel); }
+  .ct-bar i { display:block; height:100%; width:0; transition:width .25s; }
+  .ct-legend { display:flex; flex-wrap:wrap; gap:10px; margin-top:7px; font-size:12.5px; color:var(--dim); }
+  .ct-legend i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; }
+  .ct-note { margin-top:10px; font-size:14px; color:var(--dim); border-left:2px solid var(--border); padding-left:9px; }
+  .ct-note.warn { border-left-color:var(--err); color:var(--err); }
+  .ct-table { margin-top:12px; }
+  .ct-table td, .ct-table th { padding:4px 7px; font-size:14px; }
+  .ct-table td { font-variant-numeric:tabular-nums; }
+  .ct-table tr.fresh td { background:color-mix(in srgb, var(--accent) 10%, transparent); }
+  .ct-levers { display:flex; flex-direction:column; gap:7px; margin-top:8px; }
+  .ct-lever { display:grid; grid-template-columns:96px 1fr 72px; gap:8px; align-items:center; font-size:13.5px; color:var(--dim); }
+  .ct-lever .track { height:11px; border-radius:4px; background:var(--panel2); overflow:hidden; border:1px solid var(--border); }
+  .ct-lever .track i { display:block; height:100%; background:var(--user); }
+  .ct-lever.best .track i { background:var(--tool); }
+  .ct-lever b { text-align:right; color:var(--fg); font-weight:normal; font-variant-numeric:tabular-nums; }
+  .ct-hint { font-size:14px; color:var(--faint); margin-top:8px; }
+  @media (max-width:820px) { .ct-lab { grid-template-columns:1fr; } .ct-total strong { font-size:28px; } }
+</style>
 </head>
 <body>
 <main>
@@ -25,7 +66,76 @@
   <span class="node">（1 − 缓存命中率）</span>
 </div>
 
-<p>四个量里，<b>最容易动的不是单价</b>。换个便宜模型省一半，改好缓存命中率能省八成。</p>
+<p>四个量里，<b>最容易动的不是单价</b>。换个便宜模型省一半，改好缓存命中率能省八成。下面这台模拟器就是把这四个乘数拆开拖给你看。</p>
+
+<div class="panel">
+  <h2>账单模拟器 <span class="tag">拖一下 · 跑一轮 · 看哪根杠杆真的省钱</span></h2>
+
+  <div class="ct-lab">
+    <div class="ct-ctl">
+      <div class="ct-row"><span>轮数</span><output id="oRounds">6</output>
+        <input id="rounds" type="range" min="1" max="20" value="6"></div>
+      <div class="ct-row"><span>system + 工具声明</span><output id="oSys">4000 tok</output>
+        <input id="sys" type="range" min="0" max="20000" step="500" value="4000"></div>
+      <div class="ct-row"><span>每轮用户输入</span><output id="oUser">200 tok</output>
+        <input id="user" type="range" min="0" max="4000" step="50" value="200"></div>
+      <div class="ct-row"><span>每轮 RAG 片段</span><output id="oRag">1200 tok</output>
+        <input id="rag" type="range" min="0" max="6000" step="100" value="1200"></div>
+      <div class="ct-row"><span>每轮输出</span><output id="oOut">300 tok</output>
+        <input id="out" type="range" min="0" max="2000" step="50" value="300"></div>
+      <div class="ct-row"><span>前缀缓存命中率</span><output id="oHit">100%</output>
+        <input id="hit" type="range" min="0" max="100" step="5" value="100"></div>
+
+      <div class="ct-toggles">
+        <button class="ct-btn" id="tsBtn">往 system 塞时间戳</button>
+        <button class="ct-btn" id="halfBtn">换便宜模型（单价减半）</button>
+        <button class="ct-btn" id="resetBtn">↺ 恢复默认</button>
+      </div>
+      <div class="ct-hint">默认价：输入 $2 / 缓存读 $0.5 / 输出 $8（每百万 token）。时间戳按钮会把命中率压到 0。</div>
+    </div>
+
+    <div class="ct-read">
+      <div class="ct-total"><span>一次会话总价</span><strong id="total">$0.0432</strong></div>
+      <div class="ct-grid">
+        <div class="ct-cell">缓存前缀<b id="cCached">$0.0120</b></div>
+        <div class="ct-cell">未命中前缀<b id="cMiss">$0.0000</b></div>
+        <div class="ct-cell">变动输入（用户 + RAG）<b id="cVar">$0.0168</b></div>
+        <div class="ct-cell">输出<b id="cOut">$0.0144</b></div>
+      </div>
+      <div class="ct-bar" id="bar">
+        <i id="bCached" style="background:var(--tool)"></i>
+        <i id="bMiss" style="background:var(--accent)"></i>
+        <i id="bVar" style="background:var(--user)"></i>
+        <i id="bOut" style="background:var(--decl)"></i>
+      </div>
+      <div class="ct-legend">
+        <span><i style="background:var(--tool)"></i>缓存前缀</span>
+        <span><i style="background:var(--accent)"></i>未命中前缀</span>
+        <span><i style="background:var(--user)"></i>变动输入</span>
+        <span><i style="background:var(--decl)"></i>输出</span>
+      </div>
+      <div class="ct-note" id="note">前缀全部命中缓存时，24k 前缀只花 $0.012。</div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px">
+        <button class="ct-btn primary" id="runAll">▶ 跑完全部</button>
+        <button class="ct-btn" id="stepOne">⏭ 下一轮</button>
+        <button class="ct-btn" id="clearTable">清空轨迹</button>
+      </div>
+
+      <table class="ct-table">
+        <thead><tr><th>轮</th><th>前缀命中</th><th>前缀全价</th><th>变动输入</th><th>输出</th><th>本轮</th><th>累计</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="7" style="color:var(--faint)">还没有跑。点「下一轮」或「跑完全部」。</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>哪根杠杆更值 <span class="tag">同一笔账，只动一个变量</span></h2>
+  <p>固定这组参数：6 轮、前缀 4k、用户 200、RAG 1200、输出 300。只改一项，看总价怎么掉。</p>
+  <div class="ct-levers" id="levers"></div>
+  <div class="ct-hint">前缀越大，缓存命中率这根杠杆越粗；前缀很小时，换便宜模型反而更直接。别背结论，拖上面的「system + 工具声明」看交叉点。</div>
+</div>
 
 <div class="panel">
   <h2>正文 <span class="tag">缓存杠杆 · 模型分层 · 检索成本 · 预算熔断 · 算一笔账</span></h2>
@@ -126,6 +236,173 @@
 <div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t15" title="压缩">压缩</a> · <a href="Glossary.html#t37" title="检索增强">检索增强</a> · <a href="Glossary.html#t41" title="评测">评测</a></div>
 <script src="../assets/book-data.js?v=20261207182219"></script>
 <script src="../assets/book-shell.js?v=20261207182219"></script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var PRICE = { input:2/1e6, cache:0.5/1e6, output:8/1e6 };
+  var P = { rounds:6, sys:4000, user:200, rag:1200, out:300, hit:100 };
+  var rows = [], timer = null;
+
+  function money(v){
+    if(v >= 1) return '$' + v.toFixed(2);
+    if(v >= 0.01) return '$' + v.toFixed(4);
+    return '$' + v.toFixed(5);
+  }
+  function n(v){ return v.toLocaleString('en-US'); }
+  function read(){
+    P.rounds = +$('rounds').value;
+    P.sys = +$('sys').value;
+    P.user = +$('user').value;
+    P.rag = +$('rag').value;
+    P.out = +$('out').value;
+    P.hit = +$('hit').value;
+    $('oRounds').textContent = P.rounds;
+    $('oSys').textContent = n(P.sys) + ' tok';
+    $('oUser').textContent = n(P.user) + ' tok';
+    $('oRag').textContent = n(P.rag) + ' tok';
+    $('oOut').textContent = n(P.out) + ' tok';
+    $('oHit').textContent = P.hit + '%';
+  }
+  function roundCost(){
+    var cached = P.sys * P.hit / 100;
+    var miss = P.sys - cached;
+    var variable = P.user + P.rag;
+    return {
+      cached: cached * PRICE.cache,
+      miss: (miss + variable) * PRICE.input,
+      variable: variable * PRICE.input,
+      out: P.out * PRICE.output,
+      total: cached * PRICE.cache + (miss + variable) * PRICE.input + P.out * PRICE.output,
+      cachedTok: cached, missTok: miss, varTok: variable
+    };
+  }
+  function totalOf(){
+    var c = roundCost();
+    return c.total * P.rounds;
+  }
+  function drawSummary(){
+    var c = roundCost(), tot = c.total * P.rounds;
+    $('total').textContent = money(tot);
+    $('cCached').textContent = money(c.cached * P.rounds);
+    $('cMiss').textContent = money(c.miss * P.rounds);
+    $('cVar').textContent = money(c.variable * P.rounds);
+    $('cOut').textContent = money(c.out * P.rounds);
+    var sum = c.cached + c.miss + c.variable + c.out || 1;
+    $('bCached').style.width = (c.cached/sum*100) + '%';
+    $('bMiss').style.width = (c.miss/sum*100) + '%';
+    $('bVar').style.width = (c.variable/sum*100) + '%';
+    $('bOut').style.width = (c.out/sum*100) + '%';
+    var hitShare = P.sys ? Math.round(P.hit) : 0;
+    if(P.sys === 0){
+      $('note').className = 'ct-note';
+      $('note').textContent = '没有常驻前缀：每一轮只付用户输入、RAG 和输出。';
+    } else if(P.hit === 0){
+      $('note').className = 'ct-note warn';
+      $('note').textContent = '命中率 0：每一轮都在为同一段 system / 工具声明付全价。这就是往 system 塞时间戳的代价。';
+    } else {
+      $('note').className = 'ct-note';
+      $('note').textContent = '前缀命中 ' + hitShare + '%：缓存把命中部分的单价从 $2 打到 $0.5。';
+    }
+    drawLevers();
+  }
+  function drawLevers(){
+    var base = { rounds:6, sys:4000, user:200, rag:1200, out:300, hit:0 };
+    function cost(p){
+      var cached = p.sys * p.hit/100, miss = p.sys - cached, variable = p.user + p.rag;
+      return (cached*PRICE.cache + (miss+variable)*PRICE.input + p.out*PRICE.output) * p.rounds;
+    }
+    var items = [
+      { k:'基准（命中 0）', p:base },
+      { k:'单价减半', p:Object.assign({}, base, { price:0.5 }) },
+      { k:'命中 80%', p:Object.assign({}, base, { hit:80 }) },
+      { k:'命中 100%', p:Object.assign({}, base, { hit:100 }) },
+      { k:'两者都做', p:Object.assign({}, base, { hit:100, price:0.5 }) }
+    ];
+    function val(it){
+      var p = it.p, mul = it.p.price || 1;
+      var cached = p.sys * p.hit/100, miss = p.sys - cached, variable = p.user + p.rag;
+      return (cached*PRICE.cache*mul + (miss+variable)*PRICE.input*mul + p.out*PRICE.output*mul) * p.rounds;
+    }
+    var vals = items.map(val), min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+    $('levers').innerHTML = items.map(function(it, i){
+      var w = max ? (vals[i]/max*100) : 0;
+      return '<div class="ct-lever' + (vals[i] === min ? ' best' : '') + '">' +
+        '<span>' + it.k + '</span>' +
+        '<span class="track"><i style="width:' + w + '%"></i></span>' +
+        '<b>' + money(vals[i]) + '</b></div>';
+    }).join('');
+  }
+  function drawRows(){
+    if(!rows.length){
+      $('rows').innerHTML = '<tr><td colspan="7" style="color:var(--faint)">还没有跑。点「下一轮」或「跑完全部」。</td></tr>';
+      return;
+    }
+    var cum = 0;
+    $('rows').innerHTML = rows.map(function(c, i){
+      cum += c.total;
+      return '<tr' + (i === rows.length-1 ? ' class="fresh"' : '') + '>' +
+        '<td>#' + (i+1) + '</td>' +
+        '<td>' + n(c.cachedTok) + '</td>' +
+        '<td>' + n(c.missTok) + '</td>' +
+        '<td>' + n(c.varTok) + '</td>' +
+        '<td>' + n(P.out) + '</td>' +
+        '<td>' + money(c.total) + '</td>' +
+        '<td>' + money(cum) + '</td></tr>';
+    }).join('');
+  }
+  function resetRows(){ rows = []; if(timer){ clearInterval(timer); timer = null; } drawRows(); }
+  function addRound(){
+    if(rows.length >= P.rounds) return false;
+    rows.push(roundCost());
+    drawRows();
+    return rows.length < P.rounds;
+  }
+  function runAll(){
+    resetRows();
+    var go = function(){
+      if(!addRound()){ clearInterval(timer); timer = null; }
+    };
+    go();
+    if(rows.length < P.rounds) timer = setInterval(go, 420);
+  }
+  function sync(){
+    read();
+    resetRows();
+    drawSummary();
+    $('runAll').disabled = P.rounds === 0;
+  }
+
+  ['rounds','sys','user','rag','out','hit'].forEach(function(id){
+    $(id).addEventListener('input', sync);
+  });
+  $('runAll').onclick = runAll;
+  $('stepOne').onclick = function(){ addRound(); };
+  $('clearTable').onclick = resetRows;
+  $('tsBtn').onclick = function(){
+    $('hit').value = 0; sync();
+    $('tsBtn').classList.add('primary');
+  };
+  $('halfBtn').onclick = function(){
+    var on = $('halfBtn').classList.toggle('primary');
+    PRICE.input = (on ? 1 : 2) / 1e6;
+    PRICE.cache = (on ? 0.25 : 0.5) / 1e6;
+    PRICE.output = (on ? 4 : 8) / 1e6;
+    sync();
+  };
+  $('resetBtn').onclick = function(){
+    $('rounds').value = 6; $('sys').value = 4000; $('user').value = 200;
+    $('rag').value = 1200; $('out').value = 300; $('hit').value = 100;
+    $('tsBtn').classList.remove('primary');
+    if($('halfBtn').classList.contains('primary')){
+      $('halfBtn').classList.remove('primary');
+      PRICE.input = 2/1e6; PRICE.cache = 0.5/1e6; PRICE.output = 8/1e6;
+    }
+    sync();
+  };
+
+  sync();
+})();
+</script>
 </div>
 </body>
 </html>
