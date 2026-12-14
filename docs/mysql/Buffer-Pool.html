@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Buffer Pool 与页的换入换出 · LRU 的老区为什么存在</title>
+<title>Buffer Pool：512 MB 里到底装了什么</title>
 <link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/site.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
@@ -12,272 +12,259 @@
 <link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/mysql-book.css?v=20261207182219">
 <style>
-  /* ---- 本章追加 ---- */
-  .poolbar { display:flex; border:1px solid var(--border); border-radius:7px; overflow:hidden;
-             margin:12px 0 6px; height:34px; background:var(--panel2,#0d1117); }
-  .poolbar div { display:flex; align-items:center; justify-content:center; font-size:12px;
-                 color:#0d1117; white-space:nowrap; overflow:hidden; }
-  .legend2 { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--dim); margin:6px 0 2px; }
-  .legend2 span { display:flex; gap:6px; align-items:center; }
-  .legend2 i { width:11px; height:11px; border-radius:2px; display:block; }
-
-  .tpbar { display:flex; gap:9px; align-items:center; font-size:13px; margin:3px 0; }
-  .tpbar .lb { flex:0 0 150px; color:var(--dim); }
-  .tpbar .bar { flex:1; height:16px; background:var(--panel2,#0d1117); border-radius:3px; overflow:hidden; }
-  .tpbar .bar i { display:block; height:100%; background:var(--blue); }
-  .tpbar .bar i.old { background:var(--accent); }
-  .tpbar .bar i.young { background:var(--green); }
-  .tpbar .vv { flex:0 0 190px; text-align:right; }
-
-  .lru { display:flex; flex-direction:column; gap:0; margin:14px 0; font-size:13px;
-         border:1px solid var(--border); border-radius:8px; overflow:hidden; }
-  .lru .band { display:flex; align-items:center; padding:9px 13px; }
-  .lru .band.old { background:color-mix(in srgb, var(--accent) 16%, var(--panel2,#0d1117)); }
-  .lru .band.young { background:color-mix(in srgb, var(--green) 14%, var(--panel2,#0d1117)); }
-  .lru .band.head { background:var(--panel2,#0d1117); color:var(--dim); font-size:12px; }
-  .lru .band b { margin-right:9px; }
-  .lru .band .pct { margin-left:auto; color:var(--dim); font-size:12px; }
-
-  .kv2 td:first-child { white-space:nowrap; color:var(--dim); }
-  .kv2 td.v { text-align:right; font-family:var(--mono); }
-  .viewbtn { text-align:left; line-height:1.5; }
-  .viewbtn small { display:block; color:var(--dim); font-size:12px; }
-  .viewbtn.on small { color:#12181f; }
+  .secnote{font-size:13.5px;color:var(--dim);margin:6px 0 12px}
+  .bpbar{display:flex;height:38px;border:1px solid var(--border);border-radius:7px;overflow:hidden;margin:12px 0 8px;background:var(--panel2,#0d1117)}
+  .bpbar div{display:flex;align-items:center;justify-content:center;font-size:12px;white-space:nowrap;overflow:hidden}
+  .bplegend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);margin:0 0 10px}
+  .bplegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:0}
+  .big{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .big div{flex:1 1 130px;border:1px solid var(--border);border-radius:7px;padding:7px 10px;background:var(--panel2,#0d1117)}
+  .big small{display:block;font-size:11.5px;color:var(--dim)}
+  .big b{font-size:18px;font-weight:400;color:var(--accent);font-family:var(--mono)}
+  .tpbar{display:flex;gap:9px;align-items:center;font-size:13px;margin:4px 0}
+  .tpbar .lb{flex:0 0 190px;color:var(--dim)}
+  .tpbar .bar{flex:1;height:15px;background:var(--panel2,#0d1117);border-radius:3px;overflow:hidden}
+  .tpbar .bar i{display:block;height:100%;background:var(--blue)}
+  .tpbar .bar i.old{background:var(--accent)}
+  .tpbar .bar i.young{background:var(--green)}
+  .tpbar .vv{flex:0 0 150px;text-align:right;font-family:var(--mono);font-size:12px}
+  .simwrap{border:1px solid var(--border);border-radius:9px;padding:14px 16px;margin:14px 0;background:var(--panel)}
+  .simctl{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .simctl .lab{font-size:13px;color:var(--dim)}
+  .simctl button{font-size:13px;padding:4px 11px}
+  .simctl .sep{width:1px;height:18px;background:var(--border);margin:0 4px}
+  .zones{display:flex;gap:8px;align-items:stretch;margin:14px 0}
+  .zone{border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--panel2,#0d1117)}
+  .zone.young{flex:7}
+  .zone.old{flex:3;border-style:dashed}
+  .zone h4{margin:0 0 7px;font-size:12px;font-weight:400;color:var(--dim);display:flex;justify-content:space-between}
+  .zone h4 b{color:var(--fg);font-weight:400}
+  .slots{display:flex;gap:4px;flex-wrap:wrap;min-height:38px}
+  .slot{width:30px;height:34px;border-radius:4px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-family:var(--mono);color:var(--dim);transition:.25s}
+  .slot.hot{background:rgba(47,129,247,.22);border-color:var(--blue);color:var(--fg)}
+  .slot.scan{background:rgba(110,118,129,.2);border-color:var(--faint);color:var(--fg)}
+  .slot.empty{border-style:dashed;opacity:.45}
+  .slot.pop{animation:pop .35s ease}
+  @keyframes pop{0%{transform:scale(.7);opacity:.2}100%{transform:scale(1);opacity:1}}
+  .simnote{border-left:3px solid var(--accent);background:var(--panel2,#0d1117);border-radius:0 6px 6px 0;padding:9px 13px;font-size:13.5px;min-height:58px;color:var(--dim)}
+  .simnote b{color:var(--fg);font-weight:400}
+  .simg{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .simg div{flex:1 1 110px;border:1px solid var(--border);border-radius:7px;padding:6px 10px;background:var(--panel2,#0d1117)}
+  .simg small{display:block;font-size:11px;color:var(--dim)}
+  .simg b{font-size:17px;font-weight:400;color:var(--accent);font-family:var(--mono)}
+  .dwflow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:13px}
+  .dwflow span{border:1px solid var(--border);border-radius:6px;padding:7px 10px;background:var(--panel2,#0d1117)}
+  .dwflow em{color:var(--accent);font-style:normal}
+  .kv3 td:first-child{white-space:nowrap;color:var(--dim)}
+  .kv3 td.v{text-align:right;font-family:var(--mono)}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<h1>🧊 Buffer Pool 与页的换入换出 —— LRU 链表的老区为什么存在</h1>
-<p class="sub">缓冲池是 InnoDB 的<b>页缓存</b>：磁盘上的 16 KB 数据页先读进内存，
-改过的页先在内存里改、攒够了再刷回磁盘。
-这一页的数字全部来自本机 MySQL 9.2.0 的
-<code>INFORMATION_SCHEMA.INNODB_BUFFER_POOL_STATS</code>、
-<code>INNODB_BUFFER_PAGE</code> 和 <code>INNODB_BUFFER_PAGE_LRU</code> 三张视图。</p>
+<h1>🧊 Buffer Pool：512 MB 里到底装了什么</h1>
+<p class="sub">缓冲池是 InnoDB 的页缓存：磁盘上的 16 KB 页先读进内存，改过的页先在内存里改、攒够了再刷回去。
+这一页只讲三件事：池子里装了什么、命中率为什么能是 100%、全表扫描为什么冲不掉热数据。
+数字来自本机 MySQL 9.2.0 的 <code>INNODB_BUFFER_POOL_STATS</code> 与 <code>INNODB_BUFFER_PAGE</code>。</p>
 
-<div class="nav">
-  <a href="../index.html">← 全部领域</a>
-  <a href="index.html">MySQL 目录</a>
-  <a href="#s1">01 缓冲池</a>
-  <a href="#s2">02 按页类型</a>
-  <a href="#s3">03 命中率</a>
-  <a href="#s4">04 LRU 老区</a>
-  <a href="#s5">05 脏页</a>
-  <a href="#s6">06 刷盘</a>
-  <a href="#s7">07 change buffer</a>
-  <a href="#s8">08 doublewrite</a>
-  <a href="#s9">09 自己验</a>
+<div class="verdict">
+  <p class="vq">缓冲池配了 512 MB，就缓存了 512 MB 数据吗？</p>
+  <p class="va"><b>没有</b> <span class="dim">—— 本机 17,546 页装数据，15,218 页空着，接近一半</span></p>
+  <div class="vs">
+    <span><b>512</b>MiB 池子</span>
+    <span><b>32,764</b>个 16 KB 格子</span>
+    <span><b>53.6%</b>真的在用</span>
+    <span><b>37%</b>老区</span>
+  </div>
 </div>
+
+<div class="tldr">
+  <span class="lab">这页讲</span>
+  <p>缓冲池按 <b>页</b>装，不按行装。新页先进 <b>老区</b>考察，1 秒内没再被访问就等着被淘汰 ——
+  所以一次全表扫描只会把老区洗一遍，热数据还在新区。</p>
+</div>
+
+<div class="outline">
+  <a href="#s1"><b>01</b><span>512 MB 的池子</span><em>一半空着</em></a>
+  <a href="#s2"><b>02</b><span>里面装着哪些页</span><em>INDEX / UNDO / 空闲</em></a>
+  <a href="#s3"><b>03</b><span>命中率 1000‰</span><em>别被数字骗</em></a>
+  <a href="#s4"><b>04</b><span>LRU 老区</span><em>扫描冲不掉热数据</em></a>
+  <a href="#s5"><b>05</b><span>脏页与刷盘</span><em>doublewrite</em></a>
+  <a href="#s6"><b>06</b><span>自己验</span><em>SQL 清单</em></a>
+</div>
+
+<!-- ================= 01 ================= -->
+<h2 id="s1"><span class="num">01</span>512 MB 的池子，一半空着</h2>
+<p>缓冲池被切成一个个 16 KB 的格子，一格装一页。先算容量账：</p>
 
 <div class="panel">
-  <h3 style="margin-top:0">实验台</h3>
-  <p class="dim" style="font-size:14.5px; margin:0 0 8px">
-    MySQL <b id="labVer">9.2.0</b> @ <code id="labHost">127.0.0.1:3307</code>，
-    <code>innodb_page_size = <span id="psVal"></span></code>，
-    <code>innodb_buffer_pool_size = <span id="bpsVal"></span></code>，
-    <code>innodb_buffer_pool_instances = <span id="bpiVal"></span></code>，
-    <code>innodb_buffer_pool_chunk_size = <span id="chunkVal"></span></code>。
-    快照时间 <code id="labAt"></code>。
-  </p>
-  <p class="dim" style="font-size:14.5px; margin:0">
-    另外两个决定行为的变量：
-    <code>innodb_old_blocks_pct = <span id="oldPct"></span></code>、
-    <code>innodb_old_blocks_time = <span id="oldTime"></span></code>；
-    <code>innodb_doublewrite = <span id="dwVal"></span></code>、
-    <code>innodb_change_buffering = <span id="cbVal"></span></code>。
-  </p>
+  <div class="scroll"><table class="kv3" id="capTable"></table></div>
 </div>
 
-<!-- ======================= 01 ======================= -->
-<h2 id="s1"><span class="num">01</span>缓冲池里装的是什么</h2>
-<p>缓冲池是<b>一格一格的内存</b>，每格装一个 16 KB 的页。
-它同时装着三种东西：还没被改过的干净页、改过还没落盘的脏页、以及<b>完全空闲</b>的格子。</p>
-
-<div class="panel">
-  <h3 style="margin-top:0">本机缓冲池的容量账</h3>
-  <div class="scroll"><table class="kv2" id="capTable"></table></div>
-  <p class="dim" style="font-size:14px; margin:0" id="capNote"></p>
-</div>
-
-<div class="poolbar" id="poolBar"></div>
-<div class="legend2" id="poolLegend"></div>
+<div class="bpbar" id="poolBar"></div>
+<div class="bplegend" id="poolLegend"></div>
 <p class="dim" style="font-size:13.5px" id="poolNote"></p>
 
-<div class="note">
-  <b>为什么按 chunk 分配</b>：缓冲池不是一整块内存，而是切成
-  <code>innodb_buffer_pool_chunk_size</code> 大小的块（chunk）来分配。
-  多个实例可以共用同一个 chunk 池，扩容时按 chunk 走，不用重建整个池子。
-  本机 <code>innodb_buffer_pool_instances = <span class="ov"></span>1</span></code>，
-  所以一个实例管着全部的 chunk。
+<div class="big">
+  <div><small>数据页</small><b id="kUse">—</b></div>
+  <div><small>空闲格子</small><b id="kFree">—</b></div>
+  <div><small>实际占用</small><b id="kPct">—</b></div>
+  <div><small>空闲内存</small><b id="kFreeMiB">—</b></div>
 </div>
 
-<!-- ======================= 02 ======================= -->
-<h2 id="s2"><span class="num">02</span>按页类型看占用</h2>
-<p>同一个池子里的页不是一种东西。按 <code>PAGE_TYPE</code> 分组，本机长这样：</p>
+<div class="note">
+  <b>为什么有一半空着？</b>池子是启动时按 <code>innodb_buffer_pool_chunk_size</code> 预留的，
+  不是按数据量长的。数据只有 29 MB 的 <code>t_deep</code>、几 MB 的小表，
+  加起来填不满 512 MB，剩下的格子就一直是 <code>UNKNOWN</code>。
+</div>
+
+<div class="note warn">
+  <b>HIT_RATE = 1000 的真相：</b>这是「千次请求命中一千次」，也就是 100%。
+  本机是刚跑完实验的空闲实例，该读的页早都在池子里了 —— 不代表生产环境也这样。
+</div>
+
+<!-- ================= 02 ================= -->
+<h2 id="s2"><span class="num">02</span>里面装着哪些页</h2>
+<p>同一个池子里，页分很多种。点三个视角换着看：</p>
 
 <div class="switch" id="viewSwitch"></div>
-
 <div id="viewHost"></div>
+<div class="scroll" style="margin-top:6px"><table id="viewTable"></table></div>
+<p class="secnote" id="viewNote"></p>
 
-<div class="scroll">
-  <table id="typeTable"></table>
+<div class="note ok">
+  <b>INDEX 15,259 页 + UNDO_LOG 1,898 页</b>，加起来才 17,157 页；
+  剩下 15,023 个 <code>UNKNOWN</code> 全是空闲格子。
+  所以「缓冲池满」和「缓存了很多数据」是两件事。
 </div>
 
-<p class="dim" style="font-size:13.5px" id="typeNote"></p>
+<!-- ================= 03 ================= -->
+<h2 id="s3"><span class="num">03</span>命中率 1000‰，别被数字骗</h2>
+<div class="two">
+  <div class="panel" style="margin-top:0">
+    <h3 style="margin-top:0">本机快照</h3>
+    <div class="scroll"><table class="kv3" id="statTable"></table></div>
+  </div>
+  <div class="panel" style="margin-top:0">
+    <h3 style="margin-top:0">怎么读这三个数</h3>
+    <p class="dim" style="font-size:14px"><b>HIT_RATE</b>：单位是<b>千分比</b>，
+    <code>1000</code> = 100%。它不是百分比，别直接当 1000% 看。</p>
+    <p class="dim" style="font-size:14px"><b>MODIFIED_DATABASE_PAGES = 0</b>：快照这一刻没有脏页。
+    实验跑完连接都提交了，改动早被 checkpoint 刷走。</p>
+    <p class="dim" style="font-size:14px;margin-bottom:0"><b>NOT_YOUNG_MAKE = 0</b>：每千次访问里，
+    没有一次「没把页留在新区」。说明这一轮全是热点访问，没有大扫描来搅局。</p>
+  </div>
+</div>
 
 <div class="note">
-  <b>UNKNOWN 占了大头</b> —— 那是<b>空闲页</b>：池子给它留了位置，但内容还没被读进来。
-  所以「缓冲池 512 MB」不等于「缓存了 512 MB 数据」。
+  <b>命中率高不等于快。</b>如果每次命中都要等锁、等刷盘，命中率再高也救不了延迟。
+  反过来，命中率低到 90% 时，每 10 次访问就有 1 次要去读磁盘 —— 那才是灾难。
 </div>
 
-<!-- ======================= 03 ======================= -->
-<h2 id="s3"><span class="num">03</span>命中率：到底缓存了多少</h2>
-<div class="two">
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">INNODB_BUFFER_POOL_STATS</h3>
-    <div class="scroll"><table class="kv2" id="statTable"></table></div>
-  </div>
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">用掉的比例</h3>
-    <div id="usageHost"></div>
-    <p class="dim" style="font-size:14px; margin:0" id="usageNote"></p>
-  </div>
-</div>
+<!-- ================= 04 ================= -->
+<h2 id="s4"><span class="num">04</span>LRU 老区：全表扫描为什么冲不掉热数据</h2>
+<p>普通 LRU 的病：一次全表扫描读进来的页，会把最热的数据全挤出去。
+InnoDB 把链表切成两段 —— 新页先进<b>老区</b>，待满 <code>innodb_old_blocks_time = 1000 ms</code>
+且期间又被访问过，才有资格进<b>新区</b>。</p>
 
 <div class="panel">
-  <h3 style="margin-top:0">BUFFER POOL AND MEMORY 段（SHOW ENGINE INNODB STATUS）</h3>
-  <pre class="sh" id="bpPre"></pre>
-  <p class="dim" style="font-size:14px; margin:0" id="bpNote"></p>
+  <div class="scroll"><table class="kv3" id="lruTable"></table></div>
 </div>
 
-<!-- ======================= 04 ======================= -->
-<h2 id="s4"><span class="num">04</span>LRU 链表与老区机制</h2>
-<p>LRU 链表有个众所周知的病：<b>一次全表扫描就能把热数据全冲出去</b>。
-InnoDB 的解法是把链表切成两段 —— 前一小段是<b>老区（old sublist）</b>，
-新读进来的页先进老区「考察期」，考察合格才升到新区（young sublist）。</p>
+<p>下面是一个 10 格的玩具池：<b>7 格新区 + 3 格老区</b>（老区 37%）。
+点「扫 8 页」看一次全表扫描会淘汰谁。先关掉老区机制做对照，再打开看差别。</p>
 
-<div class="lru" id="lruDiagram"></div>
-<p class="dim" style="font-size:14px" id="lruNote"></p>
-
-<div class="switch" id="lruSwitch"></div>
-<div id="lruHost"></div>
-
-<div class="note ok" id="lruTip"></div>
-
-<!-- ======================= 05 ======================= -->
-<h2 id="s5"><span class="num">05</span>脏页：改了还没落盘的页</h2>
-<p>在内存里改过、还没写回磁盘的页叫<b>脏页</b>。
-先看本机的真实数字：<code>MODIFIED_DATABASE_PAGES = <span id="mdpVal"></span></code> ——
-快照这一刻几乎<b>没有脏页</b>，实验跑完各连接都提交了，改动早被刷走。
-真正能看出「内存里装着谁」的是下面这张表：<b>每张表在缓冲池里占了多少页</b>
-（注意这是<b>占位</b>，不是「已改未落盘」）。</p>
-
-<p class="dim" style="font-size:13.5px; margin:0 0 6px">
-  本机 <code>t_deep</code> 是最大的一头 —— <span id="deepRows"></span> 行的表，
-  聚簇索引几乎整个躺在内存里。</p>
-
-<div class="scroll">
-  <table id="dirtyTable"></table>
-</div>
-
-<div class="two">
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">全局脏页账</h3>
-    <div class="scroll"><table class="kv2" id="dirtySumTable"></table></div>
+<div class="simwrap">
+  <div class="simctl">
+    <span class="lab">老区机制：</span>
+    <button id="zoneOn" class="on">✓ 开启</button>
+    <button id="zoneOff">✗ 关闭</button>
+    <span class="sep"></span>
+    <button class="primary" id="simStep">▶ 扫 1 页</button>
+    <button id="simAuto">⏩ 扫完 8 页</button>
+    <button id="simReset">↺ 重置</button>
   </div>
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">脏页怎么被盯上的</h3>
-    <p class="dim" style="font-size:14.5px" id="dirtyNote"></p>
+
+  <div class="zones">
+    <div class="zone young">
+      <h4><span>新区 young sublist</span><b id="yCount">7 / 7 热页</b></h4>
+      <div class="slots" id="ySlots"></div>
+    </div>
+    <div class="zone old" id="oldZone">
+      <h4><span>老区 old sublist</span><b id="oCount">0 / 3</b></h4>
+      <div class="slots" id="oSlots"></div>
+    </div>
   </div>
+
+  <div class="simg">
+    <div><small>已扫页</small><b id="gScan">0</b></div>
+    <div><small>热页还在</small><b id="gHot">7 / 7</b></div>
+    <div><small>被淘汰</small><b id="gEvict">0</b></div>
+    <div><small>扫描页存活</small><b id="gSurv">0 / 0</b></div>
+  </div>
+
+  <div class="simnote" id="simNote">初始：7 个热页都在新区，老区空着。</div>
 </div>
 
-<!-- ======================= 06 ======================= -->
-<h2 id="s6"><span class="num">06</span>刷盘：checkpoint 与 I/O 线程</h2>
-<p>刷盘不是随时随地的。本机配了 <code>innodb_write_io_threads = <span id="wioVal"></span></code>、
-<code>innodb_read_io_threads = <span id="rioVal"></span></code>，
-<code>innodb_purge_threads = <span id="purgeVal"></span></code>。</p>
+<div class="note ok">
+  <b>关键不是「老区有多大」，是「进新区有条件」。</b>
+  扫描页即使挤进老区，只要 1 秒内没被第二次访问，就永远升不到新区 ——
+  扫描结束，它们从链尾被淘汰，热页一根汗毛都没少。
+</div>
+
+<div class="note">
+  <b>真实分布：</b>本机 LRU 上 INDEX 页共 15,430 个，老区 6,403 个（41.5%）、新区 9,027 个。
+  总老区占比 36.7%，和 <code>innodb_old_blocks_pct = 37</code> 对得上。
+</div>
+
+<!-- ================= 05 ================= -->
+<h2 id="s5"><span class="num">05</span>脏页、刷盘与 doublewrite</h2>
+<p>在内存里改过、还没写回磁盘的页叫<b>脏页</b>。本机快照 <code>MODIFIED_DATABASE_PAGES = 0</code>，
+不是从来没有脏页，是都被刷干净了。</p>
 
 <div class="two">
   <div class="panel" style="margin-top:0">
     <h3 style="margin-top:0">谁在刷</h3>
-    <div class="scroll"><table class="kv2" id="ioTable"></table></div>
-    <p class="dim" style="font-size:14px; margin:0" id="ioNote"></p>
+    <div class="scroll"><table class="kv3" id="ioTable"></table></div>
+    <p class="dim" style="font-size:13.5px;margin-bottom:0" id="ioNote"></p>
   </div>
   <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">FILE I/O 段（实测）</h3>
-    <pre class="sh" id="ioPre"></pre>
-  </div>
-</div>
-
-<div class="note">
-  <b>刷盘的两个触发点</b>：① checkpoint age（LSN 落后量）逼近上限；
-  ② 缓冲池里的脏页比例超过阈值。两者都会让 InnoDB 启动<b>异步预刷</b>，
-  在真正需要落盘之前先把压力散掉。
-</div>
-
-<!-- ======================= 07 ======================= -->
-<h2 id="s7"><span class="num">07</span>change buffer：本机是关的</h2>
-<p>change buffer 是给<b>二级索引</b>用的：当要插入的二级索引页不在缓冲池里，
-它不急着去读磁盘，而是先把这次改动攒在内存里，等那个页被别人读进来时再合并。</p>
-
-<div class="two">
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">本机状态</h3>
-    <div class="scroll"><table class="kv2" id="cbTable"></table></div>
-    <p class="dim" style="font-size:14px; margin:0" id="cbNote"></p>
-  </div>
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">INSERT BUFFER AND ADAPTIVE HASH INDEX 段</h3>
-    <pre class="sh" id="cbPre"></pre>
+    <h3 style="margin-top:0">什么时候刷</h3>
+    <p class="dim" style="font-size:14px">① <b>checkpoint age</b> 逼近上限：redo 快写满了，必须把脏页刷下去才能推进 checkpoint；</p>
+    <p class="dim" style="font-size:14px">② <b>脏页比例</b>超过阈值：池子里脏页太多，后台线程提前异步刷；</p>
+    <p class="dim" style="font-size:14px;margin-bottom:0">③ <b>正常关闭</b>：把所有脏页刷干净再退出。</p>
   </div>
 </div>
 
 <div class="note warn">
-  <b>8.0.20 之后</b>，change buffer 的功能被大幅削减，官方文档明确写了
-  <code>innodb_change_buffering</code> 默认为 <code>none</code> 且<b>不再建议开启</b> ——
-  因为随机 I/O 在现代存储上已经没那么痛了，而它带来的复杂度是实打实的。
-  本机就是 <code>none</code>。
+  <b>脏页 ≠ 没提交。</b>事务提交只保证 redo 落盘，数据页可以还是旧的。
+  崩溃恢复时用 redo 重放，所以「提交了但页没刷」不会丢数据 —— 这是第 05 章讲的事。
 </div>
 
-<!-- ======================= 08 ======================= -->
-<h2 id="s8"><span class="num">08</span>doublewrite：写崩了怎么救</h2>
-<p>往磁盘写一个 16 KB 的页，可能只写了一半就断电 —— 这叫 <b>torn page（撕裂页）</b>。
-doublewrite 机制专门对付它。</p>
+<h3>doublewrite：写一半断电怎么办</h3>
+<div class="dwflow">
+  <span>脏页</span><em>→</em>
+  <span>① 顺序写进 doublewrite 区域</span><em>→</em>
+  <span>② 再随机写进表空间</span>
+</div>
+<p class="dim" style="font-size:14px">本机 <code>innodb_doublewrite = ON</code>。
+恢复时如果页的 checksum 对不上（写坏了），就从 doublewrite 区域把完好拷贝搬回来。
+代价是每次刷盘多写一份；换来的是「页不会烂掉」。</p>
 
-<div class="two">
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">两步写法</h3>
-    <p class="dim" style="font-size:14.5px">
-      ① 先把页写进缓冲池旁边一块专门的 <b>doublewrite 区域</b>（顺序写，代价小）；<br>
-      ② 再写进真正的表空间文件（随机写）。
-    </p>
-    <p class="dim" style="font-size:14.5px; margin:0">
-      恢复时如果发现某个页的 checksum 对不上（说明它写坏了），
-      就从 doublewrite 区域里把那份完好的拷贝搬回来。
-      <b>多写一次，换一个「页不会烂掉」的保证。</b>
-    </p>
-  </div>
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">本机状态</h3>
-    <div class="scroll"><table class="kv2" id="dwTable"></table></div>
-    <p class="dim" style="font-size:14px; margin:0" id="dwNote"></p>
-  </div>
+<div class="note">
+  <b>change buffer 本机是关的：</b><code>innodb_change_buffering = none</code>。
+  8.0.20 之后官方已经不建议开 —— 随机 I/O 没那么痛了，复杂度却是实打实的。
 </div>
 
-<div class="note ok">
-  <b>和 redo 是一对</b>：redo 保证「页还是旧版本时能重做改动」，
-  doublewrite 保证「页写到一半不会烂」。前者管<b>逻辑</b>，后者管<b>物理</b>。
-</div>
-
-<!-- ======================= 09 ======================= -->
-<h2 id="s9"><span class="num">09</span>自己验：能跑的命令清单</h2>
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">SQL</h3>
-    <pre class="sql">-- 全局统计
-SELECT DATABASE_PAGES, FREE_BUFFERS, HIT_RATE, LRU_IO_CURRENT,
-       LRU_IO_TOTAL, MODIFIED_DATABASE_PAGES,
-       NOT_YOUNG_MAKE_PER_THOUSAND_GETS, NUMBER_PAGES_CREATED
+<!-- ================= 06 ================= -->
+<h2 id="s6"><span class="num">06</span>自己验</h2>
+<details>
+  <summary>展开：SQL 清单与五个容易讲错的点</summary>
+  <div class="two" style="margin-top:10px">
+    <div>
+<pre class="sql">-- 全局账
+SELECT DATABASE_PAGES, FREE_BUFFERS, HIT_RATE,
+       MODIFIED_DATABASE_PAGES, NOT_YOUNG_MAKE_PER_THOUSAND_GETS
 FROM INFORMATION_SCHEMA.INNODB_BUFFER_POOL_STATS;
 
 -- 按页类型
@@ -285,56 +272,41 @@ SELECT PAGE_TYPE, COUNT(*) AS n
 FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE
 GROUP BY PAGE_TYPE ORDER BY n DESC;
 
--- LRU 老区 / 新区分布（IS_OLD 就是「在不在老区」）
+-- 老区 / 新区（IS_OLD = 在不在老区）
 SELECT PAGE_TYPE, IS_OLD, COUNT(*) AS n
 FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE_LRU
 GROUP BY PAGE_TYPE, IS_OLD ORDER BY n DESC;
 
--- 每张表占了多少页、多少条记录、多少字节
+-- 哪张表占得多
 SELECT TABLE_NAME, INDEX_NAME, COUNT(*) AS pages,
        SUM(NUMBER_RECORDS) AS recs, SUM(DATA_SIZE) AS bytes
 FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE
 WHERE TABLE_NAME LIKE '`innodb_lab`.`%'
-GROUP BY TABLE_NAME, INDEX_NAME ORDER BY pages DESC;
-
--- 池子里某个表的具体页
-SELECT PAGE_NUMBER, PAGE_TYPE, NUMBER_RECORDS, DATA_SIZE, IS_OLD
-FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE
-WHERE TABLE_NAME = '`innodb_lab`.`t_deep`'
-ORDER BY PAGE_NUMBER LIMIT 20;</pre>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">变量</h3>
-    <pre class="sql">SHOW VARIABLES LIKE 'innodb_buffer_pool%';
+GROUP BY TABLE_NAME, INDEX_NAME ORDER BY pages DESC;</pre>
+    </div>
+    <div>
+<pre class="sql">SHOW VARIABLES LIKE 'innodb_buffer_pool%';
 SHOW VARIABLES LIKE 'innodb_old_blocks%';
 SHOW VARIABLES LIKE 'innodb_%io_threads';
 SHOW VARIABLES LIKE 'innodb_doublewrite';
 SHOW VARIABLES LIKE 'innodb_change_buffering';</pre>
-    <h3>最容易讲错的五个地方</h3>
-    <div class="scroll"><table>
-      <tr><th>说法</th><th>实际</th></tr>
-      <tr><td class="err">「缓冲池 512 MB 就缓存了 512 MB 数据」</td>
-          <td>缓冲池里有大量空闲页和系统页。实际缓存的是
-              <code>DATABASE_PAGES</code> 那一部分。</td></tr>
-      <tr><td class="err">「HIT_RATE 是百分比」</td>
-          <td>它是<b>千分比</b>：<code>1000</code> 表示 1000‰ = 100%。</td></tr>
-      <tr><td class="err">「LRU 就是个链表」</td>
-          <td>是<b>两条</b>子链表：old sublist 和 young sublist，
-              新页先进老区考察。</td></tr>
-      <tr><td class="err">「改完数据就落盘」</td>
-          <td>改完先变脏页，攒着批量刷。刷盘节奏由 checkpoint 和 I/O 线程决定。</td></tr>
-      <tr><td class="err">「change buffer 能加速所有写入」</td>
-          <td>只对<b>二级索引</b>的插入有意义，而且 8.0.20 后默认关闭、不建议开。</td></tr>
-    </table></div>
+      <div class="scroll" style="margin-top:10px"><table>
+        <tr><th>容易讲错</th><th>实际</th></tr>
+        <tr><td class="err">512 MB 就缓存了 512 MB</td><td>一半是 FREE_BUFFERS，没装数据</td></tr>
+        <tr><td class="err">HIT_RATE 是百分比</td><td>千分比，1000‰ 才是 100%</td></tr>
+        <tr><td class="err">LRU 就是一条链</td><td>两条：old sublist + young sublist</td></tr>
+        <tr><td class="err">改完立刻落盘</td><td>先变脏页，由 checkpoint / 刷盘线程决定</td></tr>
+        <tr><td class="err">change buffer 加速所有写</td><td>只对二级索引，8.0.20 后默认关</td></tr>
+      </table></div>
+    </div>
   </div>
-</div>
+</details>
 
 <div class="nextup">
-  <b>下一章 · 第 08 章 大字段：行外存储与 overflow 页</b><br>
-  <span class="dim">一行最多能有多大？16 KB 的页装不下的时候，InnoDB 把大字段拆到别处去，
-  记录里只留一个指针。本机 <code>t_overflow.ibd</code> 一共 8 个页，
-  里面 2 个专门存大字段本体 —— 下一章把那 20 字节的指针拆开看。</span><br>
-  <a href="Overflow-Large-Field.html">→ 08 大字段：行外存储与 overflow 页</a>
+  下一章：<b>08 大字段：行外存储与 overflow 页</b> ——
+  一行装不下 16 KB 怎么办？InnoDB 把大字段拆到行外，记录里只留 20 字节指针。
+  本机 <code>t_overflow.ibd</code> 一共 8 个页，2 个专门存大字段本体。
+  <a href="Overflow-Large-Field.html">→ 下一节</a>
 </div>
 
 </div>
@@ -350,115 +322,96 @@ SHOW VARIABLES LIKE 'innodb_change_buffering';</pre>
   var BP = LAB.buffer_pool;
 
   function $(id) { return document.getElementById(id); }
-  function el(tag, cls, txt) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (txt !== undefined && txt !== null) e.textContent = txt;
-    return e;
-  }
   function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
-  function mib(n) { return (n / 1048576).toFixed(n % 1048576 ? 2 : 0) + ' MiB'; }
+  function mib(n) { return (n / 1048576).toFixed(n % 1048576 ? 1 : 0) + ' MiB'; }
 
-  /* ---------- 顶部 ---------- */
-  $('labVer').textContent = LAB.meta.mysql;
-  $('labHost').textContent = LAB.meta.host;
-  $('labAt').textContent = LAB.meta.captured_at;
-  $('psVal').textContent = fmt(V.page_size) + ' 字节';
-  $('bpsVal').textContent = fmt(V.buffer_pool_size) + ' 字节 = ' + mib(V.buffer_pool_size);
-  $('bpiVal').textContent = V.buffer_pool_instances;
-  $('chunkVal').textContent = fmt(V.buffer_pool_chunk_size) + ' 字节 = ' + mib(V.buffer_pool_chunk_size);
-  $('oldPct').textContent = V.old_blocks_pct + '%';
-  $('oldTime').textContent = V.old_blocks_time + ' ms';
-  $('dwVal').textContent = V.doublewrite;
-  $('cbVal').textContent = V.change_buffering;
-  $('wioVal').textContent = V.write_io_threads;
-  $('rioVal').textContent = V.read_io_threads;
-  $('purgeVal').textContent = V.purge_threads;
-
-  var STAT = BP.stats.rows[0];
   var S = {};
-  BP.stats.columns.forEach(function (c, i) { S[c] = STAT[i]; });
+  BP.stats.columns.forEach(function (c, i) { S[c] = BP.stats.rows[0][i]; });
+  var total = S.DATABASE_PAGES + S.FREE_BUFFERS;   // 32764
+  var poolPages = Math.floor(V.buffer_pool_size / V.page_size); // 32768
+  var usedPct = S.DATABASE_PAGES / total * 100;
 
-  var totalPages = S.DATABASE_PAGES + S.FREE_BUFFERS;
-
-  /* ---------- 01 容量账 ---------- */
-  var capRows = [
-    ['innodb_buffer_pool_size', fmt(V.buffer_pool_size) + ' 字节', mib(V.buffer_pool_size)],
-    ['按 16 KB 页算，理论页数', fmt(V.buffer_pool_size / V.page_size) + ' 页', 'size ÷ page_size'],
-    ['chunk_size ÷ page_size', fmt(V.buffer_pool_chunk_size / V.page_size) + ' 页/块', '一个 chunk 装多少页'],
-    ['需要的 chunk 数', fmt(Math.ceil(V.buffer_pool_size / V.buffer_pool_chunk_size)) + ' 块', 'size ÷ chunk_size'],
-    ['buffer_pool_instances', String(V.buffer_pool_instances), '几个实例共享 chunk'],
-    ['实际 DATABASE_PAGES', fmt(S.DATABASE_PAGES) + ' 页', '装着数据的页'],
-    ['实际 FREE_BUFFERS', fmt(S.FREE_BUFFERS) + ' 页', '空着的格子']
-  ];
+  /* ---------- 01 容量 ---------- */
   $('capTable').innerHTML =
     '<tr><th>项</th><th>值</th><th>说明</th></tr>' +
-    capRows.map(function (r) {
+    [
+      ['innodb_buffer_pool_size', fmt(V.buffer_pool_size) + ' B = ' + mib(V.buffer_pool_size), '池子总大小'],
+      ['÷ page_size', fmt(poolPages) + ' 页', '理论上能装多少 16 KB 页'],
+      ['chunk_size', mib(V.buffer_pool_chunk_size) + ' = ' + fmt(V.buffer_pool_chunk_size / V.page_size) + ' 页', '按块分配，共 ' + (V.buffer_pool_size / V.buffer_pool_chunk_size) + ' 块'],
+      ['buffer_pool_instances', String(V.buffer_pool_instances), '本机一个实例管全部'],
+      ['DATABASE_PAGES', fmt(S.DATABASE_PAGES) + ' 页', '真的装着数据'],
+      ['FREE_BUFFERS', fmt(S.FREE_BUFFERS) + ' 页', '空着的格子'],
+      ['两者相加', fmt(total) + ' 页', '比理论少 ' + (poolPages - total) + ' 页，是 chunk 管理结构']
+    ].map(function (r) {
       return '<tr><td>' + r[0] + '</td><td class="v">' + r[1] + '</td><td class="dim">' + r[2] + '</td></tr>';
     }).join('');
 
-  $('capNote').innerHTML =
-    '理论 ' + fmt(V.buffer_pool_size / V.page_size) + ' 页，实测 <b>' + fmt(totalPages) +
-    '</b> 页（DATABASE_PAGES + FREE_BUFFERS）—— 差的那几页是 chunk 自己的管理结构占的。';
-
-  /* ---------- 01 池子占比条 ---------- */
-  var COLOR = {
-    INDEX: 'var(--blue)', UNKNOWN: '#3a414b', UNDO_LOG: 'var(--violet)', SYSTEM: 'var(--cyan)',
-    INODE: '#6e7681', FILE_SPACE_HEADER: '#6e7681', IBUF_BITMAP: '#6e7681', ALLOCATED: '#3a414b',
-    SDI_INDEX: '#6e7681', LOB_DATA: 'var(--green)', LOB_FIRST: 'var(--green)'
-  };
-  function renderPoolBar() {
+  function paintPoolBar() {
     var host = $('poolBar');
     host.innerHTML = '';
-    var used = S.DATABASE_PAGES;
-    var free = S.FREE_BUFFERS;
-    var u = used / totalPages * 100;
-    var d1 = el('div', null, '数据页 ' + fmt(used));
-    d1.style.width = u + '%';
-    d1.style.background = 'var(--blue)';
-    d1.title = 'DATABASE_PAGES = ' + fmt(used) + ' 页（' + u.toFixed(1) + '%）';
-    var d2 = el('div', null, '空闲 ' + fmt(free));
-    d2.style.width = (100 - u) + '%';
-    d2.style.background = '#3a414b';
-    d2.style.color = '#c7d0d8';
-    d2.title = 'FREE_BUFFERS = ' + fmt(free) + ' 页';
-    host.appendChild(d1);
-    host.appendChild(d2);
+    var use = document.createElement('div');
+    use.style.width = usedPct + '%';
+    use.style.background = 'var(--blue)';
+    use.textContent = '数据页 ' + fmt(S.DATABASE_PAGES);
+    use.title = (usedPct).toFixed(1) + '%';
+    var free = document.createElement('div');
+    free.style.width = (100 - usedPct) + '%';
+    free.style.background = '#3a414b';
+    free.style.color = '#c7d0d8';
+    free.textContent = '空闲 ' + fmt(S.FREE_BUFFERS);
+    free.title = (100 - usedPct).toFixed(1) + '%';
+    host.appendChild(use);
+    host.appendChild(free);
 
-    var lg = $('poolLegend');
-    lg.innerHTML = '<span><i style="background:var(--blue)"></i>DATABASE_PAGES ' + fmt(used) +
-      ' 页 · ' + u.toFixed(1) + '%</span>' +
-      '<span><i style="background:#3a414b"></i>FREE_BUFFERS ' + fmt(free) + ' 页 · ' +
-      (100 - u).toFixed(1) + '%</span>';
+    $('poolLegend').innerHTML =
+      '<span><i style="background:var(--blue)"></i>DATABASE_PAGES ' + fmt(S.DATABASE_PAGES) +
+      ' 页 · ' + usedPct.toFixed(1) + '%</span>' +
+      '<span><i style="background:#3a414b"></i>FREE_BUFFERS ' + fmt(S.FREE_BUFFERS) +
+      ' 页 · ' + (100 - usedPct).toFixed(1) + '%</span>';
 
     $('poolNote').innerHTML =
-      '总共 <b>' + fmt(totalPages) + '</b> 个格子，其中 <b>' + fmt(used) +
-      '</b> 个装着数据页（' + u.toFixed(1) + '%），<b>' + fmt(free) + '</b> 个空着。' +
-      ' 按 16 KB 算，装数据的部分约 <b>' + mib(used * V.page_size) + '</b>，' +
-      '空着的部分约 <b>' + mib(free * V.page_size) + '</b>。';
+      '池子一共 <b>' + fmt(total) + '</b> 格，装了数据的 <b>' + fmt(S.DATABASE_PAGES) +
+      '</b> 格（' + usedPct.toFixed(1) + '%），空着 <b>' + fmt(S.FREE_BUFFERS) + '</b> 格。' +
+      ' 按 16 KB 算，数据约 <b>' + mib(S.DATABASE_PAGES * V.page_size) + '</b>，' +
+      '空闲约 <b>' + mib(S.FREE_BUFFERS * V.page_size) + '</b>。';
+
+    $('kUse').textContent = fmt(S.DATABASE_PAGES);
+    $('kFree').textContent = fmt(S.FREE_BUFFERS);
+    $('kPct').textContent = usedPct.toFixed(1) + '%';
+    $('kFreeMiB').textContent = mib(S.FREE_BUFFERS * V.page_size);
   }
 
-  /* ---------- 02 三种视图 ---------- */
+  /* ---------- 02 三种视角 ---------- */
+  var DESC = {
+    INDEX: '索引页：聚簇 / 二级索引的 B-tree 页，真正装数据',
+    UNKNOWN: '空闲页：格子留了，内容还没读进来',
+    UNDO_LOG: 'undo 页：回滚和 MVCC 的旧版本',
+    SYSTEM: '系统页：数据字典、doublewrite 等',
+    INODE: '段 inode 页',
+    FILE_SPACE_HEADER: '表空间头',
+    IBUF_BITMAP: 'change buffer 位图',
+    ALLOCATED: '已分配、还没写内容',
+    SDI_INDEX: '表空间字典索引',
+    LOB_DATA: '大字段数据页',
+    LOB_FIRST: '大字段首片段页'
+  };
   var VIEWS = [
-    { id: 'type', label: '按页类型看', sub: '缓冲池里装着哪些种类的页' },
-    { id: 'lru', label: '看 LRU 老新分布', sub: '哪些页在老区、哪些在新区' },
-    { id: 'table', label: '看各表占用', sub: '每张表占了多少页、多少记录' }
+    { id: 'type', label: '按页类型', sub: 'INDEX / UNDO / 空闲' },
+    { id: 'lru', label: '按老区新区', sub: 'IS_OLD = YES / NO' },
+    { id: 'table', label: '按表占用', sub: '哪张表在池里最大' }
   ];
-  var curView = 'type';
+  var view = 'type';
 
-  function renderViewSwitch() {
+  function renderSwitch() {
     var host = $('viewSwitch');
-    host.innerHTML = '';
-    host.appendChild(el('span', 'lab', '换个角度看：'));
+    host.innerHTML = '<span class="lab">视角：</span>';
     VIEWS.forEach(function (v) {
-      var b = el('button', 'viewbtn');
-      b.innerHTML = '<b>' + v.label + '</b><small>' + v.sub + '</small>';
-      if (v.id === curView) b.classList.add('on');
+      var b = document.createElement('button');
+      b.textContent = v.label;
+      if (v.id === view) b.classList.add('on');
       b.onclick = function () {
-        curView = v.id;
-        Array.prototype.forEach.call(host.querySelectorAll('button'), function (c) {
-          c.classList.remove('on');
-        });
+        view = v.id;
+        host.querySelectorAll('button').forEach(function (c) { c.classList.remove('on'); });
         b.classList.add('on');
         renderView();
       };
@@ -467,384 +420,287 @@ SHOW VARIABLES LIKE 'innodb_change_buffering';</pre>
   }
 
   function renderView() {
-    var host = $('viewHost');
-    host.innerHTML = '';
-    if (curView === 'type') renderTypeView(host);
-    else if (curView === 'lru') renderLruView(host);
-    else renderTableView(host);
+    if (view === 'type') return renderType();
+    if (view === 'lru') return renderLru();
+    return renderTable();
   }
 
-  function renderTypeView(host) {
+  function renderType() {
     var rows = BP.by_type.rows;
     var max = rows[0][1];
-    var box = el('div');
+    var box = document.createElement('div');
     box.style.margin = '12px 0';
-    rows.forEach(function (r) {
-      var row = el('div', 'tpbar');
-      row.appendChild(el('span', 'lb', r[0]));
-      var bar = el('span', 'bar');
-      var fill = el('i');
-      fill.style.width = (r[1] / max * 100) + '%';
-      fill.style.background = COLOR[r[0]] || '#6e7681';
-      bar.appendChild(fill);
-      row.appendChild(bar);
-      row.appendChild(el('span', 'vv', fmt(r[1]) + ' 页 · ' + (r[1] / totalPages * 100).toFixed(1) + '%'));
+    rows.slice(0, 8).forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'tpbar';
+      row.innerHTML = '<span class="lb">' + r[0] + '</span><span class="bar"><i style="width:' +
+        (r[1] / max * 100) + '%;background:' + (r[0] === 'UNKNOWN' ? '#3a414b' : 'var(--blue)') +
+        '"></i></span><span class="vv">' + fmt(r[1]) + ' 页 · ' + (r[1] / total * 100).toFixed(1) + '%</span>';
       box.appendChild(row);
     });
-    host.appendChild(box);
-  }
+    $('viewHost').innerHTML = '';
+    $('viewHost').appendChild(box);
 
-  function renderLruView(host) {
-    var rows = BP.lru.rows;
-    var max = rows[0][2];
-    var box = el('div');
-    box.style.margin = '12px 0';
-    rows.forEach(function (r) {
-      var row = el('div', 'tpbar');
-      row.appendChild(el('span', 'lb', r[0] + ' · ' + (r[1] === 'YES' ? '老区' : '新区')));
-      var bar = el('span', 'bar');
-      var fill = el('i');
-      fill.style.width = (r[2] / max * 100) + '%';
-      if (r[1] === 'YES') fill.classList.add('old');
-      else fill.classList.add('young');
-      bar.appendChild(fill);
-      row.appendChild(bar);
-      row.appendChild(el('span', 'vv', fmt(r[2]) + ' 页'));
-      box.appendChild(row);
-    });
-    host.appendChild(box);
-  }
-
-  function renderTableView(host) {
-    var rows = BP.dirty.rows;
-    var max = rows[0][2];
-    var box = el('div');
-    box.style.margin = '12px 0';
-    rows.slice(0, 10).forEach(function (r) {
-      var row = el('div', 'tpbar');
-      var name = String(r[0]).replace(/`innodb_lab`\.`/, '').replace(/`/g, '');
-      row.appendChild(el('span', 'lb', name));
-      var bar = el('span', 'bar');
-      var fill = el('i');
-      fill.style.width = (r[2] / max * 100) + '%';
-      fill.style.background = 'var(--blue)';
-      bar.appendChild(fill);
-      row.appendChild(bar);
-      row.appendChild(el('span', 'vv', fmt(r[2]) + ' 页 · ' + fmt(r[3]) + ' 条'));
-      box.appendChild(row);
-    });
-    host.appendChild(box);
-  }
-
-  function renderTypeTable() {
-    var rows = BP.by_type.rows;
-    var DESC = {
-      INDEX: '索引页：聚簇索引 / 二级索引的 B-tree 页 —— 真正装数据的地方',
-      UNKNOWN: '空闲页：池子留了格子但内容还没读进来',
-      UNDO_LOG: 'undo log 页：回滚用的旧版本记录',
-      SYSTEM: '系统页：数据字典、双写缓冲等',
-      INODE: '段 inode 页',
-      FILE_SPACE_HEADER: '表空间头',
-      IBUF_BITMAP: 'change buffer 位图',
-      ALLOCATED: '已分配但还没写内容的空页',
-      SDI_INDEX: '表空间字典索引（8.0 引入）',
-      LOB_DATA: '大字段的数据页',
-      LOB_FIRST: '大字段的首个片段页',
-      RSEG_ARRAY: '回滚段数组',
-      TRX_SYSTEM: '系统事务页',
-      IBUF_INDEX: 'change buffer 索引',
-      LOB_INDEX: '大字段索引'
-    };
-    $('typeTable').innerHTML =
-      '<tr><th>PAGE_TYPE</th><th>页数</th><th>占缓冲池</th><th>这些页是什么</th></tr>' +
+    $('viewTable').innerHTML =
+      '<tr><th>PAGE_TYPE</th><th>页数</th><th>占比</th><th>是什么</th></tr>' +
       rows.map(function (r) {
-        return '<tr><td class="mono">' + r[0] + '</td><td class="n mono">' + fmt(r[1]) + '</td>' +
-          '<td class="n mono">' + (r[1] / totalPages * 100).toFixed(2) + '%</td>' +
+        return '<tr><td class="mono">' + r[0] + '</td><td class="n mono">' + fmt(r[1]) +
+          '</td><td class="n mono">' + (r[1] / total * 100).toFixed(2) + '%</td>' +
           '<td class="dim">' + (DESC[r[0]] || '') + '</td></tr>';
       }).join('');
 
-    var idx = 0, unk = 0, undo = 0;
-    rows.forEach(function (r) {
-      if (r[0] === 'INDEX') idx = r[1];
-      if (r[0] === 'UNKNOWN') unk = r[1];
-      if (r[0] === 'UNDO_LOG') undo = r[1];
-    });
-    $('typeNote').innerHTML =
-      '合计 <b>' + fmt(rows.reduce(function (a, r) { return a + r[1]; }, 0)) + '</b> 页，正好是缓冲池的全部格子。' +
-      ' INDEX <b>' + fmt(idx) + '</b>（' + (idx / totalPages * 100).toFixed(1) +
-      '%）、UNKNOWN <b>' + fmt(unk) + '</b>（' + (unk / totalPages * 100).toFixed(1) +
-      '%）、UNDO_LOG <b>' + fmt(undo) + '</b>（' + (undo / totalPages * 100).toFixed(1) + '%）。';
+    $('viewNote').innerHTML =
+      'INDEX <b>' + fmt(rows[0][1]) + '</b> 页、UNKNOWN <b>' + fmt(rows[1][1]) +
+      '</b> 页、UNDO_LOG <b>' + fmt(rows[2][1]) + '</b> 页。' +
+      ' 前两个几乎一样大 —— 一个是真的数据，一个是还没用的空格子。';
   }
 
-  /* ---------- 03 命中率 ---------- */
+  function renderLru() {
+    var rows = BP.lru.rows.filter(function (r) { return r[0] === 'INDEX' || r[0] === 'UNDO_LOG'; });
+    var max = Math.max.apply(null, rows.map(function (r) { return r[2]; }));
+    var box = document.createElement('div');
+    box.style.margin = '12px 0';
+    rows.forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'tpbar';
+      row.innerHTML = '<span class="lb">' + r[0] + ' · ' + (r[1] === 'YES' ? '老区' : '新区') +
+        '</span><span class="bar"><i class="' + (r[1] === 'YES' ? 'old' : 'young') +
+        '" style="width:' + (r[2] / max * 100) + '%"></i></span><span class="vv">' + fmt(r[2]) + ' 页</span>';
+      box.appendChild(row);
+    });
+    $('viewHost').innerHTML = '';
+    $('viewHost').appendChild(box);
+
+    var sum = function (type, old) {
+      return BP.lru.rows.filter(function (r) { return r[0] === type && (r[1] === 'YES') === old; })
+        .reduce(function (a, r) { return a + r[2]; }, 0);
+    };
+    var oldN = sum('INDEX', true), youngN = sum('INDEX', false);
+    $('viewTable').innerHTML =
+      '<tr><th>页类型</th><th>老区</th><th>新区</th><th>老区占比</th></tr>' +
+      ['INDEX', 'UNDO_LOG'].map(function (t) {
+        var o = sum(t, true), y = sum(t, false);
+        return '<tr><td class="mono">' + t + '</td><td class="n mono">' + fmt(o) +
+          '</td><td class="n mono">' + fmt(y) + '</td><td class="n mono">' +
+          (o + y ? (o / (o + y) * 100).toFixed(1) : '0.0') + '%</td></tr>';
+      }).join('');
+
+    $('viewNote').innerHTML =
+      'INDEX 页里老区 <b>' + fmt(oldN) + '</b>、新区 <b>' + fmt(youngN) + '</b>，老区占 <b>' +
+      (oldN / (oldN + youngN) * 100).toFixed(1) + '%</b>。' +
+      ' 配置 <code>innodb_old_blocks_pct = ' + V.old_blocks_pct + '</code>，对得上。';
+  }
+
+  function renderTable() {
+    var rows = BP.dirty.rows;
+    var max = rows[0][2];
+    var box = document.createElement('div');
+    box.style.margin = '12px 0';
+    rows.slice(0, 8).forEach(function (r) {
+      var name = String(r[0]).replace(/`innodb_lab`\.`/, '').replace(/`/g, '');
+      var row = document.createElement('div');
+      row.className = 'tpbar';
+      row.innerHTML = '<span class="lb">' + name + '</span><span class="bar"><i style="width:' +
+        (r[2] / max * 100) + '%"></i></span><span class="vv">' + fmt(r[2]) + ' 页 · ' + fmt(r[3]) + ' 条</span>';
+      box.appendChild(row);
+    });
+    $('viewHost').innerHTML = '';
+    $('viewHost').appendChild(box);
+
+    var pages = rows.reduce(function (a, r) { return a + r[2]; }, 0);
+    $('viewTable').innerHTML =
+      '<tr><th>表</th><th>索引</th><th>页数</th><th>记录数</th><th>数据字节</th></tr>' +
+      rows.map(function (r) {
+        var name = String(r[0]).replace(/`innodb_lab`\.`/, '').replace(/`/g, '');
+        return '<tr><td class="mono">' + name + '</td><td class="mono">' + r[1] +
+          '</td><td class="n mono">' + fmt(r[2]) + '</td><td class="n mono">' +
+          fmt(r[3]) + '</td><td class="n mono">' + fmt(r[4]) + '</td></tr>';
+      }).join('');
+    $('viewNote').innerHTML =
+      '这些表和索引一共占了 <b>' + fmt(pages) + '</b> 页（' +
+      (pages / total * 100).toFixed(1) + '% 的池子）。' +
+      ' 最大的是 t_deep PRIMARY，<b>' + fmt(rows[0][2]) + '</b> 页。';
+  }
+
+  /* ---------- 03 统计 ---------- */
   function renderStats() {
-    var DESC = {
-      DATABASE_PAGES: '缓冲池里装着数据的页数',
-      FREE_BUFFERS: '空闲格子数',
-      HIT_RATE: '命中率，单位千分比（1000 = 100%）',
-      LRU_IO_CURRENT: '当前正在从 LRU 链上换出的页',
-      LRU_IO_TOTAL: '累计从 LRU 链上换出的页',
+    var map = {
+      DATABASE_PAGES: '装着数据的页',
+      FREE_BUFFERS: '空闲格子',
+      HIT_RATE: '命中率（千分比，1000 = 100%）',
+      LRU_IO_CURRENT: '正在换出的页',
+      LRU_IO_TOTAL: '累计换出页数',
       MODIFIED_DATABASE_PAGES: '当前脏页数',
-      NOT_YOUNG_MAKE_PER_THOUSAND_GETS: '每千次访问里有多少次没把页留在新区',
-      NUMBER_PAGES_CREATED: '累计新建（而非从磁盘读入）的页'
+      NOT_YOUNG_MAKE_PER_THOUSAND_GETS: '每千次访问没留在新区的次数',
+      NUMBER_PAGES_CREATED: '累计新建页数'
     };
     $('statTable').innerHTML =
       '<tr><th>字段</th><th>值</th><th>含义</th></tr>' +
       BP.stats.columns.map(function (c, i) {
-        return '<tr><td class="mono">' + c + '</td><td class="n mono">' + fmt(STAT[i]) +
-          '</td><td class="dim">' + (DESC[c] || '') + '</td></tr>';
+        return '<tr><td class="mono">' + c + '</td><td class="v">' + fmt(BP.stats.rows[0][i]) +
+          '</td><td class="dim">' + (map[c] || '') + '</td></tr>';
       }).join('');
-
-    var used = S.DATABASE_PAGES;
-    var free = S.FREE_BUFFERS;
-    var host = $('usageHost');
-    host.innerHTML = '';
-    var bar = el('div', 'poolbar');
-    var d1 = el('div', null, fmt(used) + ' 页');
-    d1.style.width = (used / totalPages * 100) + '%';
-    d1.style.background = 'var(--blue)';
-    var d2 = el('div', null, fmt(free) + ' 页');
-    d2.style.width = (free / totalPages * 100) + '%';
-    d2.style.background = '#3a414b';
-    d2.style.color = '#c7d0d8';
-    bar.appendChild(d1);
-    bar.appendChild(d2);
-    host.appendChild(bar);
-    var lg = el('div', 'legend2');
-    lg.innerHTML = '<span><i style="background:var(--blue)"></i>在用 ' + (used / totalPages * 100).toFixed(1) +
-      '%</span><span><i style="background:#3a414b"></i>空闲 ' + (free / totalPages * 100).toFixed(1) + '%</span>';
-    host.appendChild(lg);
-
-    $('usageNote').innerHTML =
-      '用掉 <b>' + (used / totalPages * 100).toFixed(2) + '%</b>（' + fmt(used) + ' / ' + fmt(totalPages) +
-      ' 页），空闲 <b>' + (free / totalPages * 100).toFixed(2) + '%</b>。' +
-      ' 命中率 <b>' + fmt(S.HIT_RATE) + '‰ = ' + (S.HIT_RATE / 10).toFixed(1) + '%</b> —— ' +
-      '本机是刚跑完一轮实验的空闲实例，几乎全在内存里，所以打满。';
   }
 
-  function renderBpSection() {
-    $('bpPre').textContent = LAB.redo.buffer_pool_section;
-    $('bpNote').innerHTML =
-      '这段是 <code>SHOW ENGINE INNODB STATUS</code> 的 <code>BUFFER POOL AND MEMORY</code> 段。' +
-      ' 注意 <code>Old database pages</code> 一行：那是<b>老区里的数据页</b>，' +
-      '和老区比例配置对得上 —— 下一节展开讲。';
+  /* ---------- 04 LRU 玩具池 ---------- */
+  var Y = 7, O = 3;
+  var hot = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+  var young = hot.slice();     // 新区里的页
+  var old = [];                // 老区里的页（队头最新）
+  var scanned = 0, evictedHot = 0, scanAlive = 0, zone = true, autoTimer = null;
+
+  function resetSim() {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    young = hot.slice();
+    old = [];
+    scanned = 0;
+    evictedHot = 0;
+    scanAlive = 0;
+    drawSim('初始：7 个热页都在新区，老区空着。');
   }
 
-  /* ---------- 04 LRU ---------- */
-  function renderLru() {
-    var host = $('lruDiagram');
-    host.innerHTML = '';
-    var oldN = BP.lru.rows.filter(function (r) { return r[1] === 'YES'; })
-      .reduce(function (a, r) { return a + r[2]; }, 0);
-    var youngN = BP.lru.rows.filter(function (r) { return r[1] === 'NO'; })
-      .reduce(function (a, r) { return a + r[2]; }, 0);
-    var tot = oldN + youngN;
-    var oldPct = oldN / tot * 100;
-
-    var head = el('div', 'band head');
-    head.innerHTML = '<b>链头</b> 最常被访问的页在这里';
-    host.appendChild(head);
-
-    var y = el('div', 'band young');
-    y.innerHTML = '<b>新区 young sublist</b> 热点数据在这里待着 · ' + fmt(youngN) + ' 页';
-    y.appendChild(el('span', 'pct', (100 - oldPct).toFixed(1) + '%'));
-    host.appendChild(y);
-
-    var o = el('div', 'band old');
-    o.innerHTML = '<b>老区 old sublist</b> 新读进来的页先进这里考察 · ' + fmt(oldN) + ' 页';
-    o.appendChild(el('span', 'pct', oldPct.toFixed(1) + '%'));
-    host.appendChild(o);
-
-    var tail = el('div', 'band head');
-    tail.innerHTML = '<b>链尾</b> 这里的页最先被淘汰';
-    host.appendChild(tail);
-
-    $('lruNote').innerHTML =
-      '本机 LRU 链上共 <b>' + fmt(tot) + '</b> 个页，其中老区 <b>' + fmt(oldN) +
-      '</b> 个（' + oldPct.toFixed(1) + '%）、新区 <b>' + fmt(youngN) + '</b> 个。' +
-      ' 而 <code>innodb_old_blocks_pct</code> 配的是 <b>' + V.old_blocks_pct +
-      '%</b> —— 老区占比 <b>' + oldPct.toFixed(1) + '%</b>，两者对得上。';
-
-    $('lruTip').innerHTML =
-      '<b>老区机制怎么起作用</b>：新读进缓冲池的页<b>先进老区链头</b>，' +
-      '并给一个时间戳；<code>innodb_old_blocks_time = ' + V.old_blocks_time +
-      ' ms</code> 内如果没人再访问它，它就留在老区等着被淘汰。' +
-      ' 只有「在考察期内又被访问过」的页，才会被移到新区。' +
-      ' 这样一次全表扫描读进来的几百页，全挤在老区，扫完就扔，<b>热数据不会被冲掉</b>。';
+  function setZone(on) {
+    zone = on;
+    $('zoneOn').classList.toggle('on', on);
+    $('zoneOff').classList.toggle('on', !on);
+    $('oldZone').style.display = on ? '' : 'none';
+    document.querySelector('.zone.young').style.flex = on ? '7' : '1';
+    resetSim();
+    $('simNote').innerHTML = on
+      ? '<b>老区开启。</b>扫描页只能先进老区；1 秒内没人再访问，就升不到新区。'
+      : '<b>老区关闭。</b>所有页共用一条 LRU，扫描页直接挤进最热的一端。';
   }
 
-  function renderLruSwitch() {
-    var host = $('lruSwitch');
-    host.innerHTML = '';
-    host.appendChild(el('span', 'lab', 'LRU 细分：'));
-    [['all', '全部页类型'], ['index', '只看 INDEX 页']].forEach(function (p) {
-      var b = el('button', null, p[1]);
-      b.onclick = function () {
-        Array.prototype.forEach.call(host.querySelectorAll('button'), function (c) {
-          c.classList.remove('on');
-        });
-        b.classList.add('on');
-        renderLruTable(p[0]);
-      };
-      host.appendChild(b);
+  function scanOne() {
+    if (scanned >= 8) return false;
+    scanned++;
+    if (zone) {
+      // 新页进老区队头，队尾淘汰
+      old.unshift('S' + scanned);
+      if (old.length > O) old.pop();
+      scanAlive = old.filter(function (x) { return x[0] === 'S'; }).length;
+    } else {
+      // 单链：新页进队头，队尾淘汰；热页在队头附近
+      young.unshift('S' + scanned);
+      while (young.length > Y + O) {
+        var gone = young.pop();
+        if (gone[0] !== 'S') evictedHot++;
+      }
+      scanAlive = young.filter(function (x) { return x[0] === 'S'; }).length;
+    }
+    return true;
+  }
+
+  function drawSim(msg) {
+    var yh = $('ySlots'), oh = $('oSlots');
+    yh.innerHTML = '';
+    oh.innerHTML = '';
+
+    function cell(v, cls) {
+      var s = document.createElement('span');
+      s.className = 'slot ' + cls;
+      s.textContent = v || '';
+      return s;
+    }
+
+    young.forEach(function (v) { yh.appendChild(cell(v, 'hot')); });
+    for (var i = young.length; i < Y; i++) yh.appendChild(cell('', 'empty'));
+    old.forEach(function (v) { oh.appendChild(cell(v, v[0] === 'S' ? 'scan' : 'hot')); });
+    for (var j = old.length; j < O; j++) oh.appendChild(cell('', 'empty'));
+
+    var hotLeft = young.filter(function (x) { return x[0] !== 'S'; }).length +
+      old.filter(function (x) { return x[0] !== 'S'; }).length;
+
+    $('gScan').textContent = scanned;
+    $('gHot').textContent = hotLeft + ' / ' + hot.length;
+    $('gEvict').textContent = evictedHot;
+    $('gSurv').textContent = scanAlive + ' / ' + scanned;
+    $('yCount').textContent = young.filter(function (x) { return x[0] !== 'S'; }).length + ' / ' + Y + ' 热页';
+    $('oCount').textContent = old.length + ' / ' + O;
+
+    if (msg) {
+      $('simNote').innerHTML = msg;
+      return;
+    }
+    if (scanned === 0) {
+      $('simNote').innerHTML = '初始：7 个热页都在新区，老区空着。';
+    } else if (scanned < 8) {
+      $('simNote').innerHTML = '第 ' + scanned + ' 页读完。' + (zone
+        ? '它进了老区；' + (old.length < O
+          ? '老区还剩 ' + (O - old.length) + ' 格。'
+          : '老区满了，再读一页就淘汰最老的扫描页。')
+        : '它挤进新区；新页越来越多，队尾的热页正在被挤出去。');
+    } else {
+      $('simNote').innerHTML = zone
+        ? '<b>扫完了：7 个热页全在。</b>8 个扫描页只洗了老区，最后活下来 ' + scanAlive +
+          ' 个 —— 它们没被第二次访问，升不到新区。'
+        : '<b>扫完了：热页只剩 ' + hotLeft + ' 个，被挤掉 ' + evictedHot +
+          ' 个。</b>这就是没有老区保护的普通 LRU。';
+    }
+  }
+
+  $('zoneOn').onclick = function () { setZone(true); };
+  $('zoneOff').onclick = function () { setZone(false); };
+  $('simStep').onclick = function () { if (scanOne()) drawSim(); };
+  $('simReset').onclick = resetSim;
+  $('simAuto').onclick = function () {
+    if (autoTimer) return;
+    autoTimer = setInterval(function () {
+      if (!scanOne()) { clearInterval(autoTimer); autoTimer = null; drawSim(); return; }
+      drawSim();
+      if (scanned >= 8) { clearInterval(autoTimer); autoTimer = null; drawSim(); }
+    }, 450);
+  };
+
+  /* ---------- 04 真实 LRU 分布 ---------- */
+  function renderLruTable() {
+    var types = ['INDEX', 'UNDO_LOG', 'SYSTEM'];
+    var rows = types.map(function (t) {
+      var o = BP.lru.rows.filter(function (r) { return r[0] === t && r[1] === 'YES'; })
+        .reduce(function (a, r) { return a + r[2]; }, 0);
+      var y = BP.lru.rows.filter(function (r) { return r[0] === t && r[1] === 'NO'; })
+        .reduce(function (a, r) { return a + r[2]; }, 0);
+      return [t, o, y, o + y, o + y ? o / (o + y) * 100 : 0];
     });
-    host.querySelectorAll('button')[0].classList.add('on');
+    var to = rows.reduce(function (a, r) { return a + r[1]; }, 0);
+    var ty = rows.reduce(function (a, r) { return a + r[2]; }, 0);
+    $('lruTable').innerHTML =
+      '<tr><th>页类型</th><th>老区 YES</th><th>新区 NO</th><th>合计</th><th>老区占比</th></tr>' +
+      rows.map(function (r) {
+        return '<tr><td class="mono">' + r[0] + '</td><td class="v">' + fmt(r[1]) +
+          '</td><td class="v">' + fmt(r[2]) + '</td><td class="v">' + fmt(r[3]) +
+          '</td><td class="v">' + r[4].toFixed(1) + '%</td></tr>';
+      }).join('') +
+      '<tr><td><b>合计</b></td><td class="v">' + fmt(to) + '</td><td class="v">' + fmt(ty) +
+      '</td><td class="v">' + fmt(to + ty) + '</td><td class="v">' +
+      ((to + ty) ? (to / (to + ty) * 100).toFixed(1) : '0.0') + '%</td></tr>';
   }
 
-  function renderLruTable(mode) {
-    var rows = BP.lru.rows.filter(function (r) { return mode === 'all' || r[0] === 'INDEX'; });
-    var oldN = rows.filter(function (r) { return r[1] === 'YES'; }).reduce(function (a, r) { return a + r[2]; }, 0);
-    var youngN = rows.filter(function (r) { return r[1] === 'NO'; }).reduce(function (a, r) { return a + r[2]; }, 0);
-    var tot = oldN + youngN;
-    var host = $('lruHost');
-    host.innerHTML = '';
-    var tbl = el('table');
-    tbl.innerHTML = '<tr><th>PAGE_TYPE</th><th>IS_OLD</th><th>页数</th><th>在这一组里的占比</th></tr>' +
-      rows.map(function (r) {
-        return '<tr><td class="mono">' + r[0] + '</td>' +
-          '<td>' + (r[1] === 'YES' ? '<span class="pill hot">YES（老区）</span>' : '<span class="pill granted">NO（新区）</span>') +
-          '</td><td class="n mono">' + fmt(r[2]) + '</td>' +
-          '<td class="n mono">' + (r[2] / tot * 100).toFixed(2) + '%</td></tr>';
-      }).join('');
-    var wrap = el('div', 'scroll');
-    wrap.appendChild(tbl);
-    host.appendChild(wrap);
-    var sum = el('p', 'dim');
-    sum.style.fontSize = '14px';
-    sum.innerHTML = '这一组共 <b>' + fmt(tot) + '</b> 页：老区 <b>' + fmt(oldN) + '</b>（' +
-      (oldN / tot * 100).toFixed(1) + '%），新区 <b>' + fmt(youngN) + '</b>（' +
-      (youngN / tot * 100).toFixed(1) + '%）。';
-    host.appendChild(sum);
-  }
-
-  /* ---------- 05 脏页 ---------- */
-  function renderDirty() {
-    var rows = BP.dirty.rows;
-    $('mdpVal').textContent = fmt(S.MODIFIED_DATABASE_PAGES) + ' 页';
-
-    var card = (LAB.optimizer && LAB.optimizer.table_card) ? LAB.optimizer.table_card.rows : [];
-    var deep = card.filter(function (r) { return r[0] === 't_deep'; })[0];
-    if (deep) $('deepRows').textContent = fmt(deep[1]);
-
-    $('dirtyTable').innerHTML =
-      '<tr><th>表</th><th>索引</th><th>页数</th><th>记录数</th><th>数据字节</th></tr>' +
-      rows.map(function (r) {
-        var name = String(r[0]).replace(/`innodb_lab`\.`/, '').replace(/`/g, '');
-        return '<tr><td class="mono">' + name + '</td><td class="mono">' + r[1] + '</td>' +
-          '<td class="n mono">' + fmt(r[2]) + '</td><td class="n mono">' + fmt(r[3]) + '</td>' +
-          '<td class="n mono">' + fmt(r[4]) + '</td></tr>';
-      }).join('');
-
-    var pages = rows.reduce(function (a, r) { return a + r[2]; }, 0);
-    var recs = rows.reduce(function (a, r) { return a + Number(r[3]); }, 0);
-    var bytes = rows.reduce(function (a, r) { return a + Number(r[4]); }, 0);
-    var top = rows[0];
-    var topName = String(top[0]).replace(/`innodb_lab`\.`/, '').replace(/`/g, '');
-
-    $('dirtySumTable').innerHTML =
-      '<tr><th>项</th><th>值</th></tr>' +
+  /* ---------- 05 I/O ---------- */  function renderIo() {
+    $('ioTable').innerHTML =
+      '<tr><th>变量</th><th>值</th><th>作用</th></tr>' +
       [
-        ['统计到的表 + 索引组合数', rows.length + ' 组'],
-        ['这些表在池里一共占', fmt(pages) + ' 页'],
-        ['对应记录数', fmt(recs) + ' 条'],
-        ['对应数据字节', fmt(bytes) + ' 字节 = ' + mib(bytes)],
-        ['占缓冲池比例', (pages / totalPages * 100).toFixed(2) + '%'],
-        ['最大的一头', topName + ' / ' + top[1] + '：' + fmt(top[2]) + ' 页'],
-        ['INNODB_BUFFER_POOL_STATS 报的脏页数', fmt(S.MODIFIED_DATABASE_PAGES) + ' 页']
+        ['innodb_read_io_threads', V.read_io_threads, '读线程：把页读进池子'],
+        ['innodb_write_io_threads', V.write_io_threads, '写线程：把脏页刷回去'],
+        ['innodb_purge_threads', V.purge_threads, '清理不再需要的 undo'],
+        ['innodb_doublewrite', V.doublewrite, '防撕裂页'],
+        ['innodb_change_buffering', V.change_buffering, '本机关闭']
       ].map(function (r) {
-        return '<tr><td>' + r[0] + '</td><td class="v">' + r[1] + '</td></tr>';
-      }).join('');
-
-    $('dirtyNote').innerHTML =
-      '本机 <code>MODIFIED_DATABASE_PAGES = ' + fmt(S.MODIFIED_DATABASE_PAGES) +
-      '</code> —— 几乎没脏页，因为实验跑完之后各连接都提交了，脏页早被刷走了。' +
-      ' 而上表统计的是「这些表在池子里占了多少页」，跟「现在有多少脏页」是两回事：' +
-      '<b>占位</b> ≠ <b>已改未落盘</b>。';
-  }
-
-  /* ---------- 06 I/O ---------- */
-  function renderIo() {
-    var rows = [
-      ['innodb_read_io_threads', String(V.read_io_threads), '读线程：把页从磁盘读进缓冲池'],
-      ['innodb_write_io_threads', String(V.write_io_threads), '写线程：把脏页刷回磁盘'],
-      ['innodb_purge_threads', String(V.purge_threads), 'purge 线程：清理不再需要的 undo'],
-      ['innodb_io_capacity_max', '—', '刷盘速度上限（动态调整，本机未采集）']
-    ];
-    $('ioTable').innerHTML = '<tr><th>变量</th><th>值</th><th>作用</th></tr>' +
-      rows.map(function (r) {
         return '<tr><td class="mono">' + r[0] + '</td><td class="v">' + r[1] +
           '</td><td class="dim">' + r[2] + '</td></tr>';
       }).join('');
-
-    var fio = LAB.redo.file_io_section || '';
-    var m = fio.match(/(\d+) OS file reads, (\d+) OS file writes, (\d+) OS fsyncs/);
-    var m2 = fio.match(/I\/O thread (\d+) state: wait Windows aio \((\w+) thread\)/g) || [];
-    var kinds = {};
-    m2.forEach(function (s) {
-      var mm = s.match(/\((.+?) thread\)/);
-      if (mm) kinds[mm[1]] = (kinds[mm[1]] || 0) + 1;
-    });
-    $('ioNote').innerHTML =
-      'FILE I/O 段里数出来的线程分布：' +
-      Object.keys(kinds).map(function (k) { return k + ' × ' + kinds[k]; }).join('、') +
-      '。' + (m ? '累计做了 <b>' + fmt(m[1]) + '</b> 次读、<b>' + fmt(m[2]) +
-        '</b> 次写、<b>' + fmt(m[3]) + '</b> 次 fsync。' : '');
-
-    $('ioPre').textContent = fio;
+    $('ioNote').textContent = '快照时脏页 MODIFIED_DATABASE_PAGES = ' +
+      fmt(S.MODIFIED_DATABASE_PAGES) + '，说明上一轮改动已经刷干净了。';
   }
 
-  /* ---------- 07 change buffer ---------- */
-  function renderCb() {
-    var m = LAB.redo.full ? LAB.redo.full.match(/INSERT BUFFER AND ADAPTIVE HASH INDEX[\s\S]*?(?=\n----|\n===)/) : null;
-    $('cbPre').textContent = m ? m[0].trim() : '（本机 status 里没有这一段）';
-    $('cbTable').innerHTML =
-      '<tr><th>项</th><th>值</th></tr>' +
-      [
-        ['innodb_change_buffering', V.change_buffering],
-        ['含义', V.change_buffering === 'none' ? '完全关闭：新页要插入就直接去读磁盘' : '启用 change buffer'],
-        ['innodb_read_io_threads', String(V.read_io_threads)],
-        ['自适应哈希索引', 'status 里有 Hash table，但本机没采集节点数']
-      ].map(function (r) {
-        return '<tr><td>' + r[0] + '</td><td class="v">' + r[1] + '</td></tr>';
-      }).join('');
-    $('cbNote').innerHTML =
-      'status 里 <code>Ibuf: size 1, free list len 0, seg size 2, 0 merges</code> —— ' +
-      '<code>0 merges</code> 说明从头到尾<b>一次合并都没发生</b>，' +
-      '因为 change buffer 压根没开。';
-  }
-
-  /* ---------- 08 doublewrite ---------- */
-  function renderDw() {
-    $('dwTable').innerHTML =
-      '<tr><th>项</th><th>值</th></tr>' +
-      [
-        ['innodb_doublewrite', V.doublewrite],
-        ['含义', V.doublewrite === 'ON' ? '开启：写页先写 doublewrite 区域再写表空间' : '关闭'],
-        ['页大小', fmt(V.page_size) + ' 字节'],
-        ['代价', '每次刷盘多写一份页的量']
-      ].map(function (r) {
-        return '<tr><td>' + r[0] + '</td><td class="v">' + r[1] + '</td></tr>';
-      }).join('');
-    $('dwNote').innerHTML =
-      '本机是 <code>' + V.doublewrite + '</code>。' +
-      '在 <code>#innodb_redo</code> 之外，doublewrite 有自己的一块区域；' +
-      '写页时先写它，再写真正的表空间文件。';
-  }
-
-  /* ---------- 渲染 ---------- */
-  renderPoolBar();
-  renderViewSwitch();
+  /* ---------- 启动 ---------- */
+  paintPoolBar();
+  renderSwitch();
   renderView();
-  renderTypeTable();
   renderStats();
-  renderBpSection();
-  renderLru();
-  renderLruSwitch();
-  renderLruTable('all');
-  renderDirty();
+  renderLruTable();
   renderIo();
-  renderCb();
-  renderDw();
+  setZone(true);
 })();
 </script>
 </body>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>事务：undo log 与 MVCC · 一次快照读走了 35 个版本的旧账</title>
+<title>事务：undo log 与 MVCC</title>
 <link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/site.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
@@ -12,356 +12,267 @@
 <link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/mysql-book.css?v=20261207182219">
 <style>
-  /* ---- 本章追加样式 ---- */
-  .calc {
-    font-family:var(--mono); font-size:13.5px; line-height:1.85;
-    background:var(--panel2,#0d1117); border:1px solid var(--border);
-    border-left:3px solid var(--accent); border-radius:0 6px 6px 0;
-    padding:10px 13px; margin:10px 0; overflow-x:auto; white-space:pre;
-  }
-  .calc b { color:var(--accent); font-weight:normal; }
-  .calc i { color:var(--cyan); font-style:normal; }
-  .calc u { color:var(--green); text-decoration:none; }
-  .tl { position:relative; margin:16px 0 20px; }
-  .tl .step { display:flex; gap:12px; align-items:flex-start; margin-bottom:12px; }
-  .tl .no {
-    flex:0 0 30px; height:30px; border-radius:50%; background:var(--accent); color:#12181f;
-    display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;
-  }
-  .tl .who { flex:0 0 74px; font-size:13.5px; color:var(--dim); padding-top:4px; }
-  .tl .body { flex:1 1 auto; border:1px solid var(--border); border-radius:0 8px 8px 0;
-              background:var(--panel2,#0d1117); padding:9px 13px; }
-  .tl .body b { color:var(--fg); }
-  .tl .body .val { font-family:var(--mono); color:var(--green); }
-  .tl .body .old { font-family:var(--mono); color:var(--warn); }
-  .tl .step.now .no { background:var(--green); }
-  .tl .step.now .body { border-left:3px solid var(--green); }
-  .whoA { color:var(--cyan) !important; }
-  .whoB { color:var(--orange,var(--accent)) !important; }
-  .hidbox { border-left:3px solid var(--violet); background:var(--panel2,#0d1117);
-            border-radius:0 8px 8px 0; padding:11px 14px; margin:12px 0; }
-  .hidbox > b { color:var(--violet); }
-  .hexrow { font-family:var(--mono); font-size:13.5px; line-height:1.8; white-space:pre;
-            background:var(--panel2,#0d1117); border:1px solid var(--border);
-            border-radius:6px; padding:10px 12px; overflow-x:auto; margin:8px 0; }
-  .hexrow .k { color:var(--cyan); }
-  .hexrow .v { color:var(--green); }
-  .hexrow .x { color:var(--violet); }
-  .hexrow .o { color:var(--faint); }
-  .qbox { border:1px solid var(--border); border-radius:8px; padding:12px 15px;
-          margin:10px 0; background:var(--panel2,#0d1117); font-size:14.5px; }
-  .qbox > b { color:var(--accent); }
+  .secnote{font-size:13.5px;color:var(--dim);margin:6px 0 12px}
+  .mvpanel{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:14px 16px;margin:14px 0}
+  .mvctl{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .mvctl .lab{font-size:13px;color:var(--dim)}
+  .mvctl button{font-size:13px;padding:4px 11px}
+  .mvctl .sep{width:1px;height:18px;background:var(--border);margin:0 4px}
+  .chain{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:10px 0 6px}
+  .ver{flex:1 1 200px;border:1px solid var(--border);border-radius:8px;background:var(--panel2,#0d1117);
+    padding:10px 12px;transition:.2s;min-height:96px}
+  .ver.cur{border-color:var(--green)}
+  .ver.old{border-color:var(--warn);border-style:dashed}
+  .ver.on{box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 40%,transparent);border-color:var(--warn)}
+  .ver .tag{font-size:11px;color:var(--dim);letter-spacing:.4px}
+  .ver .val{font-family:var(--mono);font-size:19px;margin:4px 0 2px}
+  .ver .who{font-size:12.5px;color:var(--dim)}
+  .ver .badge{float:right;font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--border);color:var(--dim)}
+  .ver.cur .badge{color:var(--green);border-color:var(--green)}
+  .ver.old .badge{color:var(--warn);border-color:var(--warn)}
+  .chainArrow{align-self:center;color:var(--faint);font-size:22px}
+  .chainLabel{align-self:center;font-size:12px;color:var(--dim);max-width:130px}
+  .rv{border:1px solid var(--border);border-radius:7px;background:var(--panel2,#0d1117);padding:8px 11px;margin:8px 0;font-size:13.5px}
+  .rv b{color:var(--accent);font-weight:400}
+  .rv .mono{font-size:12.5px}
+  .mvg{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .mvg div{flex:1 1 120px;border:1px solid var(--border);border-radius:7px;padding:7px 10px;background:var(--panel2,#0d1117)}
+  .mvg small{display:block;font-size:11.5px;color:var(--dim)}
+  .mvg b{font-size:18px;font-weight:400;color:var(--accent)}
+  .mvtrace{background:var(--panel2,#0d1117);border:1px solid var(--border);border-left:3px solid var(--accent);
+    border-radius:0 6px 6px 0;padding:10px 13px;margin:10px 0;min-height:84px;font-size:14px}
+  .mvtrace div{padding:3px 0;color:var(--dim)}
+  .mvtrace div.on{color:var(--fg)}
+  .mvtrace b{color:var(--accent);font-weight:400}
+  .formula{font-family:var(--mono);font-size:13px;line-height:1.85;background:var(--panel2,#0d1117);
+    border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;
+    padding:10px 13px;margin:10px 0;overflow-x:auto;white-space:pre}
+  .formula b{color:var(--accent);font-weight:normal}
+  .formula i{color:var(--cyan);font-style:normal}
+  .formula u{color:var(--green);text-decoration:none}
+  .hexrow{font-family:var(--mono);font-size:13px;line-height:1.9;white-space:pre;background:var(--panel2,#0d1117);
+    border:1px solid var(--border);border-radius:6px;padding:10px 12px;overflow-x:auto;margin:8px 0}
+  .hexrow .o{color:var(--faint)}
+  .hexrow .v{color:var(--green)}
+  .hexrow .x{color:var(--violet,#a371f7)}
+  .statrow{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+  .statrow div{flex:1 1 150px;border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--panel2,#0d1117)}
+  .statrow small{display:block;color:var(--dim);font-size:11.5px}
+  .statrow b{font-size:22px;font-weight:400;color:var(--accent)}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<h1>⏱️ 事务：undo log 与 MVCC —— 改一行到底发生了什么</h1>
-<p class="sub">改一行不是原地改，是<b>写新版本、把旧版本塞进 undo</b>。
-读的时候不看当前版本，而是按<b>快照</b>沿 undo 链往前找 —— 这就是读不阻塞写、写不阻塞读的全部秘密。
-代价是 undo 会攒着：长事务不结束，purge 就清不掉旧版本，历史链表一直涨。
-这一页的每个数字都来自本机 MySQL 9.2.0 的现场采集与 <code>.ibd</code> 字节。</p>
+<h1>⏱️ 事务：undo log 与 MVCC</h1>
+<p class="sub">改一行不是原地改，是写一个新版本，把旧版本塞进 undo。读的时候按快照沿版本链往回找 ——
+这就是「读不阻塞写、写不阻塞读」的全部秘密。这一页只讲三件事：版本链怎么长、快照怎么选版本、长事务为什么危险。</p>
 
-<div class="nav">
-  <a href="../index.html">← Agent 篇</a>
-  <a href="index.html">MySQL 目录</a>
-  <a href="#s1">01 改一行</a>
-  <a href="#s2">02 MVCC 快照</a>
-  <a href="#s3">03 三个隐藏列</a>
-  <a href="#s4">04 undo 表空间</a>
-  <a href="#s5">05 长事务</a>
-  <a href="#s6">06 purge</a>
-  <a href="#s7">07 自己验</a>
+<div class="verdict">
+  <p class="vq">B 改了 id=1 并提交，A 为什么还能读到旧值？</p>
+  <p class="va"><b>快照</b> <span class="dim">—— A 手里那张名单，是在 B 提交之前拍的</span></p>
+  <div class="vs">
+    <span><b>2</b>个版本</span>
+    <span><b>35</b>条 history</span>
+    <span><b>0</b>页被 purge</span>
+    <span><b>53 B</b>聚簇记录</span>
+  </div>
 </div>
 
-<div class="panel">
-  <h3 style="margin-top:0">实验台</h3>
-  <p class="dim" style="font-size:14.5px; margin:0 0 8px">
-    库 <code>innodb_lab</code>，表 <code>t_mvcc</code> 是干净的 3 行测试表
-    （<code>id / v</code>，主键 id），专门用来做快照对比。
-    隔离级别 <code>REPEATABLE-READ</code>，purge 线程 1 个。
-    本页数字来自 <code>mysql/data/innodb-lab2.js</code>（运行时现场查询）与
-    <code>mysql/data/innodb-tree.js</code>（<code>.ibd</code> 字节）。
-  </p>
-  <div class="switch" id="modeSwitch"></div>
+<div class="tldr">
+  <span class="lab">这页讲</span>
+  <p>数据页里永远只有最新版本；旧版本挂在 undo 里，用 <code>DB_ROLL_PTR</code> 串成链。
+  <code>DB_TRX_ID</code> 回答「谁改的」，快照回答「我这版能不能看见」。看不见就沿链往回走一版。</p>
 </div>
 
-<!-- ======================= 01 ======================= -->
-<h2 id="s1"><span class="num">01</span>改一行到底发生了什么</h2>
-<p>先把三个问题摆出来 —— 这一章就是回答它们的。</p>
-
-<div class="qbox">
-  <b>问题一：</b>为什么 A 在读，B 能改？读不阻塞写，写也不阻塞读，靠什么？<br>
-  <b>问题二：</b>改完的那一行，旧的那一版去哪了？<br>
-  <b>问题三：</b>为什么说长事务危险？到底哪里危险？
+<div class="outline">
+  <a href="#s1"><b>01</b><span>改一行</span><em>写新版本，不覆盖</em></a>
+  <a href="#s2"><b>02</b><span>单步：A 读到什么</span><em>RR / RC 对照</em></a>
+  <a href="#s3"><b>03</b><span>三个隐藏列</span><em>谁改的、undo 在哪</em></a>
+  <a href="#s4"><b>04</b><span>长事务与 purge</span><em>35 条为什么清不掉</em></a>
+  <a href="#s5"><b>05</b><span>自己验</span><em>快照实验</em></a>
 </div>
 
-<p>先看 B 提交那次 UPDATE 到底干了什么。答案是：<b>它没有「改」那一行，
-它写了一行新的</b>。</p>
+<!-- ================= 01 ================= -->
+<h2 id="s1"><span class="num">01</span>改一行：写新版本，不覆盖</h2>
+<p>执行一条 <code>UPDATE t_mvcc SET v='v1' WHERE id=1</code>，InnoDB 干的是四件事：</p>
 
-<div class="calc">UPDATE t_mvcc SET v = 'v1-committed' WHERE id = 1;
+<div class="formula">① 在聚簇索引里<b>写一条新记录</b> v = 'v1'，DB_TRX_ID = 事务 B
+② 把旧记录 v = 'v0' <b>整条复制进 undo</b>（连 trx_id / roll_ptr 一起）
+③ 新记录的 DB_ROLL_PTR <b>指向 undo 里的旧记录</b>
+④ redo 记下「哪个页的哪个偏移变了」（下一章）
 
-  ① 聚簇索引里 id=1 的位置 <b>写入新版本</b> v = 'v1-committed'
-     （页没被覆盖，是新记录；DB_TRX_ID 记下是谁改的）
-  ② 旧版本 v = 'v0' <b>整条复制进 undo</b>
-     （连 DB_TRX_ID / DB_ROLL_PTR 一起复制）
-  ③ 新版本的 DB_ROLL_PTR 指向 undo 里那条旧记录
-     ← 这根指针，就是「旧版本在哪」的地址
-  ④ redo 记下「我改了哪个页的哪个偏移」（第 05 章）
-
-  所以：<b>数据页里永远只有最新版本，历史版本全在 undo。</b></div>
+→ 所以：<b>数据页里只有最新版，历史版本全在 undo。</b></div>
 
 <div class="note ok">
-  <b>所以「读不阻塞写」根本不矛盾。</b> A 要读的是 id=1 这一行的<b>某个版本</b>，
-  B 改的是<b>另一个版本</b> —— 两个不同的物理记录，谁也不挡谁。
-  A 完全可以拿着旧版本安心读，B 安心写新版本。
+  <b>「读不阻塞写」不矛盾。</b>A 读的是 v0 那个物理记录，B 写的是 v1 那个物理记录 ——
+  两个不同的版本，谁也不挡谁。
 </div>
 
 <div class="note">
-  <b>undo 不是备份，是「版本链」。</b> 每一行的新版本里都有一个 DB_ROLL_PTR，
-  指着上一版；上一版里也有一个 DB_ROLL_PTR，指着再上一版。
-  一路串起来就是版本链。读的时候从当前版本往回走，走到快照要的那一版为止。
+  <b>undo 不是备份，是版本链。</b>每条新记录都有一根 <code>DB_ROLL_PTR</code> 指着上一版；
+  上一版也有指针，再指上一版。读的时候从当前版往回走，走到快照要的那版为止。
 </div>
 
-<!-- ======================= 02 ======================= -->
-<h2 id="s2"><span class="num">02</span>MVCC 快照：四次读的时间线</h2>
-<p>下面是本机当场跑出来的四次读。会话 A 开事务后读了一次（<b>建立快照</b>），
-B 提交了修改，A 再读（<b>还是旧值</b>），A 提交后再读（<b>新值</b>）。</p>
+<!-- ================= 02 ================= -->
+<h2 id="s2"><span class="num">02</span>单步：A 到底读到什么</h2>
+<p>两个会话：A 开事务读一次（建立快照），B 改一行并提交，A 再读。
+切换隔离级别，按「单步」看 A 每次读的是哪一版。</p>
 
-<div class="tl" id="timeline"></div>
+<div class="mvpanel">
+  <div class="mvctl">
+    <span class="lab">隔离级别：</span>
+    <button id="isoRR" class="on">REPEATABLE-READ</button>
+    <button id="isoRC">READ-COMMITTED</button>
+    <span class="sep"></span>
+    <button class="primary" id="mvAuto">▶ 自动</button>
+    <button id="mvStep">⏭ 单步</button>
+    <button id="mvReset">↺ 重置</button>
+    <span class="lab" id="mvNo">还没开始</span>
+  </div>
 
-<div class="note ok">
-  <b>关键在第 3 步。</b> B 已经提交了，A 却还读到 <code>v0</code>。
-  因为 A 的快照是在 B 提交<b>之前</b>建立的 —— 快照记下的是
-  「事务开始那一刻，数据库长什么样」。之后不管别人提交多少，A 手里这份快照不变。
-  这就是 <code>REPEATABLE-READ</code>：<b>同一个事务里重复读，结果永远一样。</b>
+  <div class="chain">
+    <div class="ver cur" id="vCur">
+      <span class="tag">聚簇索引 · 当前版本</span>
+      <span class="badge" id="vCurBadge">最新</span>
+      <div class="val" id="vCurVal">v0</div>
+      <div class="who" id="vCurWho">初始数据</div>
+    </div>
+    <div class="chainArrow">←</div>
+    <div class="chainLabel">DB_ROLL_PTR<br>往回指</div>
+    <div class="ver old" id="vOld">
+      <span class="tag">undo · 旧版本</span>
+      <span class="badge" id="vOldBadge">旧版</span>
+      <div class="val" id="vOldVal">—</div>
+      <div class="who" id="vOldWho">还没有旧版本</div>
+    </div>
+  </div>
+
+  <div class="rv" id="rvBox">A 还没开始，没有快照。</div>
+
+  <div class="mvg">
+    <div><small>版本数</small><b id="gVer">1</b></div>
+    <div><small>A 本次读到</small><b id="gRead">—</b></div>
+    <div><small>A 的快照</small><b id="gSnap">无</b></div>
+  </div>
+
+  <div class="mvtrace" id="mvTrace">
+    <div>点「单步」：A BEGIN → 读一次建快照 → B 改并提交 → A 再读。</div>
+  </div>
 </div>
+
+<p class="secnote">RR 下 A 第二次读仍是 v0；RC 下每次 SELECT 都新建快照，所以第二次就能读到 v1。
+差别只在「快照什么时候建」，不在「版本链怎么走」。</p>
 
 <div class="note warn">
-  <b>第 4 步为什么变了？</b> 因为 A <code>COMMIT</code> 之后，<b>快照被释放了</b>。
-  下一条 <code>SELECT</code> 是一次全新的事务，会建立<b>新快照</b> ——
-  这次快照里已经有 B 的提交了，于是读到 <code>v1-committed</code>。
-  <b>不是旧快照「过期了」，是根本没有旧快照了。</b>
+  <b>不是旧快照「过期」了，是 A 提交后根本没有旧快照了。</b>
+  A <code>COMMIT</code> 之后再 SELECT 是一次新事务，会建新快照，于是看到 B 的提交。
 </div>
 
-<div class="scroll"><table id="mvccTable"></table></div>
-
-<div class="note">
-  <b>快照里存了什么？</b> 不是数据，是<b>一张「可见性名单」</b>：
-  一串事务号 + 它们各自的状态（committed / in-progress）。
-  读一行时，InnoDB 拿这行的 DB_TRX_ID 去问名单：「这个事务在我快照时提交了吗？」
-  提交了就用这版，没提交就沿 DB_ROLL_PTR 往 undo 里找上一版。
-</div>
-
-<div class="note">
-  <b>采集现场还挂着两个长事务。</b> <code>INNODB_TRX</code> 里两个
-  <code>RUNNING</code> 事务，隔离级别都是 <code>REPEATABLE READ</code>，
-  <code>trx_rows_modified = 0</code> —— 它们只是开着，没改东西。
-  但它们<b>各持有一份快照</b>，这就足以拖住 purge（第 05、06 节）。
-</div>
-
-<!-- ======================= 03 ======================= -->
+<!-- ================= 03 ================= -->
 <h2 id="s3"><span class="num">03</span>三个隐藏列：谁改的、undo 在哪</h2>
-<p>每一行聚簇记录末尾都藏着三个 InnoDB 自动加的列。<code>t_index</code> 的真实字节里就有两个：</p>
+<p>聚簇索引记录里有 InnoDB 自动加的两个隐藏列。它们不在 <code>SHOW CREATE TABLE</code> 里，
+但在字节里实实在在：</p>
 
-<div class="hidbox">
-  <b>t_index 聚簇索引叶子记录（第 6 号叶页）</b>
-</div>
-<div id="hiddenBox"></div>
+<div class="hexrow"><span class="o">id            INT          4 B   </span><span class="v">80000001</span>
+<span class="o">DB_TRX_ID     事务号        6 B   </span><span class="x">0000000016b2</span>
+<span class="o">DB_ROLL_PTR   回滚指针      7 B   </span><span class="x">82000000b80110</span>
+<span class="o">email         VARCHAR(64) 24 B  </span><span class="v">user00000001@example.com</span>
+<span class="o">city          VARCHAR(20)  5 B  </span><span class="v">city1</span>
+<span class="o">总长 53 B = 5 记录头 + 2 长度 + 4 + 6 + 7 + 24 + 5</span></div>
 
-<div class="hexrow"><span class="o">  id        INT          4 字节   </span><span class="v">80000001</span>
-<span class="o">  DB_TRX_ID  事务号      6 字节   </span><span class="x">0000000016b2</span>
-<span class="o">  DB_ROLL_PTR 回滚指针   7 字节   </span><span class="x">82000000b80110</span>
-<span class="o">  email      VARCHAR(64) 24 字节  </span><span class="v">user00000001@example.com</span>
-<span class="o">  city       VARCHAR(20) 5 字节   </span><span class="v">city1</span>
-<span class="o">  记录总长 53 字节 = 5 记录头 + 2 长度数组 + 4 + 6 + 7 + 24 + 5</span></div>
-
-<div class="scroll"><table id="hidTable"></table></div>
+<div class="formula">DB_TRX_ID   = <b>5810</b>（0x16b2）—— 最后一次改这行的事务号
+DB_ROLL_PTR = 指向 undo 里上一版的地址
+              同一页两条记录差 <i>13</i> 字节 = 6 + 7
+              → 两条旧版本在 undo 里是挨着放的</div>
 
 <div class="note ok">
-  <b>一个可以自己验的对账。</b> 这行的 DB_TRX_ID 是 <code>0x0000000016b2</code> ——
-  十进制就是 <b>5810</b>。而 <code>idx_email</code> 那个二级索引的第 9 号叶页，
-  页头里的 <code>PAGE_MAX_TRX_ID</code> 正好也是 <b>5810</b>。
-  <b>两个独立来源，一个是记录里的隐藏列，一个是页头的统计字段，对上了。</b>
-</div>
-
-<div class="note">
-  <b>DB_ROLL_PTR 指着 undo。</b> 同一页的两条记录，指针差 <b>13</b> 字节：
-  <code>...0110</code> → <code>...011d</code>（0x110 = 272，0x11d = 285）。
-  13 = DB_TRX_ID 的 6 + DB_ROLL_PTR 的 7 —— 正好是一条 undo 记录头的长度。
-  也就是说：<b>这两行的旧版本，在 undo 里是挨着放的</b>。
+  <b>一个能对上的账：</b>这行的 <code>DB_TRX_ID = 5810</code>，而 <code>idx_email</code>
+  第 9 号叶页页头的 <code>PAGE_MAX_TRX_ID</code> 也是 <b>5810</b>。两个独立来源对上了。
 </div>
 
 <div class="note warn">
-  <b>第三个隐藏列 DB_ROW_ID 在这张表里不存在。</b>
-  InnoDB 本来有三个隐藏列：<code>DB_ROW_ID</code>（没有主键时用的隐式行号）、
-  <code>DB_TRX_ID</code>、<code>DB_ROLL_PTR</code>。
-  但 <code>t_index</code> 有主键 id，<code>DB_ROW_ID</code> 就<b>不存了</b> ——
-  上面那条 53 字节的记录里，字段表确实只有 id、DB_TRX_ID、DB_ROLL_PTR、email、city。
-  <b>隐藏列不是「固定三个」，是「最多三个」。</b>
+  <b>隐藏列最多三个，不是固定三个。</b><code>DB_ROW_ID</code> 只在「没有主键、也没有
+  合适的唯一索引」时才出现。这张表有主键 id，所以记录里只有 <code>DB_TRX_ID</code> 和
+  <code>DB_ROLL_PTR</code>。
 </div>
 
 <div class="note">
-  <b>顺带看一眼二级索引：它没有这两个隐藏列。</b>
-  这就是上一章说的：二级索引只知道自己能回答的问题。
-  它没有版本信息，所以二级索引扫出来的行<b>必须回聚簇索引</b>才能判断可见性 ——
-  回表不只是为了取列，<b>也是为了判版本</b>。
+  <b>二级索引没有这两个列。</b>所以二级索引扫出来的行<b>必须回聚簇索引</b>才能判断可见性 ——
+  回表不只是为了取列，也是为了判版本。
 </div>
 
-<!-- ======================= 04 ======================= -->
-<h2 id="s4"><span class="num">04</span>undo 表空间在磁盘上</h2>
-<p>undo 不是内存里的临时缓冲，它有自己独立的表空间文件。</p>
+<!-- ================= 04 ================= -->
+<h2 id="s4"><span class="num">04</span>长事务：为什么不直接涨 history list</h2>
+<p>采集现场：A 开了事务、<code>UPDATE</code> 一行、<b>不提交</b>。此刻：</p>
 
-<div class="scroll"><table id="spaceTable"></table></div>
-
-<div class="calc">两个 undo 表空间：33554432 字节 × 2 = <b>67108864</b> 字节 = <u>64 MB</u>
-每个表空间：33554432 ÷ 16384 = <b>2048</b> 页
-AUTOEXTEND_SIZE = <i>0</i> → <b>不会自动扩</b>，满了就是满了
-
-缓冲池里的 undo 页（by_type）：
-  UNDO_LOG  <b>1898</b> 个
-    ├ IS_OLD = YES  →  <i>92</i> 个   （旧格式 undo）
-    └ IS_OLD = NO   → <i>1806</i> 个  （新格式 undo）
-  92 + 1806 = <b>1898</b> ✓ 两个来源对得上
-  1898 页 × 16384 = <b>31,068,928</b> 字节 ≈ <u>29.6 MB</u>（512 MB 缓冲池的 5.8%）</div>
-
-<div class="note">
-  <b>undo 页也在缓冲池里。</b> 读一行旧版本要顺着 DB_ROLL_PTR 去 undo 表空间取页，
-  那次取页就是一次缓冲池读。所以 undo 涨起来不只是占磁盘 ——
-  它还<b>挤占缓冲池</b>，把热点数据页顶出去。
-</div>
-
-<div class="note warn">
-  <b>旧格式 undo 是历史包袱。</b> <code>IS_OLD = YES</code> 那 92 页是旧格式的 undo 记录，
-  新版本 InnoDB 写的是新格式。混在一起是升级留下的，不影响正确性，但说明
-  <b>undo 表空间不是清空重来的</b> —— 旧版本还在里面躺着。
-</div>
-
-<!-- ======================= 05 ======================= -->
-<h2 id="s5"><span class="num">05</span>长事务：history list 为什么会涨</h2>
-<p>先看采集现场抓到的长事务实验：会话 A 开事务 UPDATE 一行然后<b>不提交</b>。</p>
-
-<div class="scroll"><table id="longTable"></table></div>
-
-<div class="calc">会话 A（BEGIN + UPDATE，不提交）：
-  A 自己读       → v = <u>'v1-long-trx'</u>   ← 读自己的写，所以看得见未提交的值
-会话 B（另一个连接）：
-  B 读          → v = <i>'v0'</i>            ← A 没提交，B 只能看到旧版本
-
-history list length：before = <b>35</b>   after = <b>35</b></div>
-
-<div class="note err">
-  <b>注意：这次采集里，history list 长度并没有涨。</b>
-  35 → 35，一模一样。<b>不要顺着「长事务 → 立刻涨」这个直觉往下写</b> ——
-  先搞清楚 history list 到底装什么。
-</div>
-
-<div class="note warn">
-  <b>history list 装的是「已提交、还没被 purge」的事务。</b>
-  采集那一刻，会话 A 的事务还开着、<b>没提交</b>（<code>trx_state = RUNNING</code>，
-  <code>trx_rows_modified = 1</code>），所以它的 undo 根本不在 history list 上 ——
-  在它自己的回滚段里。提交之后它才会被挂上 history list。
-  <b>所以「长事务一开，history list 就涨」是错的说法。</b>
+<div class="statrow">
+  <div><small>history list length</small><b>35 → 35</b></div>
+  <div><small>活跃事务</small><b>3</b></div>
+  <div><small>purge 处理过的 undo 页</small><b>0</b></div>
 </div>
 
 <div class="note err">
-  <b>长事务真正的危险在另一头：它把别人也拖住了。</b>
-  purge 要删旧版本，必须确认<b>没有活跃事务的快照还需要那个版本</b>。
-  只要还有一个老快照（比如那两个从 15:24、15:28 就开着的 <code>RUNNING</code> 事务）在，
-  purge 就<b>不敢删</b> —— 那些 undo 只能一直堆着。
-  <b>长事务不是自己涨，是让整个 undo 空间涨。</b>
-</div>
-
-<div class="scroll"><table id="metricTable"></table></div>
-
-<div class="note">
-  <b>指标读法。</b> <code>trx_rseg_history_len</code> 的
-  <code>COUNT = 35</code>、<code>MAX_COUNT = 35</code>、<code>MIN_COUNT = 0</code> ——
-  说明这个计数器这段时间在 0 到 35 之间晃，现在停在 35。
-  <b>35 就是「当前有 35 个已提交但还没被 purge 的事务版本链挂在链表上」。</b>
-</div>
-
-<!-- ======================= 06 ======================= -->
-<h2 id="s6"><span class="num">06</span>purge：谁来收拾旧版本</h2>
-<p>undo 不会自己消失。有人专门干这活：<b>purge 线程</b>。</p>
-
-<div class="calc">innodb_purge_threads = <b>1</b>      ← 就一个后台线程在干活
-innodb_stats_sample_pages = 20
-
-采集现场所有 purge 计数器：
-  purge_undo_log_pages          = <b>0</b>   ← 处理过的 undo 页
-  purge_truncate_history_count  = <b>0</b>   ← 尝试截断 history list 的次数
-  undo_truncate_count           = <b>0</b>   ← undo 表空间截断次数
-  trx_rseg_current_size         = <b>0</b>
-  trx_rseg_history_len          = <b>35</b>  ← 链上挂着 35 个
-  trx_active_transactions       = <b>0</b>
-
-→ purge 一个页都没处理，history list 一次都没截断过</div>
-
-<div class="note">
-  <b>为什么一个 purge 页都没处理？</b> 因为<b>没有可删的</b>。
-  35 个版本链全都还被某个活跃快照引用着（那两个老事务从 15:24、15:28 就开着），
-  purge 一动就可能让别人的快照读不到它要的那一版 —— 所以它只能不动。
-  <b>purge 计数器全是 0，本身就是「长事务把 purge 拖住了」的最直接证据。</b>
-</div>
-
-<div class="note ok">
-  <b>purge 的三件工作。</b>
-  <b>① 删版本：</b> 顺着版本链回溯，把没有活跃快照需要的旧版本从 undo 里删掉，
-  并把 history list 上的事务摘下来。<br>
-  <b>② 截链表：</b> history list 短到一定程度（默认 90% 容量），
-  就触发 undo 表空间截断（<code>undo_truncate_count</code>）。<br>
-  <b>③ 还空间：</b> undo 表空间被清空后可以整体截短，文件变小。
+  <b>先纠正一个直觉：长事务一开，history list 不会立刻涨。</b>
+  history list 装的是<b>已提交、还没被 purge</b> 的事务。A 还没提交，它的 undo
+  在回滚段里，不在链表上。
 </div>
 
 <div class="note warn">
-  <b>生产上怎么防。</b> 长事务的典型来源：忘了提交的交互式事务、
-  <code>BEGIN</code> 之后中间报错、批处理脚本里的事务套事务。
-  抓法就一条 SQL：</p>
+  <b>长事务真正的危险：它把 purge 拖住了。</b>purge 要删旧版本，必须确认没有活跃快照
+  还需要它。现场那两个从 15:24、15:28 就开着的事务各持一份快照，purge 不敢动 ——
+  已经挂在链上的 <b>35 条</b>只能一直堆着。<b>不是自己涨，是让别人清不掉。</b>
+</div>
+
+<div class="formula">purge 的三件工作：
+① 删版本：没有快照需要的旧版本，从 undo 里删掉，事务从 history list 摘下
+② 截链表：history list 短到阈值，触发 undo 表空间截断
+③ 还空间：表空间清空后可以整体截短
+
+现场的 purge 计数：purge_undo_log_pages = <b>0</b>
+                    undo_truncate_count  = <b>0</b>
+→ 一个页都没处理：不是没活干，是不敢干</div>
+
+<div class="note">
+  <b>抓长事务就一条 SQL：</b>
 <pre class="sql">SELECT trx_id, trx_started, trx_state, trx_mysql_thread_id,
        trx_rows_modified, trx_query
 FROM INFORMATION_SCHEMA.INNODB_TRX
 ORDER BY trx_started;</pre>
-  <p style="margin-top:6px">
-  采集现场那两个事务的 <code>trx_started</code> 分别是
-  <code>15:24:39</code> 和 <code>15:28:52</code>，
-  而采集时刻是 <code>15:50:52</code> —— 已经开了 <b>22 分钟</b> 和 <b>26 分钟</b>。
-  这就是「长事务」长相。
-  </p>
+  看 <code>trx_started</code> 离现在多久，比看任何监控图都直接。
 </div>
 
-<!-- ======================= 07 ======================= -->
-<h2 id="s7"><span class="num">07</span>自己验：能跑的命令清单</h2>
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">SQL（MySQL 9.2 可直接跑）</h3>
-<pre class="sql">-- 现场有多少活跃事务、开了多久
+<!-- ================= 05 ================= -->
+<h2 id="s5"><span class="num">05</span>自己验</h2>
+<details>
+  <summary>展开：SQL 与两终端快照实验</summary>
+  <div class="two" style="margin-top:10px">
+    <div>
+<pre class="sql">-- 活跃事务开了多久
 SELECT trx_id, trx_state, trx_started,
        TIMESTAMPDIFF(SECOND, trx_started, NOW()) AS seconds_open,
        trx_rows_modified, trx_query
 FROM INFORMATION_SCHEMA.INNODB_TRX
 ORDER BY trx_started;
 
--- history list 上挂了几个版本链
-SHOW ENGINE INNODB STATUS;          -- 找 "History list length"
+-- history list 长度
+SHOW ENGINE INNODB STATUS;   -- 找 "History list length"
 
--- undo 表空间有多大
+-- undo 表空间大小
 SELECT NAME, FILE_SIZE, ALLOCATED_SIZE, AUTOEXTEND_SIZE
 FROM INFORMATION_SCHEMA.INNODB_TABLESPACES
 WHERE SPACE_TYPE = 'Undo';
 
--- undo 表空间的页按新旧格式分
+-- undo 页的新旧格式
 SELECT SPACE, PAGE_TYPE, IS_OLD, COUNT(*) AS n
-FROM INFORMATION_SCHEMA.INNODB_BUFFER_POOL_PAGES
+FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE
 WHERE PAGE_TYPE = 'UNDO_LOG'
 GROUP BY SPACE, PAGE_TYPE, IS_OLD;
 
--- 隔离级别
 SELECT @@transaction_isolation, @@innodb_purge_threads;</pre>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">自己搭一个快照实验</h3>
-<pre class="sh"># 终端 1：开事务读一次，建立快照，然后停住
+    </div>
+    <div>
+<pre class="sh"># 终端 1：开事务、读一次、停住
 mysql -h 127.0.0.1 -P 3307 -u root innodb_lab
 mysql&gt; BEGIN;
 mysql&gt; SELECT * FROM t_mvcc WHERE id = 1;   -- v0，快照建立
@@ -370,18 +281,17 @@ mysql&gt; SELECT * FROM t_mvcc WHERE id = 1;   -- v0，快照建立
 mysql&gt; UPDATE t_mvcc SET v = 'v1' WHERE id = 1;
 mysql&gt; SELECT * FROM t_mvcc WHERE id = 1;   -- v1
 
-# 回终端 1：再读一次 —— 还是 v0
-mysql&gt; SELECT * FROM t_mvcc WHERE id = 1;   -- v0（快照没变）
+# 回终端 1：再读
+mysql&gt; SELECT * FROM t_mvcc WHERE id = 1;   -- v0
 mysql&gt; COMMIT;
 mysql&gt; SELECT * FROM t_mvcc WHERE id = 1;   -- v1（新快照）</pre>
-    <p class="dim" style="font-size:14px">
-      这四行输出，就是本章第 02 节那条时间线的来源。
-    </p>
+      <p class="dim" style="font-size:13.5px">这四行输出，就是第 02 节那条时间线的来源。</p>
+    </div>
   </div>
-</div>
+</details>
 
 <div class="nextup">
-  下一章：<b>05 redo log 与崩溃恢复</b> —— 刚才说 undo 存旧版本、redo 存「我改了哪个页」。
+  下一章：<b>05 redo log 与崩溃恢复</b> —— undo 存旧版本，redo 存「我改了哪个页」。
   redo 才是那个保证「断电也不丢数据」的东西：WAL，脏页可以慢慢刷，redo 必须先落盘。
   <a href="Redo-Log.html">→ 下一节</a>
 </div>
@@ -395,237 +305,111 @@ mysql&gt; SELECT * FROM t_mvcc WHERE id = 1;   -- v1（新快照）</pre>
 <script>
 (function () {
   'use strict';
-  var T = window.MYSQL_TREE;
   var LAB = window.MYSQL_LAB2;
-  var PS = T.meta.page_size;
+  var MVCC = LAB.mvcc;
 
   function $(id) { return document.getElementById(id); }
-  function el(tag, cls, txt) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (txt !== undefined && txt !== null) e.textContent = txt;
-    return e;
-  }
-  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
       return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c];
     });
   }
 
-  var MVCC = LAB.mvcc;
-  var UNDO = LAB.undo;
-  var V = LAB.variables.values;
-  var PRIMARY = T.index.trees[0];
+  var iso = 'RR';
+  var step = 0;
+  var timer = null;
+  var V0 = MVCC.before[0][1];
+  var V1 = MVCC.other_session_sees[0][1];
 
-  /* ---------- 顶部开关：切三种现场 ---------- */
-  var MODES = [
-    { k: 'mvcc', label: 'MVCC 快照时间线' },
-    { k: 'undo', label: 'undo 指标' },
-    { k: 'long', label: '长事务现场' }
-  ];
-  var curMode = 'mvcc';
-
-  var sw = $('modeSwitch');
-  sw.appendChild(el('span', 'lab', '看哪一块：'));
-  MODES.forEach(function (m) {
-    var b = el('button', null, m.label);
-    if (curMode === m.k) b.classList.add('on');
-    b.onclick = function () {
-      curMode = m.k;
-      Array.prototype.forEach.call(sw.querySelectorAll('button'), function (c) { c.classList.remove('on'); });
-      b.classList.add('on');
-      renderMode();
-    };
-    sw.appendChild(b);
-  });
-
-  /* ================= 02 时间线 ================= */
-  function renderTimeline() {
-    var host = $('timeline');
-    host.innerHTML = '';
-    var steps = [
-      { who: '会话 A', cls: 'whoA', now: false,
-        body: '<b>BEGIN</b> —— 事务开始，此刻还没有快照<br>' +
-              '<span class="dim">事务号已分配，但还没读任何东西</span>' },
-      { who: '会话 A', cls: 'whoA', now: false,
-        body: '<b>SELECT * FROM t_mvcc WHERE id = 1</b> —— <b>快照建立</b><br>' +
-              '读到 <span class="val">' + esc(MVCC.before[0][1]) + '</span>' },
-      { who: '会话 B', cls: 'whoB', now: false,
-        body: '<b>UPDATE … SET v = \'v1-committed\'</b> 然后 <b>COMMIT</b><br>' +
-              '旧版本进 undo，新版本写进聚簇索引；B 自己读到 ' +
-              '<span class="val">' + esc(MVCC.other_session_sees[0][1]) + '</span>' },
-      { who: '会话 A', cls: 'whoA', now: true,
-        body: '<b>再 SELECT 一次</b> —— 快照没变，还是旧值<br>' +
-              '读到 <span class="old">' + esc(MVCC.after[0][1]) + '</span>　' +
-              '<span class="dim">（B 已提交，但 A 的快照里没有它）</span>' },
-      { who: '会话 A', cls: 'whoA', now: false,
-        body: '<b>COMMIT</b> —— 快照释放<br>' +
-              '<span class="dim">下一条 SELECT 是新事务、新快照</span>' },
-      { who: '会话 A', cls: 'whoA', now: false,
-        body: '<b>再 SELECT 一次</b> —— 新快照里有 B 的提交了<br>' +
-              '读到 <span class="val">' + esc(MVCC.after_commit[0][1]) + '</span>' }
-    ];
-    steps.forEach(function (s, i) {
-      var row = el('div', 'step' + (s.now ? ' now' : ''));
-      row.appendChild(el('div', 'no', String(i + 1)));
-      row.appendChild(el('div', 'who ' + s.cls, s.who));
-      var body = el('div', 'body');
-      body.innerHTML = s.body;
-      row.appendChild(body);
-      host.appendChild(row);
-    });
-
-    var rows = ['<tr><th>时刻</th><th>会话</th><th>读到的值</th><th>为什么</th></tr>'];
-    rows.push('<tr><td>快照建立后</td><td class="mono">A</td><td class="n">' +
-      esc(MVCC.before[0][1]) + '</td><td>快照里只有当时已提交的值</td></tr>');
-    rows.push('<tr><td>B 提交后</td><td class="mono">B</td><td class="n">' +
-      esc(MVCC.other_session_sees[0][1]) + '</td><td>B 自己的事务当然看得见自己写的</td></tr>');
-    rows.push('<tr><td>B 提交后（<b>快照未变</b>）</td><td class="mono">A</td><td class="n err">' +
-      esc(MVCC.after[0][1]) + '</td><td>A 的快照建立于 B 提交之前 → 看不见</td></tr>');
-    rows.push('<tr><td>A 提交后（<b>新快照</b>）</td><td class="mono">A</td><td class="n ok">' +
-      esc(MVCC.after_commit[0][1]) + '</td><td>旧快照已释放，新快照里有 B 的提交</td></tr>');
-    $('mvccTable').innerHTML = rows.join('');
+  function stopAuto() {
+    if (timer) { clearInterval(timer); timer = null; }
+    $('mvAuto').textContent = '▶ 自动';
   }
 
-  /* ================= 03 隐藏列 ================= */
-  var TYPE_OF = { id: 'INT', email: 'VARCHAR(64)', city: 'VARCHAR(20)',
-    DB_TRX_ID: '事务号 · 6 B', DB_ROLL_PTR: '回滚指针 · 7 B' };
-
-  function renderHidden() {
-    var recs = PRIMARY.records.slice(0, 2);
-    var host = $('hiddenBox');
-    host.innerHTML = '';
-
-    var fl = el('div', 'fields');
-    recs.forEach(function (rec, ri) {
-      rec.decoded.fields.forEach(function (f) {
-        var hidden = (f.name === 'DB_TRX_ID' || f.name === 'DB_ROLL_PTR');
-        var row = el('div', 'f' + (hidden ? ' hid' : ''));
-        row.appendChild(el('div', 'nm', f.name + (ri ? ' (第2条)' : '')));
-        row.appendChild(el('div', 'ty', TYPE_OF[f.name] || (f.bytes + ' B')));
-        row.appendChild(el('div', 'of', '@' + f.offset + ' · ' + f.bytes + ' B'));
-        row.appendChild(el('div', 'vl', f.hex ? f.hex : f.value));
-        fl.appendChild(row);
-      });
-    });
-    host.appendChild(fl);
-
-    // 对照表
-    var rows = ['<tr><th>列</th><th>字节</th><th>第 1 条记录</th><th>第 2 条记录</th></tr>'];
-    var names = recs[0].decoded.fields.map(function (f) { return f.name; });
-    names.forEach(function (n, i) {
-      var a = recs[0].decoded.fields[i], b = recs[1].decoded.fields[i];
-      var hid = (n === 'DB_TRX_ID' || n === 'DB_ROLL_PTR');
-      rows.push('<tr>' +
-        '<td' + (hid ? ' class="mono" style="color:var(--violet)"' : ' class="mono"') + '>' + n + '</td>' +
-        '<td class="n">' + a.bytes + '</td>' +
-        '<td class="mono">' + esc(a.hex || a.value) + '</td>' +
-        '<td class="mono">' + esc(b.hex || b.value) + '</td></tr>');
-    });
-    rows.push('<tr><td class="dim">记录总长</td><td class="n">' + recs[0].decoded.record_bytes + '</td>' +
-      '<td class="dim" colspan="2">5 记录头 + ' + recs[0].decoded.lens_count + ' 长度字节 + 数据</td></tr>');
-    $('hidTable').innerHTML = rows.join('');
+  function setIso(k) {
+    iso = k;
+    $('isoRR').classList.toggle('on', k === 'RR');
+    $('isoRC').classList.toggle('on', k === 'RC');
+    reset();
   }
 
-  /* ================= 04 undo 表空间 ================= */
-  function renderSpaces() {
-    var sp = UNDO.spaces;
-    var rows = ['<tr>' + sp.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>'];
-    sp.rows.forEach(function (r) {
-      rows.push('<tr>' + r.map(function (v, i) {
-        if (i === 1 || i === 2 || i === 3) return '<td class="mono">' + esc(v) + '</td>';
-        if (i === 0) return '<td class="n dim">' + v + '</td>';
-        if (i === 4) return '<td class="n">' + fmt(v) + '</td>';
-        if (i === 5 || i === 6) return '<td class="n">' + fmt(v) + ' <span class="dim">(' + (v / PS) + ' 页)</span></td>';
-        return '<td class="n">' + v + '</td>';
-      }).join('') + '</tr>');
+  function reset() {
+    stopAuto();
+    step = 0;
+    draw();
+  }
+
+  function draw() {
+    var hasNew = step >= 2;
+    var read = '—';
+    if (step === 1) read = V0;
+    if (step === 3) read = (iso === 'RR' ? V0 : V1);
+    if (step >= 5) read = V1;
+
+    $('vCurVal').textContent = hasNew ? V1 : V0;
+    $('vCurWho').textContent = hasNew ? '事务 B 写入' : '初始数据';
+    $('vCurBadge').textContent = '最新';
+    $('vOldVal').textContent = hasNew ? V0 : '—';
+    $('vOldWho').textContent = hasNew ? '事务 A 的旧版本' : '还没有旧版本';
+    $('vOldBadge').textContent = hasNew ? '旧版' : '空';
+
+    $('vCur').className = 'ver cur' + (step === 2 ? ' on' : '');
+    $('vOld').className = 'ver old' + (hasNew ? '' : ' off') + (step === 3 && iso === 'RR' ? ' on' : '');
+    if (!hasNew) $('vOld').style.opacity = '.35'; else $('vOld').style.opacity = '1';
+
+    var rv = '';
+    if (step === 0) rv = 'A 还没开始，没有快照。';
+    else if (step === 1) rv = '<b>A 的快照已建立</b>：此刻 B 还没开始，名单里只有已提交的初始数据。';
+    else if (step === 2) rv = '<b>B 已提交</b>。A 的快照没变，名单里仍然没有 B。';
+    else if (step === 3) {
+      rv = iso === 'RR'
+        ? '<b>A 用旧快照读</b>：B 不在名单里 → 沿 DB_ROLL_PTR 退回 ' + V0 + '。'
+        : '<b>RC：每条 SELECT 新建快照</b>：B 已在名单里 → 直接读当前版 ' + V1 + '。';
+    } else if (step === 4) rv = '<b>A COMMIT</b>：快照释放。下一次 SELECT 会建新快照。';
+    else rv = '<b>新快照</b>：B 的提交已经在名单里 → 读到 ' + V1 + '。';
+    $('rvBox').innerHTML = rv;
+
+    $('gVer').textContent = hasNew ? '2' : '1';
+    $('gRead').textContent = read;
+    $('gSnap').textContent = (step >= 1 && step <= 3) ? '有' : '无';
+    $('gSnap').style.color = (step >= 1 && step <= 3) ? 'var(--green)' : 'var(--dim)';
+
+    var tr = [];
+    if (step >= 1) tr.push('① <b>A BEGIN</b> → SELECT ' + V0 + '，快照建立。');
+    if (step >= 2) tr.push('③ <b>B UPDATE + COMMIT</b> → 新版本 ' + V1 + '，旧版 ' + V0 + ' 进 undo。');
+    if (step >= 3) tr.push('④ <b>A 再 SELECT</b> → ' + (iso === 'RR' ? V0 + '（旧快照）' : V1 + '（新快照）') + '。');
+    if (step >= 4) tr.push('⑤ <b>A COMMIT</b>，快照释放。');
+    if (step >= 5) tr.push('⑥ <b>A 再 SELECT</b> → ' + V1 + '。');
+    tr = tr.map(function (s, i) {
+      return '<div class="' + (i === tr.length - 1 ? 'on' : '') + '">' + s + '</div>';
     });
-    $('spaceTable').innerHTML = rows.join('');
+    $('mvTrace').innerHTML = tr.join('');
+
+    $('mvNo').textContent = step === 0 ? '还没开始'
+      : (step >= 5 ? '读完 · ' + (iso === 'RR' ? 'RR' : 'RC') : '第 ' + step + ' / 5 步');
   }
 
-  /* ================= 05 长事务 ================= */
-  function renderLong() {
-    var L = UNDO.long_trx;
-    var rows = ['<tr><th>读</th><th>会话</th><th>读到的值</th><th>说明</th></tr>'];
-    rows.push('<tr><td class="mono">A</td><td class="mono">A</td><td class="n">' +
-      esc(L.a_reads[0][1]) + '</td><td>A 读自己的写 —— 未提交的值自己也看得见</td></tr>');
-    rows.push('<tr><td class="mono">B</td><td class="mono">B</td><td class="n">' +
-      esc(L.b_reads[0][1]) + '</td><td>A 没提交，B 只能看到旧版本</td></tr>');
-    rows.push('<tr><td colspan="2" class="mono">history list length</td><td class="n">' +
-      L.history_before + ' → <b>' + L.history_after + '</b></td>' +
-      '<td>before = after —— 这次<b>没有涨</b>（A 还没提交）</td></tr>');
-    $('longTable').innerHTML = rows.join('');
-
-    var mt = UNDO.metrics;
-    var keep = ['trx_rseg_history_len', 'trx_rseg_current_size', 'trx_active_transactions',
-      'purge_undo_log_pages', 'purge_truncate_history_count', 'undo_truncate_count',
-      'trx_commits_insert_update', 'trx_rollbacks', 'trx_ro_commits'];
-    var mrows = ['<tr><th>指标</th><th>子系统</th><th>COUNT</th><th>MAX</th><th>MIN</th><th>说明</th></tr>'];
-    mt.rows.forEach(function (r) {
-      if (keep.indexOf(r[0]) < 0) return;
-      mrows.push('<tr><td class="mono">' + r[0] + '</td><td class="dim">' + r[1] + '</td>' +
-        '<td class="n"><b>' + r[2] + '</b></td>' +
-        '<td class="n dim">' + (r[3] === null ? '—' : r[3]) + '</td>' +
-        '<td class="n dim">' + (r[4] === null ? '—' : r[4]) + '</td>' +
-        '<td class="dim">' + esc(r[6]) + '</td></tr>');
-    });
-    $('metricTable').innerHTML = mrows.join('');
+  function advance() {
+    if (step >= 5) { reset(); return; }
+    step++;
+    draw();
   }
 
-  /* ================= 06 purge ================= */
-  function renderPurge() {
-    // purge 计数已在 renderLong 的指标表里呈现；这里补事务清单
-    var trx = UNDO.trx;
-    var rows = ['<tr>' + trx.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>'];
-    trx.rows.forEach(function (r) {
-      rows.push('<tr>' + r.map(function (v, i) {
-        if (i === 0) return '<td class="n mono dim">' + v + '</td>';
-        if (i === 1) return '<td class="mono"><span class="pill wait">' + esc(v) + '</span></td>';
-        if (i === 2) return '<td class="mono dim">' + esc(v) + '</td>';
-        if (i === 5) return '<td class="mono dim">' + esc(v) + '</td>';
-        if (typeof v === 'number') return '<td class="n">' + fmt(v) + '</td>';
-        return '<td class="dim">—</td>';
-      }).join('') + '</tr>');
-    });
-    var host = $('longTable');
-    if (host) { /* 事务清单已在第 05 节文本中说明，这里不重复渲染 */ }
-  }
+  $('isoRR').onclick = function () { setIso('RR'); };
+  $('isoRC').onclick = function () { setIso('RC'); };
+  $('mvStep').onclick = advance;
+  $('mvReset').onclick = reset;
+  $('mvAuto').onclick = function () {
+    if (timer) { stopAuto(); return; }
+    reset();
+    $('mvAuto').textContent = '⏸ 暂停';
+    timer = setInterval(function () {
+      if (step >= 5) { stopAuto(); return; }
+      step++; draw();
+    }, 950);
+  };
 
-  /* ================= 顶部模式切换 ================= */
-  // 说明文字挂在 switch 行末尾。切按钮时会重复调 renderMode()，
-  // 所以这个节点只建一次、之后只改内容 —— 否则每点一次就多一行字。
-  var modeNote = null;
-
-  function renderMode() {
-    var host = $('modeSwitch');
-    if (!modeNote) {
-      modeNote = el('span', 'lab');
-      host.appendChild(modeNote);
-    }
-    var txt = '';
-    if (curMode === 'mvcc') {
-      txt = '快照隔离级别 ' + MVCC.isolation + '；A 建立的快照让 B 的提交对 A 不可见';
-    } else if (curMode === 'undo') {
-      var undoPages = UNDO.pages.rows.reduce(function (a, r) { return a + r[2]; }, 0);
-      var oldPages = UNDO.pages.rows[0][2];
-      txt = '缓冲池里 UNDO_LOG 页 ' + undoPages + ' 个（旧格式 ' + oldPages +
-        ' + 新格式 ' + (undoPages - oldPages) + '）；history list 长度 ' +
-        UNDO.long_trx.history_after;
-    } else {
-      txt = '长事务现场：3 个 RUNNING 事务，其中 trx 6277 改了 1 行还没提交；' +
-        'history list ' + UNDO.long_trx.history_before + ' → ' + UNDO.long_trx.history_after;
-    }
-    modeNote.innerHTML = '<span style="color:var(--dim);font-size:14px">' + esc(txt) + '</span>';
-  }
-
-  /* ================= 启动 ================= */
-  renderTimeline();
-  renderHidden();
-  renderSpaces();
-  renderLong();
-  renderPurge();
-  renderMode();
+  draw();
 })();
 </script>
 </body>

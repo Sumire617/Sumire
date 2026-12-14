@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>大字段：行外存储与 overflow 页 · 一行塞不下 16 KB 怎么办</title>
+<title>大字段：一行塞不下 16 KB 怎么办</title>
 <link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/site.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
@@ -12,285 +12,298 @@
 <link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/mysql-book.css?v=20261207182219">
 <style>
-  /* 本章追加：页格 / 大数块 / 步骤条 */
-  .tiles { display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; }
-  .tile { flex:1 1 148px; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:9px 13px; }
-  .tile b { display:block; font-size:20px; color:var(--accent); line-height:1.3; }
-  .tile span { color:var(--dim); font-size:12.5px; }
-  .tile.g b { color:var(--green); }
-  .tile.c b { color:var(--cyan); }
-  .tile.v b { color:var(--violet); }
-  .pgrow { display:flex; gap:7px; flex-wrap:wrap; margin:10px 0 6px; }
-  .pgbtn { font-size:13.5px; padding:4px 11px; }
-  .pgbtn small { color:var(--dim); margin-left:6px; font-size:11.5px; }
-  .pgbtn.on small { color:#12181f; }
-  .badge { display:inline-block; font-size:11.5px; padding:0 7px; border-radius:4px; border:1px solid var(--border); font-family:var(--mono); }
-  .badge.lob { border-color:var(--accent); color:var(--accent); }
-  .badge.idx { border-color:var(--green); color:var(--green); }
-  .badge.sys { border-color:var(--cyan); color:var(--cyan); }
-  .badge.unk { border-color:var(--warn); color:var(--warn); }
-  .badge.alloc { border-color:var(--faint); color:var(--faint); }
-  .step { display:flex; gap:12px; align-items:flex-start; padding:10px 13px; background:var(--panel); border:1px solid var(--border); border-radius:8px; margin:7px 0; }
-  .step .no { flex:0 0 26px; height:26px; line-height:26px; text-align:center; border-radius:50%; background:var(--accent); color:#12181f; font-weight:bold; font-size:13px; }
-  .step .bd { flex:1; min-width:0; }
-  .step .bd b { display:block; }
-  .step .bd small { color:var(--dim); font-size:13.5px; }
-  .slot { font-family:var(--mono); font-size:13.5px; }
-  .slot i { font-style:normal; color:var(--dim); }
-  .slot b { font-weight:normal; color:var(--accent); }
+  .secnote{font-size:13.5px;color:var(--dim);margin:6px 0 12px}
+  .rowcards{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+  .rowcard{flex:1 1 210px;border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--panel2,#0d1117)}
+  .rowcard .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .rowcard .hd b{font-weight:400}
+  .rowcard .len{font-family:var(--mono);font-size:12px;color:var(--dim)}
+  .rowcard .bar{height:9px;background:var(--panel);border-radius:4px;overflow:hidden;margin:7px 0}
+  .rowcard .bar i{display:block;height:100%;background:var(--blue)}
+  .rowcard.ext .bar i{background:var(--accent)}
+  .rowcard small{font-size:12.5px;color:var(--dim)}
+  .badge{display:inline-block;font-size:11.5px;padding:0 7px;border-radius:4px;border:1px solid var(--border);font-family:var(--mono)}
+  .badge.in{border-color:var(--green);color:var(--green)}
+  .badge.out{border-color:var(--accent);color:var(--accent)}
+  .badge.lob{border-color:var(--accent);color:var(--accent)}
+  .badge.idx{border-color:var(--green);color:var(--green)}
+  .badge.sys{border-color:var(--cyan);color:var(--cyan)}
+  .badge.unk{border-color:var(--warn);color:var(--warn)}
+  .badge.alloc{border-color:var(--faint);color:var(--faint)}
+
+  .packwrap{border:1px solid var(--border);border-radius:9px;padding:14px 16px;margin:14px 0;background:var(--panel)}
+  .pkctl{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .pkctl .lab{font-size:13px;color:var(--dim)}
+  .pkctl button{font-size:13px;padding:4px 11px}
+  .pack{display:flex;gap:12px;align-items:stretch}
+  .recside{flex:1 1 300px;min-width:0}
+  .recside h4,.lobside h4{margin:0 0 8px;font-size:12px;font-weight:400;color:var(--dim)}
+  .rectable{border:1px solid var(--border);border-radius:7px;overflow:hidden;font-family:var(--mono);font-size:12.5px}
+  .rectable .tr{display:flex;border-bottom:1px solid var(--border)}
+  .rectable .tr:last-child{border-bottom:0}
+  .rectable span{padding:9px 8px;border-right:1px solid var(--border);overflow:hidden;white-space:nowrap}
+  .rectable span:last-child{border-right:0}
+  .rectable .h{color:var(--dim);font-family:var(--sans)}
+  .rectable .id{flex:0 0 70px}
+  .rectable .head{flex:0 0 92px}
+  .rectable .body{flex:1;color:var(--accent);transition:.3s}
+  .rectable .body.moved{color:var(--faint);text-decoration:line-through;opacity:.55}
+  .rectable .body.ref{color:var(--green);text-decoration:none;opacity:1}
+  .recmeta{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;font-size:12.5px}
+  .recmeta span{border:1px solid var(--border);border-radius:5px;padding:3px 8px;background:var(--panel2,#0d1117);color:var(--dim)}
+  .recmeta b{color:var(--accent);font-weight:400;font-family:var(--mono)}
+  .lobside{flex:1 1 240px;min-width:0}
+  .lobpages{display:flex;gap:7px}
+  .lobpg{flex:1;border:1px solid var(--border);border-radius:7px;padding:8px;background:var(--panel2,#0d1117);min-height:112px;display:flex;flex-direction:column;gap:5px;transition:.3s}
+  .lobpg .ttl{font-size:11.5px;color:var(--dim);font-family:var(--mono)}
+  .lobpg .chunk{height:16px;border-radius:3px;background:rgba(255,138,76,.28);border:1px solid var(--accent);opacity:0;transform:translateY(-6px);transition:.35s}
+  .lobpg.on .chunk{opacity:1;transform:none}
+  .lobpg .emptyline{margin:auto;color:var(--faint);font-size:11.5px}
+  .lobpg.on .emptyline{display:none}
+  .ptrline{display:flex;align-items:center;gap:7px;margin-top:9px;font-size:12.5px;color:var(--dim);opacity:0;transition:.3s}
+  .ptrline.on{opacity:1}
+  .ptrline code{color:var(--green)}
+  .pknote{border-left:3px solid var(--accent);background:var(--panel2,#0d1117);border-radius:0 6px 6px 0;padding:9px 13px;font-size:13.5px;min-height:58px;margin-top:12px;color:var(--dim)}
+  .pknote b{color:var(--fg);font-weight:400}
+
+  .pgrow{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .pgbtn{font-size:13px;padding:4px 10px}
+  .pgbtn small{color:var(--dim);margin-left:5px;font-size:11px}
+  .pgbtn.on small{color:#12181f}
+
+  .refbar{display:flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;margin:12px 0 6px;font-family:var(--mono);font-size:12px}
+  .refbar button{flex:1;border:0;border-right:1px solid var(--border);border-radius:0;padding:10px 4px;background:var(--panel2,#0d1117);color:var(--dim);cursor:pointer;text-align:center;line-height:1.5}
+  .refbar button:last-child{border-right:0;flex:2}
+  .refbar button b{display:block;color:var(--fg);font-weight:400;font-size:11.5px}
+  .refbar button.on{background:rgba(255,138,76,.16);color:var(--accent)}
+  .refbar button.on b{color:var(--accent)}
+  .refdetail{min-height:62px;border-left:3px solid var(--accent);background:var(--panel2,#0d1117);border-radius:0 6px 6px 0;padding:9px 13px;font-size:13.5px;color:var(--dim)}
+  .refdetail b{color:var(--fg);font-weight:400}
+
+  .step{display:flex;gap:11px;align-items:flex-start;padding:8px 11px;background:var(--panel2,#0d1117);border:1px solid var(--border);border-radius:7px;margin:6px 0}
+  .step .no{flex:0 0 24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:var(--accent);color:#12181f;font-weight:bold;font-size:12px}
+  .step .bd{flex:1;min-width:0;font-size:13.5px}
+  .step .bd b{display:block;font-weight:400}
+  .step .bd small{color:var(--dim);font-size:12.5px}
+  pre.hex{font-size:11px;line-height:1.55;max-width:100%;overflow-x:auto}
+  #ovCardTable td.n{text-align:left}
+  @media (max-width:780px){
+    .pack{flex-direction:column}
+    .refbar{flex-wrap:wrap}
+    .refbar button{flex:1 1 50%;border-bottom:1px solid var(--border)}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<h1>🧱 大字段：行外存储与 overflow 页 —— 一行塞不下 16 KB 怎么办</h1>
-<p class="sub">
-  一行记录能不能比页还大？能。InnoDB 的办法不是把页撑大，而是把大字段<b>搬到页外</b>，
-  记录里只留一个指针。实验台里的 <code>t_overflow.ibd</code> 一共 8 个页：
-  1 个索引页装着 3 条记录，另外 <b>2 个 LOB 页</b>专门存大字段本体。
-</p>
+<h1>🧱 大字段：一行塞不下 16 KB 怎么办</h1>
+<p class="sub">页只有 16 KB，一行却可能有 30000 字节的正文。InnoDB 不把页撑大，也不报错 ——
+它把大字段搬到<b>页外</b>，记录里只留一个 20 字节的引用。
+这一页只讲三件事：什么时候搬、搬到哪、搬完记录长什么样。</p>
 
-<div class="nav">
-  <a href="../index.html">← Agent 篇</a>
-  <a href="index.html">MySQL 目录</a>
-  <a href="#s1">01 一行能有多大</a>
-  <a href="#s2">02 行内与行外</a>
-  <a href="#s3">03 8 个页的实测</a>
-  <a href="#s4">04 LOB 页</a>
-  <a href="#s5">05 20 字节指针</a>
-  <a href="#s6">06 怎么设计</a>
-  <a href="#s7">07 自己验</a>
+<div class="verdict">
+  <p class="vq">30000 字节的正文，怎么塞进 16 KB 的页？</p>
+  <p class="va"><b>不塞</b> <span class="dim">—— 正文搬到 2 个 LOB 页，记录里只留 20 字节指针</span></p>
+  <div class="vs">
+    <span><b>3</b>行记录</span>
+    <span><b>8</b>个页</span>
+    <span><b>2</b>个 LOB 页</span>
+    <span><b>20</b>字节引用</span>
+  </div>
 </div>
 
-<div class="panel">
-  <h3 style="margin-top:0">实验台</h3>
-  <p class="dim" style="font-size:14.5px; margin:0 0 8px">
-    MySQL 9.2.0 @ 127.0.0.1:3307，库 <code>innodb_lab</code>，<code>innodb_page_size=16384</code>。
-    本章的页清单、页类型分布、页内记录数来自 <code>mysql/data/innodb-tree.js</code>
-    （由 <code>tools/ibd-tree.py</code> 直接读 <code>t_overflow.ibd</code> 生成），
-    缓冲池分布与索引大小来自 <code>mysql/data/innodb-lab2.js</code>。
-  </p>
-  <div class="switch" id="modeSwitch"></div>
+<div class="tldr">
+  <span class="lab">这页讲</span>
+  <p>行内放不下时，InnoDB 挑最长的变长列，把正文铺到 LOB 页，记录里换成
+  <code>space id + 首页页号 + 段号 + 总长度 = 20 B</code>。
+  读的时候顺着这个指针去 LOB 链上取。</p>
 </div>
 
-<!-- ======================= 01 ======================= -->
-<h2 id="s1"><span class="num">01</span>一行到底能有多大</h2>
-<p>先把尺度摆出来。InnoDB 的<b>页</b>是 16 KB（<code>innodb_page_size</code> = 16384），
-表空间文件里装的全是页。所以「一行多大」这个问题，本质是「一行能占掉几个页」。</p>
+<div class="outline">
+  <a href="#s1"><b>01</b><span>三种长度</span><em>行内 / 行外</em></a>
+  <a href="#s2"><b>02</b><span>搬出去的过程</span><em>单步演示</em></a>
+  <a href="#s3"><b>03</b><span>8 个页的现场</span><em>真实页类型</em></a>
+  <a href="#s4"><b>04</b><span>20 字节指针</span><em>逐段拆开</em></a>
+  <a href="#s5"><b>05</b><span>该不该拆表</span><em>自己验</em></a>
+</div>
 
-<div class="tiles" id="ovTiles"></div>
+<!-- ================= 01 ================= -->
+<h2 id="s1"><span class="num">01</span>三种长度，三种命运</h2>
+<p>实验表 <code>t_overflow</code> 只有三列：<code>id INT</code>、<code>head VARCHAR(20)</code>、<code>body TEXT</code>。
+三行的 body 差了 1000 倍，命运也完全不同：</p>
 
-<p>实验台专门造了一张表来试这件事：<code>t_overflow</code>，三列
-<code>id INT</code> / <code>head VARCHAR(20)</code> / <code>body TEXT</code>，主键 <code>id</code>，
-塞了三行：</p>
-
-<div class="scroll">
-<table>
-  <tr><th>id</th><th>head</th><th>body</th><th>body 有多长</th></tr>
-  <tr><td class="n">1</td><td>short</td><td class="dim">这是一行短文本，完全装得进 16 KB 的页里。</td><td class="n">几十字节</td></tr>
-  <tr><td class="n">2</td><td>medium</td><td class="dim">2000 个 'M'</td><td class="n">2000 字节</td></tr>
-  <tr><td class="n">3</td><td>huge</td><td class="dim">30000 个 'H'</td><td class="n">30000 字节</td></tr>
-</table>
+<div class="rowcards">
+  <div class="rowcard">
+    <div class="hd"><b>id = 1</b><span class="badge in">行内</span></div>
+    <div class="len">body ≈ 几十字节</div>
+    <div class="bar"><i style="width:6%"></i></div>
+    <small>整行连同正文都在第 4 页里。</small>
+  </div>
+  <div class="rowcard">
+    <div class="hd"><b>id = 2</b><span class="badge in">行内</span></div>
+    <div class="len">body = 2 000 字节</div>
+    <div class="bar"><i style="width:7%"></i></div>
+    <small>2000 个 'M' 仍在页内 —— 还没到搬家的线。</small>
+  </div>
+  <div class="rowcard ext">
+    <div class="hd"><b>id = 3</b><span class="badge out">行外</span></div>
+    <div class="len">body = 30 000 字节</div>
+    <div class="bar"><i style="width:100%"></i></div>
+    <small>第 4 页里一个 'H' 都没有，只剩 20 字节引用。</small>
+  </div>
 </div>
 
 <div class="note">
-  同一个表，三行的 <code>body</code> 长度差了 15 倍。
-  它们在磁盘上并没有待在一起 —— 下面会看到，<b>id=3 那行根本不在索引页里</b>。
-</div>
-
-<!-- ======================= 02 ======================= -->
-<h2 id="s2"><span class="num">02</span>行内与行外：两种存法</h2>
-<p>InnoDB 给变长列留了后路。当一行的记录体<b>塞不进当前页</b>时，它不会报错，
-而是走「行外存储」（off-page / external storage）：</p>
-
-<div class="step">
-  <div class="no">1</div>
-  <div class="bd"><b>挑最长的那个变长列</b><small>先扔 body，它是这张表里唯一能扔的列</small></div>
-</div>
-<div class="step">
-  <div class="no">2</div>
-  <div class="bd"><b>把它写到页外的 LOB 页上</b><small>正文按顺序铺到若干个专用页里，页与页串成链</small></div>
-</div>
-<div class="step">
-  <div class="no">3</div>
-  <div class="bd"><b>记录里换成一个 20 字节的外部引用</b><small>指向第一个 LOB 页 + 总长度，其余字段原样留在页内</small></div>
-</div>
-
-<div class="note warn">
-  <b>阈值是怎么来的？</b>官方文档的说法是「约半个页」—— 因为页里除了记录体，
-  还要放 FIL 头、页头、infimum/supremum、页目录和用户记录头。
-  行内塞不下时，InnoDB 才会启用行外存储。<code>t_overflow</code> 用的是
-  <code>Dynamic</code> 行格式（实测 <code>INNODB_TABLESPACES.ROW_FORMAT</code> = <code>Dynamic</code>）。
-</div>
-
-<h3>三行分别落在哪</h3>
-<p>把 03 节里的页拆开看，答案很干净：</p>
-
-<div class="scroll">
-<table>
-  <tr><th>行</th><th>body 长度</th><th>落在哪</th><th>依据</th></tr>
-  <tr>
-    <td class="n">id = 1</td><td class="n">几十字节</td><td><span class="badge idx">行内</span></td>
-    <td class="dim">整行连同 body 都在第 4 页里</td>
-  </tr>
-  <tr>
-    <td class="n">id = 2</td><td class="n">2000 字节</td><td><span class="badge idx">行内</span></td>
-    <td class="dim">第 4 页里有一段<b>连续 2000 个 'M'</b>，就是它</td>
-  </tr>
-  <tr>
-    <td class="n">id = 3</td><td class="n">30000 字节</td><td><span class="badge lob">行外</span></td>
-    <td class="dim">第 4 页里<b>一个 'H' 都没有</b>，只剩一个 20 字节引用</td>
-  </tr>
-</table>
+  <b>阈值不是「16 KB」。</b>页里除了记录体，还要放 FIL 头、页头、infimum / supremum、页目录。
+  官方说法是「约半页」—— 实际可用空间远小于 16384 字节。行内塞不下，才启用行外存储。
 </div>
 
 <div class="note ok">
-  回头看第 01 章算出来的那个数字：<code>t_overflow</code> 第 4 页的 <code>fill_pct</code> 只有 <b>13.4%</b>。
-  当时那句话是「这一页还很空」—— 现在知道空在哪了：
-  <b>它不是没塞满，是 id=3 的行体根本不在这一页</b>。
+  <b>一个反直觉的观察：</b>第 4 页的 <code>fill_pct</code> 只有 <b>13.4%</b>。
+  不是这张表很空，而是 id=3 的正文根本不在这页 —— 它只留了个指针，当然占不满。
 </div>
 
-<!-- ======================= 03 ======================= -->
-<h2 id="s3"><span class="num">03</span>实测：8 个页里 2 个是 LOB 页</h2>
-<p><code>t_overflow.ibd</code> 整个文件只有 <b>8 个页</b>（131072 字节 ÷ 16384 = 8）。
-下面这 8 个页各是什么类型，页与页之间怎么串起来，都能从文件头读出来。
-<b>点上面的按钮切换视角。</b></p>
+<!-- ================= 02 ================= -->
+<h2 id="s2"><span class="num">02</span>搬出去的过程</h2>
+<p>点「单步」看 InnoDB 怎么把 30000 字节的 body 搬出记录。注意记录本身最后只剩一个引用。</p>
 
+<div class="packwrap">
+  <div class="pkctl">
+    <button class="primary" id="pkAuto">▶ 自动</button>
+    <button id="pkStep">⏭ 单步</button>
+    <button id="pkReset">↺ 重置</button>
+    <span class="lab" id="pkNo">第 0 / 3 步</span>
+  </div>
+
+  <div class="pack">
+    <div class="recside">
+      <h4>第 4 页里的记录（id=3）</h4>
+      <div class="rectable">
+        <div class="tr h"><span class="id">id 4B</span><span class="head">head 6B</span><span class="body">body 30 000B</span></div>
+        <div class="tr"><span class="id">3</span><span class="head">huge</span><span class="body" id="bodyF">HHHH… × 30000</span></div>
+      </div>
+      <div class="recmeta">
+        <span>记录体 <b id="recSize">约 30 KB</b></span>
+        <span>索引页占用 <b id="idxSize">不变</b></span>
+      </div>
+    </div>
+
+    <div class="lobside">
+      <h4>页外的 LOB 链</h4>
+      <div class="lobpages">
+        <div class="lobpg" id="lob5">
+          <div class="ttl">page 5 · LOB_FIRST</div>
+          <div class="chunk"></div><div class="chunk"></div><div class="chunk"></div>
+          <div class="emptyline">空</div>
+        </div>
+        <div class="lobpg" id="lob6">
+          <div class="ttl">page 6 · LOB_DATA</div>
+          <div class="chunk"></div><div class="chunk"></div><div class="chunk"></div>
+          <div class="emptyline">空</div>
+        </div>
+      </div>
+      <div class="ptrline" id="ptrLine">记录里的引用 <code>→ page 5</code> 顺着链取正文</div>
+    </div>
+  </div>
+
+  <div class="pknote" id="pkNote">第 0 步：30000 字节的正文想进 16 KB 的页 —— 装不下。</div>
+</div>
+
+<div class="note warn">
+  <b>为什么只搬 body？</b>InnoDB 挑「最长的变长列」。<code>id</code> 是定长 4 字节，
+  <code>head</code> 最多 20 字节，只有 <code>body</code> 值得搬。
+  如果表里有多个大字段，会按长度从大到小依次搬，直到记录能放下。
+</div>
+
+<div class="note">
+  <b>行格式决定能不能搬：</b>本机是 <code>ROW_FORMAT = Dynamic</code>（MySQL 5.7 起的默认）。
+  老的 <code>COMPACT</code> 也能行外存储，但只存前 768 字节前缀；
+  <code>DYNAMIC</code> 是整个字段搬走，记录里只留 20 字节引用。
+</div>
+
+<!-- ================= 03 ================= -->
+<h2 id="s3"><span class="num">03</span>8 个页的现场</h2>
+<p><code>t_overflow.ibd</code> 一共 131072 字节 = 8 个页。点页号看它是什么 —— 数据来自直接读文件头。</p>
+
+<div class="switch" id="modeSwitch"></div>
 <div id="modeBody"></div>
 
-<div class="note">
-  这张表最值得盯的是 <b>第 4 页</b>：类型 <code>INDEX</code>、<code>n_recs = 3</code>、
-  <code>index_id = 226</code>、<code>heap_top = 2290</code>。
-  3 条记录 = 实验台那 3 行，一行不少。
-  而第 5、6 页是 <b>LOB 页</b> —— 整个表的大字段本体就住在这两页里。
+<!-- ================= 04 ================= -->
+<h2 id="s4"><span class="num">04</span>20 字节指针，逐段拆开</h2>
+<p>第 4 页偏移 <code>2270–2289</code> 就是那个引用，正好 20 字节。点每一段看它是什么意思：</p>
+
+<pre class="hex">2270                                        2289
+┌────────────┬────────────┬────────────┬──────────────────────┐
+│ 00 00 00 1c│ 00 00 00 05│ 00 00 00 01│ 00 00 00 00 00 00 75 30│
+└────────────┴────────────┴────────────┴──────────────────────┘
+  space id     首页页号      段内序号          总长度（8B 大端）</pre>
+
+<div class="refbar" id="refBar">
+  <button data-k="0"><b>00 00 00 1c</b>space id</button>
+  <button data-k="1"><b>00 00 00 05</b>first page</button>
+  <button data-k="2"><b>00 00 00 01</b>page index</button>
+  <button data-k="3"><b>00 00 00 00 00 00 75 30</b>length</button>
 </div>
+<div class="refdetail" id="refDetail">点一段，看它的值和作用。</div>
 
-<!-- ======================= 04 ======================= -->
-<h2 id="s4"><span class="num">04</span>LOB 页：MySQL 8.0.30+ 的新玩法</h2>
-<p>「把大字段写到页外」这件事本身不新，老版本 InnoDB 就叫 <b>overflow 页</b>。
-但从 <b>MySQL 8.0.30</b> 起，MySQL 给这套机制换了一套专门的页类型，
-叫 <b>LOB</b>（Large Object）页，页类型码也重新划了一段：</p>
-
-<div class="scroll">
-<table>
-  <tr><th>类型码</th><th>常量名</th><th>干什么的</th></tr>
-  <tr><td class="n">22</td><td><code>FIL_PAGE_TYPE_LOB_INDEX</code></td><td class="dim">LOB 的索引页 —— 记着每个 LOB 对象落在哪些页上</td></tr>
-  <tr><td class="n">23</td><td><code>FIL_PAGE_TYPE_LOB_DATA</code></td><td class="dim">LOB 数据页 —— 大字段的正文片段</td></tr>
-  <tr><td class="n">24</td><td><code>FIL_PAGE_TYPE_LOB_FIRST</code></td><td class="dim">LOB 首 —— 一个 LOB 对象的链头，段头在这里</td></tr>
-  <tr><td class="n">25–29</td><td><code>ZLOB_*</code></td><td class="dim">压缩版 LOB（Z = zlib）：FIRST / DATA / INDEX / FRAG</td></tr>
-</table>
-</div>
-
-<p>缓冲池的页类型统计就是最好的证据 —— LOB 页<b>也进缓冲池</b>，而且是单独统计的：</p>
-
-<div class="scroll">
-<table id="lobPoolTable"></table>
-</div>
-
-<div class="note">
-  缓冲池里 <code>LOB_DATA</code> / <code>LOB_FIRST</code> / <code>LOB_INDEX</code> 三类都有页。
-  它们和普通 <code>INDEX</code> 页一样被 LRU 管着，但<b>类型是分开的</b>，
-  所以「索引页占了多少内存」「LOB 页占了多少内存」可以分开看 ——
-  一个大字段表能把索引页挤掉，本身就是种故障模式。
-</div>
-
-<div class="note warn">
-  <b>一个坑：LOB 页在表空间里，不在单独的文件里。</b>
-  本例的 LOB 页就在 <code>t_overflow.ibd</code> 内部（第 5、6 页），
-  记录里的引用写的 space id 也是 <b>28</b> —— 正是 <code>innodb_lab/t_overflow</code> 这个表空间的 id。
-  所谓「LOB 表空间」，指的是<b>表空间里专门划给 LOB 的页段</b>，不是另一个 <code>.ibd</code>。
-</div>
-
-<!-- ======================= 05 ======================= -->
-<h2 id="s5"><span class="num">05</span>记录里那个 20 字节的指针</h2>
-<p>行外存储真正的精妙之处在于：<b>记录本身只小了 20 字节</b>。
-原来 30000 字节的 <code>body</code>，在记录里变成一个 20 字节的引用。
-下面是直接读 <code>t_overflow.ibd</code> 第 4 页 <code>2270–2289</code> 字节得到的原始内容：</p>
-
-<pre class="hex">偏移 2270                                        偏移 2289
-┌────────────────────────────────────────────────┬────────────┐
-│ 00 00 00 1c │ 00 00 00 05 │ 00 00 00 01 │ 00 00 00 00 00 00 75 30 │
-└────────────┴────────────┴────────────┴──────────────┴──────────┘
-   space id        首页页号        段内序号            总长度（8 字节大端）
-     = 28            = 5             = 1              = 30000 字节</pre>
-
-<div class="scroll">
-<table>
-  <tr><th>偏移</th><th>长度</th><th>字段</th><th>值</th><th>意义</th></tr>
-  <tr><td class="n">2270</td><td class="n">4</td><td><code>space id</code></td><td class="n">28</td><td class="dim">LOB 链在哪个表空间里</td></tr>
-  <tr><td class="n">2274</td><td class="n">4</td><td><code>first page no</code></td><td class="n">5</td><td class="dim">链头页，就是第 5 页</td></tr>
-  <tr><td class="n">2278</td><td class="n">4</td><td><code>page index</code></td><td class="n">1</td><td class="dim">这是这个 LOB 的第几段</td></tr>
-  <tr><td class="n">2282</td><td class="n">8</td><td><code>length</code></td><td class="n">30000</td><td class="dim">大字段总长度，8 字节大端整数</td></tr>
-  <tr><td class="n">—</td><td class="n">20</td><td><b>合计</b></td><td class="n">20</td><td class="dim"><code>BTR_EXTERN_FIELD_REF_SIZE</code>，固定 20 字节</td></tr>
-</table>
-</div>
-
-<p>回看 <code>heap_top = 2290</code>：<code>2270 + 20 = 2290</code> ——
-<b>这条记录正好在第 2290 号字节结束</b>。也就是说 id=3 这条记录在索引页里只剩
-「头 + 主键 + head + 20 字节引用」，正文一点没留。</p>
+<p class="secnote">四段加起来 <b>4 + 4 + 4 + 8 = 20 字节</b>。<code>heap_top = 2290</code>，
+而 <code>2270 + 20 = 2290</code> —— id=3 的记录正好在这里结束，正文一点没留。</p>
 
 <div class="note ok">
-  <b>省下来的空间就是最大的收益。</b>id=3 那 30000 字节被挪到了 2 个 LOB 页上，
-  索引页因此能装下更多<b>行</b>，而不只是更多字节。
-  一张表里如果全是小行，索引页装得越多，扫表就越快。
+  <b>20 字节换 30000 字节。</b>索引页因此能装下更多<b>行</b>，不只是更多字节。
+  一张全是小行的表，索引页装得越满，扫表越快 —— 这也是第 02 章 15/16 规则的意义。
 </div>
 
-<!-- ======================= 06 ======================= -->
-<h2 id="s6"><span class="num">06</span>大字段该怎么设计</h2>
-<p>行外存储解决了「能不能装下」，但没解决「该不该这么设计」。
-先看这张表在 InnoDB 账本上的样子：</p>
+<!-- ================= 05 ================= -->
+<h2 id="s5"><span class="num">05</span>该不该拆表</h2>
+<p>行外存储解决「放得下」，不解决「该不该这么设计」。本机账本里这张表长这样：</p>
 
-<div class="scroll">
-<table id="ovCardTable"></table>
-</div>
+<div class="scroll"><table id="ovCardTable"></table></div>
 
-<p>注意 <code>AVG_ROW_LENGTH = 16384</code> —— <b>正好一个页</b>。
-<code>TABLE_ROWS = 3</code>，<code>DATA_LENGTH = 49152</code>（3 个页），
-<code>INDEX_LENGTH = 0</code>（主键是聚簇索引，不另算）。
-三行数据占了三个页，而其中两页装的其实是同一个 30000 字节的字符串。</p>
+<p class="secnote"><code>AVG_ROW_LENGTH = 16384</code> —— 正好一个页。三行数据占了三个页，
+其中两页装的其实是同一个 30000 字节的字符串。</p>
 
-<h3>更好的做法：拆表</h3>
-
-<pre class="sql">-- 不推荐：正文和主键挤在一张表
-CREATE TABLE t_overflow (
+<div class="two">
+  <div class="panel" style="margin-top:0">
+    <h3 style="margin-top:0">不推荐：正文和主键挤一张表</h3>
+<pre class="sql">CREATE TABLE t_overflow (
   id   INT NOT NULL,
   head VARCHAR(20) NOT NULL,
   body TEXT,
   PRIMARY KEY (id)
-) ENGINE=InnoDB;
-
--- 推荐：正文单独一张表，主表只剩「要找的行」
-CREATE TABLE t_overflow_head (
-  id   INT NOT NULL,
+) ENGINE=InnoDB;</pre>
+    <p class="dim" style="font-size:13.5px;margin-bottom:0">列表页只想看 id / head，也会把整行读进来，
+    再顺着指针去 LOB 页取正文。</p>
+  </div>
+  <div class="panel" style="margin-top:0">
+    <h3 style="margin-top:0">推荐：正文单独一张表</h3>
+<pre class="sql">CREATE TABLE t_overflow_head (
+  id INT NOT NULL,
   head VARCHAR(20) NOT NULL,
   PRIMARY KEY (id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE t_overflow_body (
-  id  INT NOT NULL,
+  id INT NOT NULL,
   body TEXT,
   PRIMARY KEY (id)
 ) ENGINE=InnoDB;</pre>
-
-<div class="note ok">
-  <b>为什么这样更好？</b>主表 <code>t_overflow_head</code> 的每一行都很小，
-  一个 16 KB 的页能装下<b>几十上百行</b>而不是 1 行。
-  扫主表（「列出所有 id 和 head」）变成一次顺序扫，
-  而不需要先解引用再跳去 LOB 页。
-  正文那种「大字段只按 id 取一次」的场景，单独一张表同样有主键可走。
+    <p class="dim" style="font-size:13.5px;margin-bottom:0">主表每行很小，一页能装几十上百行；
+    列表场景不碰正文，详情页再按 id 取。</p>
+  </div>
 </div>
 
 <div class="note warn">
-  <b>不要滥拆。</b>正文拆出去以后，每次读都要多一次索引查找 + 一次回表。
-  只有当「列表场景不读正文」且「正文确实很大」时，拆开的收益才盖过多一次查找的代价。
+  <b>不要滥拆。</b>正文拆出去后，每次读都要多一次索引查找 + 一次回表。
+  只有「列表不读正文」且「正文确实很大」时，拆开的收益才盖过多一次查找的代价。
 </div>
 
-<!-- ======================= 07 ======================= -->
-<h2 id="s7"><span class="num">07</span>自己验：能跑的命令清单</h2>
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">SQL（MySQL 9.2 可直接跑）</h3>
-<pre class="sql">-- 表空间与行格式
+<details style="margin-top:14px">
+  <summary>展开：SQL 清单与四个容易讲错的点</summary>
+  <div class="two" style="margin-top:10px">
+    <div>
+<pre class="sql">-- 行格式
 SELECT SPACE, NAME, ROW_FORMAT
 FROM INFORMATION_SCHEMA.INNODB_TABLESPACES
 WHERE NAME LIKE '%overflow%';
@@ -301,47 +314,34 @@ FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE
 WHERE PAGE_TYPE LIKE 'LOB%'
 GROUP BY PAGE_TYPE;
 
--- 4 号页是索引页，装 3 条记录
-SELECT PAGE_NUMBER, PAGE_TYPE, INDEX_NAME, NUMBER_RECORDS, DATA_SIZE
-FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE
-WHERE SPACE = 28
-ORDER BY PAGE_NUMBER;
-
--- 这张表的账面大小
-SELECT TABLE_NAME, TABLE_ROWS, DATA_LENGTH, INDEX_LENGTH, AVG_ROW_LENGTH
+-- 这张表的账面
+SELECT TABLE_NAME, TABLE_ROWS, DATA_LENGTH,
+       INDEX_LENGTH, AVG_ROW_LENGTH
 FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_NAME = 't_overflow';</pre>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">看字节（不需要装任何东西）</h3>
-<pre class="sh"># 页类型：8 个页各是什么
+    </div>
+    <div>
+<pre class="sh"># 8 个页各是什么类型
 python tools/ibd-tree.py G:/Sumire/sqlforge/.runtime/mysql/data/innodb_lab/t_overflow.ibd
 
-# 第 4 页（索引页）的记录、页目录、堆
+# 第 4 页的记录、页目录、堆
 python tools/ibd-dump.py G:/Sumire/sqlforge/.runtime/mysql/data/innodb_lab/t_overflow.ibd t_overflow</pre>
-    <p class="dim" style="font-size:14px; margin-top:10px">
-      两个脚本都是纯读取，不改文件、不需要停库。
-      生成的 JSON 再喂给 <code>tools/gen-tree-js.py</code>，就是本章页面上的那份数据。
-    </p>
+      <div class="scroll" style="margin-top:10px"><table>
+        <tr><th>容易讲错</th><th>实际</th></tr>
+        <tr><td class="err">一行最大 16 KB，超了报错</td><td>不报错，搬到行外，记录留 20 B 引用</td></tr>
+        <tr><td class="err">大字段在另一个 .ibd 里</td><td>就在本表空间，space id = 28</td></tr>
+        <tr><td class="err">fill 13.4% 说明表很空</td><td>正文搬走了，这页只装索引和指针</td></tr>
+        <tr><td class="err">overflow 页是 8.0.30 才有</td><td>行外存储一直有；8.0.30 换的是页类型</td></tr>
+      </table></div>
+    </div>
   </div>
-</div>
-
-<!-- ======================= 08 ======================= -->
-<h2 id="s8"><span class="num">08</span>四个最容易讲错的地方</h2>
-<div class="scroll">
-<table>
-  <tr><th>说法</th><th>实际</th></tr>
-  <tr><td>「一行最大 16 KB，超了会报错」</td><td>不会报错。InnoDB 把它挪到行外存储，记录里留 20 字节引用</td></tr>
-  <tr><td>「大字段存在另一个 <code>.ibd</code> 文件里」</td><td>就在本表空间内。本例 space id = 28，和 <code>t_overflow.ibd</code> 是同一个表空间</td></tr>
-  <tr><td>「第 4 页 fill_pct 只有 13.4%，说明表很空」</td><td>恰恰相反：是因为 id=3 的行体搬走了，这一页<b>装的是索引不是数据</b></td></tr>
-  <tr><td>「overflow 页是 MySQL 8.0.30 才有」</td><td>行外存储一直都有；8.0.30 改的是<b>页类型</b>：换成 LOB_INDEX / LOB_DATA / LOB_FIRST 这一套</td></tr>
-</table>
-</div>
+</details>
 
 <div class="nextup">
-  <b>下一章：</b><a href="Optimizer.html">09 · 优化器与索引选择</a> ——
-  行外存储解决了「放得下」，但「放得下 ≠ 查得快」。
-  下一章看优化器怎么在九条真实 SQL 里挑索引，以及它挑错的几种情况。
+  下一章：<b>09 优化器与索引选择</b> —— 行外存储解决了「放得下」，
+  但「放得下 ≠ 查得快」。下一章看优化器怎么在九条真实 SQL 里挑索引，
+  以及它挑错的几种情况。
+  <a href="Optimizer.html">→ 下一节</a>
 </div>
 
 </div>
@@ -354,32 +354,15 @@ python tools/ibd-dump.py G:/Sumire/sqlforge/.runtime/mysql/data/innodb_lab/t_ove
 (function () {
   'use strict';
   var LAB = window.MYSQL_LAB2;
-  var TREE = window.MYSQL_TREE;
-  var OV = TREE.overflow;
+  var OV = window.MYSQL_TREE.overflow;
 
-  var $ = function (id) { return document.getElementById(id); };
+  function $(id) { return document.getElementById(id); }
+  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
 
-  // MySQL 9.2 的 LOB 页类型码。数据文件里存的是 type_code，type_name 那一栏
-  // 的 LOB_FIRST / LOB_DATA 写反了（tools/gen-tree-js.py 的对照表问题），
-  // 这里以 type_code 为准，名字按官方 fil0fil.h 还原。
   var LOB_TYPE = {
     22: 'LOB_INDEX', 23: 'LOB_DATA', 24: 'LOB_FIRST',
     25: 'ZLOB_FIRST', 26: 'ZLOB_DATA', 27: 'ZLOB_INDEX', 28: 'ZLOB_FRAG', 29: 'ZLOB_FRAG_ENTRY'
   };
-
-  function el(tag, cls, txt) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (txt !== undefined && txt !== null) e.textContent = txt;
-    return e;
-  }
-  function esc(s) {
-    return String(s).replace(/[&<>"]/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-    });
-  }
-  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
-  function kb(n) { return (n / 1024).toFixed(n % 1024 === 0 ? 0 : 1) + ' KB'; }
   function typeName(p) { return LOB_TYPE[p.type_code] || p.type_name; }
   function badgeCls(p) {
     if (LOB_TYPE[p.type_code]) return 'lob';
@@ -389,86 +372,91 @@ python tools/ibd-dump.py G:/Sumire/sqlforge/.runtime/mysql/data/innodb_lab/t_ove
     return 'sys';
   }
 
-  /* ---------------- 01 大数块 ---------------- */
-  function renderTiles() {
-    var v = LAB.variables.values;
-    var host = $('ovTiles');
-    host.innerHTML = '';
-    [
-      [fmt(v.page_size), '页大小（字节）', ''],
-      [fmt(OV.size), OV.file + ' 的总字节', ''],
-      [OV.pages, '文件里的页数', 'c'],
-      [OV.leaf.n_recs, '索引页里的记录数', 'g'],
-      [OV.leaf.fill_pct + '%', '索引页的 fill_pct', 'v']
-    ].forEach(function (t) {
-      var d = el('div', 'tile' + (t[2] ? ' ' + t[2] : ''));
-      d.appendChild(el('b', null, t[0]));
-      d.appendChild(el('span', null, t[1]));
-      host.appendChild(d);
-    });
+  /* ---------- 02 搬家单步 ---------- */
+  var step = 0, timer = null;
+
+  var NOTES = [
+    '<b>第 0 步：</b>30000 字节的正文想进 16 KB 的页 —— 装不下。',
+    '<b>第 1 步：挑列。</b>id 是定长 4 B，head 最多 20 B，只有 body 值得搬。',
+    '<b>第 2 步：写出去。</b>body 按顺序铺到页外的 LOB 页，page 5 是链头，page 6 接在后面。',
+    '<b>第 3 步：留引用。</b>记录里换成一个 20 B 指针：表空间 28、首页 5、段号 1、总长 30000。'
+  ];
+
+  function drawPack() {
+    $('bodyF').classList.toggle('moved', step === 1 || step === 2);
+    $('bodyF').classList.toggle('ref', step >= 3);
+    $('bodyF').textContent = step >= 3 ? '20 B 引用 → page 5' :
+      (step >= 1 ? 'HHHH… × 30000（要搬走）' : 'HHHH… × 30000');
+
+    $('lob5').classList.toggle('on', step >= 2);
+    $('lob6').classList.toggle('on', step >= 2);
+    $('ptrLine').classList.toggle('on', step >= 3);
+
+    $('recSize').textContent = step >= 3 ? '约 50 B' : '约 30 KB';
+    $('idxSize').textContent = step >= 3 ? '只剩指针' : '不变';
+    $('pkNote').innerHTML = NOTES[step];
+    $('pkNo').textContent = '第 ' + step + ' / 3 步';
   }
 
-  /* ---------------- 04 LOB 缓冲池 ---------------- */
-  function renderLobPool() {
-    var rows = LAB.buffer_pool.by_type.rows;
-    var cols = LAB.buffer_pool.by_type.columns;
-    var want = ['LOB_INDEX', 'LOB_DATA', 'LOB_FIRST'];
-    var picked = rows.filter(function (r) { return want.indexOf(r[0]) >= 0; });
-    var total = 0;
-    rows.forEach(function (r) { total += r[1]; });
-    var out = '<tr><th>' + cols[0] + '</th><th>页数</th><th>占缓冲池</th></tr>';
-    picked.forEach(function (r) {
-      out += '<tr><td><span class="badge lob">' + r[0] + '</span></td>' +
-        '<td class="n">' + r[1] + '</td>' +
-        '<td class="n dim">' + (r[1] / total * 100).toFixed(3) + '%</td></tr>';
-    });
-    out += '<tr><td class="dim">合计</td><td class="n">' +
-      picked.reduce(function (a, b) { return a + b[1]; }, 0) + '</td>' +
-      '<td class="n dim">缓冲池共 ' + fmt(total) + ' 页</td></tr>';
-    $('lobPoolTable').innerHTML = out;
+  function resetPack() {
+    if (timer) { clearInterval(timer); timer = null; }
+    step = 0;
+    drawPack();
   }
 
-  /* ---------------- 06 账面 ---------------- */
-  function renderCard() {
-    var c = LAB.optimizer.table_card.columns;
-    var row = LAB.optimizer.table_card.rows.filter(function (r) { return r[0] === 't_overflow'; })[0];
-    if (!row) { $('ovCardTable').innerHTML = ''; return; }
-    var out = '<tr><th>字段</th><th>值</th></tr>';
-    c.forEach(function (name, i) {
-      out += '<tr><td class="dim">' + name + '</td><td class="n">' + esc(row[i]) + '</td></tr>';
-    });
-    $('ovCardTable').innerHTML = out;
+  function nextPack() {
+    if (step >= 3) { resetPack(); return; }
+    step++;
+    drawPack();
   }
 
-  /* ---------------- 03 模式切换 ---------------- */
-  var mode = 'pages';
-  var curPage = 4;
+  $('pkStep').onclick = nextPack;
+  $('pkReset').onclick = resetPack;
+  $('pkAuto').onclick = function () {
+    if (timer) { clearInterval(timer); timer = null; return; }
+    resetPack();
+    timer = setInterval(function () {
+      if (step >= 3) { clearInterval(timer); timer = null; return; }
+      step++;
+      drawPack();
+    }, 900);
+  };
 
-  function renderModeSwitch() {
+  /* ---------- 03 页清单 ---------- */
+  var mode = 'pages', curPage = 4;
+
+  function renderSwitch() {
     var host = $('modeSwitch');
-    host.innerHTML = '';
-    var lab = el('span', 'lab', '视角：');
-    host.appendChild(lab);
-    [['pages', '看哪一页'], ['dist', '看页类型分布']].forEach(function (m) {
-      var b = el('button', mode === m[0] ? 'on' : '', m[1]);
-      b.onclick = function () { mode = m[0]; renderModeSwitch(); renderModeBody(); };
+    host.innerHTML = '<span class="lab">视角：</span>';
+    [['pages', '看单个页'], ['dist', '看类型分布']].forEach(function (m) {
+      var b = document.createElement('button');
+      b.textContent = m[1];
+      if (mode === m[0]) b.classList.add('on');
+      b.onclick = function () {
+        mode = m[0];
+        host.querySelectorAll('button').forEach(function (c) { c.classList.remove('on'); });
+        b.classList.add('on');
+        renderBody();
+      };
       host.appendChild(b);
     });
   }
 
-  function renderModeBody() {
+  function renderBody() {
     var host = $('modeBody');
     host.innerHTML = '';
-    if (mode === 'pages') renderPageMode(host);
-    else renderDistMode(host);
+    if (mode === 'pages') renderPages(host);
+    else renderDist(host);
   }
 
-  function renderPageMode(host) {
-    var row = el('div', 'pgrow');
+  function renderPages(host) {
+    var row = document.createElement('div');
+    row.className = 'pgrow';
     OV.page_list.forEach(function (p) {
-      var b = el('button', 'pgbtn' + (p.page_no === curPage ? ' on' : ''));
+      var b = document.createElement('button');
+      b.className = 'pgbtn' + (p.page_no === curPage ? ' on' : '');
       b.innerHTML = '页 ' + p.page_no + '<small>' + typeName(p) + '</small>';
-      b.onclick = function () { curPage = p.page_no; renderModeBody(); };
+      b.onclick = function () { curPage = p.page_no; renderBody(); };
       row.appendChild(b);
     });
     host.appendChild(row);
@@ -476,120 +464,157 @@ python tools/ibd-dump.py G:/Sumire/sqlforge/.runtime/mysql/data/innodb_lab/t_ove
     var p = OV.page_list.filter(function (x) { return x.page_no === curPage; })[0];
     if (!p) return;
 
-    var panel = el('div', 'panel');
-    panel.innerHTML = '<h3 style="margin-top:0">第 ' + p.page_no + ' 号页 · ' +
-      '<span class="badge ' + badgeCls(p) + '">' + typeName(p) + '</span></h3>';
+    var panel = document.createElement('div');
+    panel.className = 'panel';
+    panel.innerHTML = '<h3 style="margin-top:0">第 ' + p.page_no + ' 页 · <span class="badge ' +
+      badgeCls(p) + '">' + typeName(p) + '</span></h3>';
 
     var out = '<tr><th>字段</th><th>值</th><th>说明</th></tr>';
-    out += '<tr><td><code>FIL_PAGE_TYPE</code></td><td class="n">' + p.type_code + '</td>' +
-      '<td class="dim">页类型码' + (LOB_TYPE[p.type_code] ? '，即 ' + LOB_TYPE[p.type_code] : '') + '</td></tr>';
+    out += '<tr><td><code>FIL_PAGE_TYPE</code></td><td class="n">' + p.type_code +
+      '</td><td class="dim">页类型码</td></tr>';
     out += '<tr><td>类型</td><td>' + typeName(p) + '</td><td class="dim">这一页是什么</td></tr>';
-    out += '<tr><td><code>prev</code></td><td class="n">' + p.prev + '</td>' +
-      '<td class="dim">' + (p.prev === 4294967295 ? '没有上一页（FIL_NULL）' : '上一页页号') + '</td></tr>';
-    out += '<tr><td><code>next</code></td><td class="n">' + p.next + '</td>' +
-      '<td class="dim">' + (p.next === 4294967295 ? '没有下一页（FIL_NULL）' : '下一页页号') + '</td></tr>';
-    out += '<tr><td><code>lsn</code></td><td class="n">' + p.lsn + '</td>' +
-      '<td class="dim">最近一次修改的日志序号</td></tr>';
+    var fsp = p.type_name === 'FSP_HDR';
+    out += '<tr><td><code>prev</code></td><td class="n">' + p.prev + '</td><td class="dim">' +
+      (fsp ? 'FSP 头字段，不是页链指针' : (p.prev === 4294967295 ? '没有上一页（FIL_NULL）' : '上一页页号')) + '</td></tr>';
+    out += '<tr><td><code>next</code></td><td class="n">' + p.next + '</td><td class="dim">' +
+      (fsp ? 'FSP 头字段，不是页链指针' : (p.next === 4294967295 ? '没有下一页（FIL_NULL）' : '下一页页号')) + '</td></tr>';
+    out += '<tr><td><code>lsn</code></td><td class="n">' + p.lsn + '</td><td class="dim">最近修改的日志序号</td></tr>';
     if (p.n_recs !== undefined) {
-      out += '<tr><td><code>n_recs</code></td><td class="n">' + p.n_recs + '</td>' +
-        '<td class="dim">这一页里的活记录条数 —— 正好是 3 行</td></tr>';
-      out += '<tr><td><code>heap_top</code></td><td class="n">' + p.heap_top + '</td>' +
-        '<td class="dim">堆顶，id=3 的记录在这里结束（2270 + 20 = 2290）</td></tr>';
-      out += '<tr><td><code>index_id</code></td><td class="n">' + p.index_id + '</td>' +
-        '<td class="dim">这棵 B+ 树的编号</td></tr>';
-      out += '<tr><td><code>level</code></td><td class="n">' + p.level + '</td>' +
-        '<td class="dim">页在树里的层号，0 是叶子</td></tr>';
-    }
-    if (LOB_TYPE[p.type_code]) {
-      out += '<tr><td>页里装的是</td><td>' +
-        (p.type_code === 24 ? 'LOB 链头 + 第一段正文' :
-          p.type_code === 23 ? 'LOB 正文的一段' : 'LOB 索引') +
-        '</td><td class="dim">id=3 那 30000 字节的正文</td></tr>';
+      out += '<tr><td><code>n_recs</code></td><td class="n">' + p.n_recs +
+        '</td><td class="dim">活记录数 —— 正好 3 行</td></tr>';
+      out += '<tr><td><code>heap_top</code></td><td class="n">' + p.heap_top +
+        '</td><td class="dim">堆顶；id=3 的记录在 2290 结束</td></tr>';
+      out += '<tr><td><code>index_id</code></td><td class="n">' + p.index_id +
+        '</td><td class="dim">B+ 树编号</td></tr>';
     }
     panel.innerHTML += '<div class="scroll"><table>' + out + '</table></div>';
     host.appendChild(panel);
 
+    var note = document.createElement('div');
+    note.className = 'note ' + (LOB_TYPE[p.type_code] ? 'ok' : '');
     if (LOB_TYPE[p.type_code]) {
-      var n = el('div', 'note ok');
-      n.innerHTML = '这一页<b>不属于任何索引</b>。它是 LOB 链上的一环，' +
+      note.innerHTML = '这一页<b>不属于任何索引</b>，是 LOB 链上的一环。' +
         '记录里的 20 字节引用指着链头（第 5 页），顺着链才能取到正文。';
-      host.appendChild(n);
     } else if (p.type_name === 'INDEX') {
-      var n2 = el('div', 'note ok');
-      n2.innerHTML = '这是唯一一棵 B+ 树的叶子页。<b>3 条记录 = 3 行</b>，' +
-        '但其中 id=3 的正文已经被挪走，所以这一页只占了 ' + OV.leaf.fill_pct + '%。';
-      host.appendChild(n2);
+      note.innerHTML = '唯一一棵 B+ 树的叶子页。<b>3 条记录 = 3 行</b>，' +
+        '但 id=3 的正文搬走了，所以只占了 ' + OV.leaf.fill_pct + '%。';
+    } else {
+      note.innerHTML = '表空间自己的管理页，不装用户数据。';
     }
+    host.appendChild(note);
   }
 
-  function renderDistMode(host) {
-    var byType = OV.by_type;
-    var names = Object.keys(byType);
-    var total = 0;
-    names.forEach(function (k) { total += byType[k]; });
+  function renderDist(host) {
+    var by = OV.by_type;
+    var names = Object.keys(by);
+    var total = names.reduce(function (a, k) { return a + by[k]; }, 0);
     var colors = {
-      INDEX: 'var(--green)', UNKNOWN: 'var(--warn)', ALLOCATED: 'var(--faint)',
-      FSP_HDR: 'var(--cyan)', IBUF_BITMAP: 'var(--cyan)', INODE: 'var(--cyan)', SDI: 'var(--cyan)'
+      INDEX: 'var(--green)', LOB_FIRST: 'var(--accent)', LOB_DATA: 'var(--violet)',
+      UNKNOWN: 'var(--warn)', ALLOCATED: 'var(--faint)', FSP_HDR: 'var(--cyan)',
+      IBUF_BITMAP: 'var(--cyan)', INODE: 'var(--cyan)', SDI: 'var(--cyan)'
     };
-    var bar = el('div', 'bytebar');
+
+    var bar = document.createElement('div');
+    bar.className = 'bytebar';
     names.forEach(function (k) {
-      var d = el('div', null, byType[k] > 0 ? k + ' ' + byType[k] : '');
-      d.style.width = (byType[k] / total * 100) + '%';
+      var d = document.createElement('div');
+      d.textContent = k + ' ' + by[k];
+      d.style.width = (by[k] / total * 100) + '%';
       d.style.background = colors[k] || 'var(--accent)';
       bar.appendChild(d);
     });
     host.appendChild(bar);
 
-    var legend = el('div', 'legend');
+    var legend = document.createElement('div');
+    legend.className = 'legend';
     names.forEach(function (k) {
-      var s = el('span');
-      s.innerHTML = '<i style="background:' + (colors[k] || 'var(--accent)') + '"></i>' + k + ' × ' + byType[k];
+      var s = document.createElement('span');
+      s.innerHTML = '<i style="background:' + (colors[k] || 'var(--accent)') + '"></i>' + k + ' × ' + by[k];
       legend.appendChild(s);
     });
     host.appendChild(legend);
 
-    var out = '<tr><th>页号</th><th>类型码</th><th>类型</th><th>prev</th><th>next</th><th>这一页是什么</th></tr>';
+    var out = '<tr><th>页号</th><th>类型码</th><th>类型</th><th>这一页是什么</th></tr>';
     OV.page_list.forEach(function (p) {
       var what = '';
-      if (p.type_name === 'INDEX') what = '索引页，3 条记录（id=1/2/3）';
-      else if (p.type_code === 24) what = 'LOB 链头，id=3 的正文从这里开始';
-      else if (p.type_code === 23) what = 'LOB 正文，id=3 的正文接在这里';
-      else if (p.type_name === 'SDI') what = 'SDI 索引（表结构字典）';
+      if (p.type_name === 'INDEX') what = '索引页，3 条记录';
+      else if (p.type_code === 24) what = 'LOB 链头，正文从这里开始';
+      else if (p.type_code === 23) what = 'LOB 正文，接在 page 5 后面';
+      else if (p.type_name === 'SDI') what = '表结构字典';
       else if (p.type_name === 'FSP_HDR') what = '表空间头';
       else if (p.type_name === 'IBUF_BITMAP') what = 'change buffer 位图';
       else if (p.type_name === 'INODE') what = '段 inode（空间账本）';
-      else if (p.type_name === 'ALLOCATED') what = '已分配但还没用';
-      out += '<tr><td class="n">' + p.page_no + '</td>' +
-        '<td class="n dim">' + p.type_code + '</td>' +
-        '<td><span class="badge ' + badgeCls(p) + '">' + typeName(p) + '</span></td>' +
-        '<td class="n dim">' + (p.prev === 4294967295 ? '—' : p.prev) + '</td>' +
-        '<td class="n dim">' + (p.next === 4294967295 ? '—' : p.next) + '</td>' +
+      else if (p.type_name === 'ALLOCATED') what = '已分配、还没用';
+      out += '<tr><td class="n">' + p.page_no + '</td><td class="n dim">' + p.type_code +
+        '</td><td><span class="badge ' + badgeCls(p) + '">' + typeName(p) + '</span></td>' +
         '<td class="dim">' + what + '</td></tr>';
     });
-    var tb = el('table'); tb.innerHTML = out;
-    host.appendChild(el('div', 'scroll')).appendChild(tb);
+    var wrap = document.createElement('div');
+    wrap.className = 'scroll';
+    var tb = document.createElement('table');
+    tb.innerHTML = out;
+    wrap.appendChild(tb);
+    host.appendChild(wrap);
 
-    var note = el('div', 'note warn');
-    note.innerHTML = '<b>UNKNOWN × 2 就是那两个 LOB 页。</b>' +
-      '读 .ibd 的工具（<code>tools/ibd-dump.py</code>）的页类型对照表里没有 23 / 24 这两个码，' +
-      '所以把它们归进了 UNKNOWN。<b>type_code 本身是对的</b>，' +
-      '按 MySQL 9.2 的 <code>fil0fil.h</code>：23 = LOB_DATA，24 = LOB_FIRST。';
-    host.appendChild(note);
-
-    var note2 = el('div', 'note');
-    note2.innerHTML = '8 个页里真正装数据的只有 3 个：<b>1 个索引页 + 2 个 LOB 页</b>。' +
-      '剩下 5 个是表空间自己的开销（FSP_HDR / IBUF_BITMAP / INODE / SDI / ALLOCATED）。';
-    host.appendChild(note2);
+    var n = document.createElement('div');
+    n.className = 'note ok';
+    n.innerHTML = '8 个页里真正装数据的只有 3 个：<b>1 个索引页 + 2 个 LOB 页</b>。' +
+      '剩下 5 个是表空间开销（FSP_HDR / IBUF_BITMAP / INODE / SDI / ALLOCATED）。';
+    host.appendChild(n);
   }
 
-  function renderAll() {
-    renderTiles();
-    renderLobPool();
-    renderCard();
-    renderModeSwitch();
-    renderModeBody();
+  /* ---------- 04 20 字节 ---------- */
+  var REF = [
+    { off: 2270, len: 4, name: 'space id', val: 28, hex: '00 00 00 1c',
+      note: '<b>4 字节，表空间 id = 28</b> —— 就是 <code>innodb_lab/t_overflow</code>。' +
+        'LOB 链在自己的表空间里，不是另一个 .ibd 文件。' },
+    { off: 2274, len: 4, name: 'first page no', val: 5, hex: '00 00 00 05',
+      note: '<b>4 字节，链头页号 = 5</b>。类型是 <code>LOB_FIRST</code>，正文的第一段住这里；' +
+        '顺着它的 next 指针能走到 page 6。' },
+    { off: 2278, len: 4, name: 'page index', val: 1, hex: '00 00 00 01',
+      note: '<b>4 字节，段内序号 = 1</b>。一个 LOB 对象可能跨很多页，这个序号标记当前段的位置。' },
+    { off: 2282, len: 8, name: 'length', val: 30000, hex: '00 00 00 00 00 00 75 30',
+      note: '<b>8 字节大端，正文总长 = 30000</b>（0x7530）。' +
+        '读的时候按这个长度取，不用猜 LOB 页里有多少有效字节。' }
+  ];
+
+  function renderRef() {
+    var host = $('refBar');
+    host.querySelectorAll('button').forEach(function (b, i) {
+      if (i === 0) b.classList.add('on');
+      b.onclick = function () {
+        host.querySelectorAll('button').forEach(function (c) { c.classList.remove('on'); });
+        b.classList.add('on');
+        showRef(i);
+      };
+    });
+    showRef(0);
   }
-  renderAll();
+
+  function showRef(i) {
+    var r = REF[i];
+    $('refDetail').innerHTML = '偏移 <code>' + r.off + '</code>，' + r.len + ' 字节：' + r.note +
+      ' <span class="dim">（原始字节 ' + r.hex + '）</span>';
+  }
+
+  /* ---------- 05 账本 ---------- */
+  function renderCard() {
+    var card = LAB.optimizer.table_card;
+    var row = card.rows.filter(function (r) { return r[0] === 't_overflow'; })[0];
+    if (!row) return;
+    $('ovCardTable').innerHTML =
+      '<tr><th>字段</th><th>值</th></tr>' +
+      card.columns.map(function (name, i) {
+        return '<tr><td class="dim">' + name + '</td><td class="n">' + row[i] + '</td></tr>';
+      }).join('');
+  }
+
+  /* ---------- 启动 ---------- */
+  drawPack();
+  renderSwitch();
+  renderBody();
+  renderRef();
+  renderCard();
 })();
 </script>
 </body>

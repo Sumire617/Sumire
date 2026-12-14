@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>InnoDB 存储引擎与数据组织 · 行 / 页 / 区 / 段 / 表</title>
+<title>一页 16 KB 里装了什么 · InnoDB 的行、页与查找</title>
 <link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/site.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
@@ -12,383 +12,233 @@
 <link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/mysql-book.css?v=20261207182219">
 <style>
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body {
-    background:var(--bg); color:var(--fg);
-    font-family:"Cascadia Code",Consolas,"Microsoft YaHei",monospace;
-    padding:26px 26px 60px; line-height:1.68; font-size:16px;
-  }
-  h1 { font-size:25px; line-height:1.35; margin-bottom:6px; }
-  h2 { font-size:19px; color:var(--fg); margin:34px 0 4px; padding-bottom:6px; border-bottom:1px solid var(--border); }
-  h2 .num { color:var(--accent); margin-right:10px; }
-  h3 { font-size:16.5px; color:var(--dim); font-weight:normal; margin:18px 0 8px; }
-  p { margin:8px 0; }
-  code, .mono { font-family:var(--mono); }
-  code { background:var(--code-bg, #1c2128); border:1px solid var(--border); border-radius:4px; padding:0 5px; font-size:14.5px; }
-  .sub { color:var(--dim); font-size:16px; margin:8px 0 4px; }
-  .dim { color:var(--dim); }
-  .ok { color:var(--ok); } .warn { color:var(--warn); } .err { color:var(--err); }
-  .blue { color:var(--blue); } .cyan { color:var(--cyan); } .green { color:var(--green); }
-  .violet { color:var(--violet); } .orange { color:var(--accent); }
-  a { color:var(--link); }
-  .wrap { max-width:1180px; margin:0 auto; }
-  .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:16px 18px; margin:14px 0; }
-  .note { font-size:15px; color:var(--dim); border-left:3px solid var(--border); padding:6px 12px; margin:12px 0; }
-  .note.warn { border-left-color:var(--warn); }
-  .note.ok { border-left-color:var(--ok); }
-  .nav { display:flex; flex-wrap:wrap; gap:14px; font-size:15px; margin:10px 0 4px; }
-  .nav a { color:var(--dim); text-decoration:none; border-bottom:1px solid var(--border); padding-bottom:1px; }
-  .nav a:hover { color:var(--blue); }
-  .nav a.on { color:var(--accent); border-bottom-color:var(--accent); }
-  table { border-collapse:collapse; width:100%; font-size:14.5px; margin:8px 0; }
-  th, td { border:1px solid var(--border); padding:6px 9px; text-align:left; vertical-align:top; }
-  th { background:var(--panel2, #0d1117); color:var(--dim); font-weight:normal; white-space:nowrap; }
-  td.n { text-align:right; white-space:nowrap; }
-  .scroll { overflow-x:auto; }
-  pre { background:var(--code-bg, #1c2128); border:1px solid var(--border); border-radius:6px; padding:12px 14px; overflow-x:auto; font-size:14px; line-height:1.6; }
-  pre.sql::before { content:"SQL"; display:block; color:var(--dim); font-size:12.5px; margin-bottom:6px; }
-  pre.sh::before { content:"SHELL"; display:block; color:var(--dim); font-size:12.5px; margin-bottom:6px; }
-  button { background:color-mix(in srgb, var(--fg) 9%, var(--panel)); color:var(--fg); border:1px solid var(--border); padding:6px 13px; border-radius:6px; cursor:pointer; font:inherit; font-size:15px; }
-  button:hover { border-color:var(--dim); }
-  button.on { background:var(--accent); border-color:var(--accent); color:#12181f; font-weight:bold; }
-  .switch { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 14px; }
-  .switch .lab { color:var(--dim); font-size:14.5px; margin-right:4px; }
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--fg);font-family:"Cascadia Code",Consolas,"Microsoft YaHei",monospace;
+       padding:26px 26px 60px;line-height:1.72;font-size:16px}
+  .wrap{max-width:1080px;margin:0 auto}
+  h1{font-size:25px;line-height:1.35;margin:0 0 6px}
+  h2{font-size:19px;margin:38px 0 6px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+  h2 .num{color:var(--accent);margin-right:10px}
+  h3{font-size:16px;color:var(--dim);font-weight:400;margin:16px 0 6px}
+  p{margin:8px 0}
+  .sub{color:var(--dim);font-size:16px;margin:6px 0 16px}
+  .dim{color:var(--dim)} .ok{color:var(--ok)} .warn{color:var(--warn)} .err{color:var(--err)}
+  .blue{color:var(--blue)} .cyan{color:var(--cyan)} .green{color:var(--green)} .orange{color:var(--accent)}
+  code{background:var(--code-bg,#1c2128);border:1px solid var(--border);border-radius:4px;padding:0 5px;font-size:14.5px}
+  pre{background:var(--code-bg,#1c2128);border:1px solid var(--border);border-radius:6px;padding:12px 14px;
+      overflow-x:auto;font-size:14px;line-height:1.6}
+  pre.sql::before{content:"SQL";display:block;color:var(--dim);font-size:12.5px;margin-bottom:6px}
+  pre.sh::before{content:"SHELL";display:block;color:var(--dim);font-size:12.5px;margin-bottom:6px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;margin:8px 0}
+  th,td{border:1px solid var(--border);padding:6px 9px;text-align:left;vertical-align:top}
+  th{background:var(--panel2,#0d1117);color:var(--dim);font-weight:400}
+  td.n{text-align:right;white-space:nowrap}
+  .scroll{overflow-x:auto}
+  button{background:color-mix(in srgb,var(--fg) 9%,var(--panel));color:var(--fg);border:1px solid var(--border);
+         padding:6px 13px;border-radius:6px;cursor:pointer;font:inherit;font-size:15px;transition:.15s}
+  button:hover{border-color:var(--dim)}
+  button.on{background:var(--accent);border-color:var(--accent);color:#12181f;font-weight:bold}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#0b1015;font-weight:bold}
+  .switch{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 14px}
+  .switch .lab{color:var(--dim);font-size:14.5px;margin-right:4px}
+  .lab{color:var(--dim);font-size:14.5px}
 
+  /* 页条 */
+  .pagebar{display:flex;height:46px;border:1px solid var(--border);border-radius:7px;overflow:hidden;background:var(--panel2,#0d1117);margin:10px 0 6px}
+  .pagebar div{height:100%;transition:.2s;min-width:2px}
+  .pagebar .p-fil{background:#6e7681}.pagebar .p-ph{background:var(--violet)}
+  .pagebar .p-sent{background:var(--cyan)}.pagebar .p-row{background:var(--green)}
+  .pagebar .p-free{background:color-mix(in srgb,var(--fg) 7%,var(--panel2,#0d1117))}
+  .pagebar .p-dir{background:var(--accent)}.pagebar .p-tr{background:#484f58}
+  .pbar-note{display:flex;justify-content:space-between;font-size:12px;color:var(--faint)}
+  .legend{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .legend button{padding:4px 9px;font-size:13px}
+  .detail{margin-top:10px}
+  .detail .hd{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .detail .hd b{font-size:16px}
+  .detail .hd span{color:var(--dim);font-size:13px}
+  .detail p{margin:6px 0;font-size:14.5px}
+  .hexline{font-family:var(--mono);font-size:13px;color:var(--dim);background:var(--panel2,#0d1117);
+           border:1px solid var(--border);border-radius:5px;padding:7px 10px;margin-top:8px;overflow-x:auto;white-space:pre}
+  .hexline b{color:var(--accent);font-weight:400}
+
+  /* 记录拆解 */
+  .recbtns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px;align-items:center}
+  .recbtns .gap{width:12px}
+  .strip{display:flex;height:52px;border:1px solid var(--border);border-radius:7px;overflow:hidden;background:var(--panel2,#0d1117)}
+  .strip div{display:flex;align-items:center;justify-content:center;font-size:12.5px;color:#0b1015;
+             white-space:nowrap;overflow:hidden;transition:.2s;border-right:1px solid rgba(0,0,0,.25)}
+  .strip div:last-child{border-right:none}
+  .strip .s-len{background:var(--cyan)}.strip .s-null{background:var(--violet)}
+  .strip .s-head{background:var(--accent)}.strip .s-data{background:var(--green)}
+  .strip div.dimmed{filter:saturate(.25) brightness(.65)}
+  .strip div.glow{box-shadow:inset 0 0 0 3px #fff}
+  .datafields{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+  .datafields span{border:1px solid var(--border);border-radius:4px;padding:2px 7px;font-size:12.5px;background:var(--panel2,#0d1117)}
+  .datafields span b{color:var(--green);font-weight:400}
+  .narr{background:var(--panel2,#0d1117);border:1px solid var(--border);border-left:3px solid var(--accent);
+        border-radius:0 6px 6px 0;padding:10px 13px;margin:10px 0;min-height:78px;font-size:14.5px}
+  .narr .st{color:var(--accent);font-size:12.5px;letter-spacing:.05em;margin-bottom:4px}
+  .narr code{font-size:13.5px}
+
+  /* next 链 */
+  .chain{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:12px 0}
+  .chain .n{border:1px solid var(--border);border-radius:7px;padding:5px 10px;text-align:center;
+            background:var(--panel2,#0d1117);min-width:110px;font-size:12.5px;transition:.2s}
+  .chain .n b{display:block;font-size:13px;color:var(--cyan)}
+  .chain .n small{display:block;color:var(--dim);font-size:11px}
+  .chain .n.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,var(--panel2,#0d1117))}
+  .chain .n.end b{color:var(--dim)}
+  .chain .ar{color:var(--faint);font-size:15px}
+  .chain .ar.on{color:var(--accent);font-weight:bold}
+
+  /* 五层 */
+  .units{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0}
+  .units div{border:1px solid var(--border);border-radius:7px;padding:10px 8px;text-align:center;background:var(--panel2,#0d1117)}
+  .units b{display:block;font-size:16px;color:var(--accent)}
+  .units small{display:block;color:var(--dim);font-size:12.5px;line-height:1.5;margin-top:3px}
+  @media(max-width:760px){.units{grid-template-columns:repeat(2,1fr)}}
+  details{border:1px solid var(--border);border-radius:7px;padding:10px 14px;margin:12px 0;background:var(--panel)}
+  summary{cursor:pointer;color:var(--dim);font-size:14.5px}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<h1>🧱 InnoDB 存储引擎与数据组织 —— 行 / 页 / 区 / 段 / 表</h1>
-<p class="sub">InnoDB 不是「把行写进文件」。它把<b>行</b>装进<b>页</b>，把<b>页</b>装进<b>区</b>，把<b>区</b>交给<b>段</b>，
-段最终住在<b>表空间</b>（.ibd 文件）里。这一页的每个数字，都来自本机 MySQL 9.2.0 真实 .ibd 文件的字节。</p>
+<h1>🧱 一页 16 KB 里装了什么</h1>
+<p class="sub">InnoDB 读写磁盘的单位不是「一行」，是<b>一页 16 KB</b>。这一页只讲三件事：
+页怎么切、行怎么排、页里怎么找。数字来自本机 <code>t_small</code> 第 4 页和 <code>t_rows</code> 第 5 页的真实字节。</p>
 
-<div class="nav">
-  <a href="../index.html">← Agent 篇</a>
-  <a href="index.html">MySQL 目录</a>
-  <a href="#s1">01 五层容器</a>
-  <a href="#s2">02 表</a>
-  <a href="#s3">03 段</a>
-  <a href="#s4">04 区</a>
-  <a href="#s5">05 页</a>
-  <a href="#s6">06 行</a>
-  <a href="#s7">07 自己验</a>
+<div class="verdict">
+  <p class="vq">查一行，InnoDB 读多少？</p>
+  <p class="va"><b>1</b> 页 <span class="dim">—— 16 KB，不是一行</span></p>
+  <div class="vs">
+    <span><b>4</b>行</span>
+    <span><b>165 B</b>真正装行</span>
+    <span><b>15.7 KB</b>还空着</span>
+    <span><b>5 B</b>记录头</span>
+  </div>
 </div>
+
+<div class="tldr">
+  <span class="lab">这页讲</span>
+  <p>页是一块固定大小的地：头尾放元数据，中间从 offset 120 开始长记录。
+  行不是「一条接一条紧凑排」——它靠 5 字节头里的 <code>next_record</code> 串成链表。</p>
+</div>
+
+<div class="outline">
+  <a href="#s1"><b>01</b><span>页怎么切</span><em>头 / 行 / 空闲 / 目录</em></a>
+  <a href="#s2"><b>02</b><span>行怎么排</span><em>点一条，拆开看</em></a>
+  <a href="#s3"><b>03</b><span>页里怎么找</span><em>顺着 next 走</em></a>
+  <a href="#s4"><b>04</b><span>五层容器</span><em>行 → 页 → 区 → 段 → 表</em></a>
+  <a href="#s5"><b>05</b><span>自己验</span><em>两条命令</em></a>
+</div>
+
+<!-- ================= 01 ================= -->
+<h2 id="s1"><span class="num">01</span>页怎么切</h2>
+<p>一页固定 <b>16384 字节</b>。它被切成七段：两头是元数据，中间是记录，剩下全是空闲。
+换到 <code>t_rows</code> 的页 5，同一块地装了 72 行，空闲只剩 1.1 KB —— 差别一眼就能看出来。</p>
 
 <div class="panel">
-  <h3 style="margin-top:0">实验台</h3>
-  <p class="dim" style="font-size:14.5px; margin:0 0 8px">
-    MySQL 9.2.0 @ 127.0.0.1:3307，库 <code>innodb_lab</code>，<code>innodb_page_size=16384</code>，
-    <code>innodb_file_per_table=ON</code>。下面所有字节都由 <code>tools/ibd-dump.py</code> 直接读 .ibd 解析得到，
-    并逐字段跟 <code>SELECT</code> 的结果核对过。
-  </p>
-  <div class="switch" id="tblSwitch"></div>
+  <div class="switch" id="pageSwitch"></div>
+  <div class="pagebar" id="pageBar"></div>
+  <div class="pbar-note"><span id="barLeft">offset 0</span><span id="barRight">offset 16383</span></div>
+  <div class="legend" id="pageLegend"></div>
+  <div class="detail" id="pageDetail"></div>
 </div>
 
-<!-- ======================= 01 ======================= -->
-<h2 id="s1"><span class="num">01</span>五层容器：一次看全</h2>
-<p>外层是表空间文件，里面是段，段里有区，区里是页，页里才是行。<b>每一层都是「物理容器」</b>，
-上一层只管给下一层分配空间，不关心下一层里装的是什么。</p>
+<p class="dim" style="font-size:14.5px">
+  记两个边界就够：记录区从 <code>120</code> 开始；页目录从尾部 <b>往前</b>长，和记录区在中间对撞。
+  <code>PAGE_HEAP_TOP</code> 是记录区长到哪了，<code>PAGE_FREE</code> 是被删记录留下、还没回收的空洞。
+</p>
 
-<div class="two">
-  <div>
-    <div class="layers" id="layers"></div>
-  </div>
-  <div>
-    <div class="panel" style="margin-top:0">
-      <h3 style="margin-top:0">单位尺</h3>
-      <div class="unitbar">
-        <div style="width:14%;background:var(--green)">行 ≈ 105 B</div>
-        <div style="width:20%;background:var(--blue)">页 = 16 KB</div>
-        <div style="width:26%;background:var(--cyan)">区 = 1 MB</div>
-        <div style="width:18%;background:var(--violet)">段 = 若干区</div>
-        <div style="width:22%;background:var(--accent)">表 = .ibd 文件</div>
-      </div>
-      <p class="dim" style="font-size:14px">
-        区的大小 = <code>FSP_EXTENT_SIZE</code> = 1048576 ÷ 16384 = <b>64 页</b>。
-        段没有固定大小，它是「一组区」的集合。
-      </p>
-      <h3>为什么要有这五层</h3>
-      <p class="dim" style="font-size:14.5px">
-        <b>页</b>是 I/O 的单位（一次读 16 KB），也是缓冲池的格子；<br>
-        <b>区</b>是空间分配的单位（一次给 64 页，避免碎片）；<br>
-        <b>段</b>是「谁拥有这些区」的账本（一个索引 = 叶子段 + 非叶段）；<br>
-        <b>表空间</b>是磁盘上的文件，也是备份/迁移的单位。
-      </p>
-    </div>
-  </div>
-</div>
+<!-- ================= 02 ================= -->
+<h2 id="s2"><span class="num">02</span>行怎么排：拆开一条记录</h2>
+<p>点一条记录，再按「拆下一步」。四段依次亮：<b>变长长度 → NULL 位图 → 5 字节头 → 列数据</b>。
+别急着记格式，先看清顺序 —— 顺序本身就是为「倒着读」设计的。</p>
 
-<div class="note">
-  容易混的一点：<b>行并不「属于」某个区</b>。行在页里，页在区里，区在段里 —— 但一个页被分配之后，
-  里面的行会被反复删除、插入，空间属于这个页，不属于某一行。
-</div>
-
-<!-- ======================= 02 ======================= -->
-<h2 id="s2"><span class="num">02</span>表：.ibd 文件里到底有什么</h2>
-<p>一张表 = 一个表空间文件（<code>innodb_file_per_table=ON</code> 时）。文件里的<b>页有类型</b>，
-前几页是固定的系统页，第 4 页开始才是索引。</p>
-
-<div class="scroll">
-<table id="pageTypes"></table>
-</div>
-
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">t_rows 的页统计（实测）</h3>
-    <div class="scroll"><table class="kvtab" id="tRowsStats"></table></div>
-    <p class="dim" style="font-size:14px">「Freshly allocated」= 已分配但还没写入任何数据的页。
-      704 个页里只有 210 个真的装了索引数据 —— 文件比数据大得多，这是 InnoDB 的常态：
-      <b>文件按区向上取整扩展</b>（704 = 11 × 64，刚好整除）。</p>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">自己看一眼</h3>
-<pre class="sql">SELECT SPACE, NAME, PAGE_SIZE, FILE_SIZE
-FROM INFORMATION_SCHEMA.INNODB_TABLESPACES
-WHERE NAME LIKE 'innodb_lab/%';
-
--- 页类型统计（MySQL 自带工具，交叉验证用）
--- innochecksum --page-type-summary t_rows.ibd</pre>
-    <p class="dim" style="font-size:14px">
-      <code>INNODB_BUFFER_PAGE</code> 还能按页查：<code>SELECT PAGE_NUMBER, PAGE_TYPE, NUMBER_RECORDS,
-      DATA_SIZE FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE WHERE TABLE_NAME LIKE '%t_rows%'</code>。
-    </p>
+<div class="panel">
+  <div class="recbtns" id="recBtns"></div>
+  <div class="strip" id="recStrip"></div>
+  <div class="datafields" id="dataFields"></div>
+  <div class="narr" id="narr"></div>
+  <div class="recbtns">
+    <button class="primary" id="stepBtn">拆下一步 →</button>
+    <button id="resetBtn">↺ 重来</button>
+    <span class="lab" id="stepNo"></span>
   </div>
 </div>
 
 <div class="note ok">
-  <b>交叉验证</b>：<code>innochecksum --page-type-summary</code>（MySQL 自带）给 t_rows 的统计是
-  <code>Index page 210 / SDI 1 / Inode 1 / ibuf bitmap 1 / Freshly allocated 490</code> ——
-  与本页从字节解析出的计数逐项一致。
+  <b>为什么长度数组要倒着写？</b> 因为 InnoDB 从记录头往<b>低地址</b>方向读变长列。
+  先写最后一列的长度，读的时候先碰到它，正好对上「最后一列排在最前」的逆序。
 </div>
 
-<!-- ======================= 03 ======================= -->
-<h2 id="s3"><span class="num">03</span>段：一个索引，两个段</h2>
-<p>段是「区」的持有者。每个 B-tree 索引都配两个段：<b>叶子段</b>放叶子页，<b>非叶段</b>放内部页。
-段的账本（段 inode）放在表空间的第 2 页（INODE 页）里。</p>
+<!-- ================= 03 ================= -->
+<h2 id="s3"><span class="num">03</span>页里怎么找：目录先分组，next 再走</h2>
+<p>页里没有「第 37 行」这种下标。查找分两步：</p>
+<p><b>① 页目录</b>把记录分成若干组，每个槽指向组内<b>最大</b>的那条。先二分槽，落到某一组。<br>
+<b>② 组内</b>顺着 5 字节头里的 <code>next_record</code> 一条条走。它是相对偏移，不是绝对地址。</p>
 
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">段头就在索引根页里</h3>
-    <p class="dim" style="font-size:14.5px">
-      索引根页的 PAGE header 尾部有 10 字节 × 2 段的「段头」：
-      <code>offset 74</code> = 叶子段，<code>offset 84</code> = 非叶段。
-      内容是 <code>space(4) + page_no(4) + inode_offset(2)</code>，
-      意思是「我的段 inode 在<b>表空间第几页</b>的<b>第几字节</b>」。
-    </p>
-    <div class="scroll"><table class="kvtab" id="segTable"></table></div>
-    <p class="dim" style="font-size:14px">
-      注意 <code>page_no=2</code> —— 第 2 页就是 INODE 页（段 inode 的家）。
-      <code>inode_offset</code> 626 / 434 正好命中那页里的段 inode。
-    </p>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">第 2 页里的段 inode</h3>
-    <div class="scroll"><table class="kvtab" id="inodeTable"></table></div>
-    <p class="dim" style="font-size:14px">
-      每个段 inode 192 字节，用 magic <code>97937874</code> 标记，里面维护三条链表：
-      <code>FREE</code>（整区空闲）、<code>NOT_FULL</code>（区里有空位）、
-      <code>FULL</code>（区已满）。链表上的每个节点就是一个<b>区</b>。
-    </p>
+<div class="panel">
+  <div class="chain" id="nextChain"></div>
+  <p class="dim" style="font-size:13.5px;margin:4px 0 10px" id="chainSay"></p>
+  <div class="recbtns">
+    <button class="primary" id="walkBtn">沿 next_record 走 →</button>
+    <button id="walkReset">↺ 回到 R1</button>
   </div>
 </div>
 
-<div class="note">
-  <b>坑</b>：MySQL 8.0+ <b>没有</b> <code>INNODB_SEGMENTS</code> / <code>INNODB_EXTENTS</code> 这两张视图 ——
-  它们<b>从来没有存在过</b>（网上不少文章写「8.0 移除了」，是误传）。
-  想看段/区，只能读 <code>.ibd</code> 的字节，或者用 <code>INNODB_BUFFER_PAGE</code> / <code>INNODB_FILES</code> 侧面看。
+<p>这页只有 4 行，页目录只有 <b>2 个槽</b>：一个指 <code>infimum</code>，一个指 <code>supremum</code>。
+记录多了，槽会变多，每组大约 4–8 条 —— 先二分到组，再组内走几步，这就是「页内查找」的全部。
+<a href="BPlus-Tree.html">页与页之间</a>，则是另一棵树。</p>
+
+<!-- ================= 04 ================= -->
+<h2 id="s4"><span class="num">04</span>五层容器：只记大小关系</h2>
+<div class="units">
+  <div><b>行</b><small>≈ 105 B<br>真正的数据</small></div>
+  <div><b>页</b><small>16 KB<br>I/O 的单位</small></div>
+  <div><b>区</b><small>1 MB = 64 页<br>空间分配单位</small></div>
+  <div><b>段</b><small>若干区<br>叶子段 / 非叶段</small></div>
+  <div><b>表空间</b><small>.ibd 文件<br>备份迁移单位</small></div>
 </div>
-
-<!-- ======================= 04 ======================= -->
-<h2 id="s4"><span class="num">04</span>区：1 MB 的空间分配单位</h2>
-<p>区 = 64 页 = 1 MB（<code>FSP_EXTENT_SIZE = 1048576 / UNIV_PAGE_SIZE</code>）。
-InnoDB 分配空间以区为单位：给一个表空间扩容时，是一次给 1 MB，不是给一页。</p>
-
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">t_rows 的区账本</h3>
-    <div class="scroll"><table class="kvtab" id="extTable"></table></div>
-    <p class="dim" style="font-size:14px">
-      <code>FREE_EXTENTS=2</code> 说明有 2 个整区还没被段认领，其余 9 个归段使用。
-      小表 t_small 只有 7 页（1 个区的零头），所以 <code>TOTAL_EXTENTS=0</code> —— 它连一个整区都没用满。
-    </p>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">表空间头（FSP header）</h3>
-    <div class="scroll"><table class="kvtab" id="fspTable"></table></div>
-    <p class="dim" style="font-size:14px">
-      在页 0 的偏移 38 起。<code>free_limit</code> = 已初始化空闲链表的页边界（向上取整到区）。
-      <code>flags</code> 解出来是 <code>POST_ANTELOPE | ATOMIC_BLOBS | SDI</code>。
-    </p>
-  </div>
-</div>
-
-<!-- ======================= 05 ======================= -->
-<h2 id="s5"><span class="num">05</span>页：16 KB 的解剖</h2>
-<p>一页 16 KB（<code>innodb_page_size</code>），所有多字节整数都是<b>大端</b>。下面是真实的一页，
-按字节切开 —— 上面的条是区域划分，下面的 hexdump 是文件里的原始字节。</p>
-
-<div class="note">
-  <b>先说清一件事：下面拆的是「索引页」，不是通用页结构。</b>
-  InnoDB 的页分很多型。<b>FIL header（前 38 字节）每一页都有</b>，页型就记在里面的
-  <code>FIL_PAGE_TYPE</code>；<b>PAGE header（offset 38–93，56 字节）只有索引页有</b> ——
-  里面 <code>PAGE_N_DIR_SLOTS</code>、<code>PAGE_HEAP_TOP</code>、<code>PAGE_GARBAGE</code>、
-  <code>PAGE_MAX_TRX_ID</code>、<code>PAGE_INDEX_ID</code>，每一个都是在描述
-  「一堆 COMPACT 记录 + 一棵 B+ 树」，对别的页型没有意义。
-  page directory 同理 —— 它是记录的<b>二分查找目录</b>，只有存在用户记录堆的页才有，
-  而用户记录堆正是索引页的机制。
-  所以讲页结构只能用索引页举例：不是「通常」，是<b>只能</b>。
-</div>
-<p class="dim" style="font-size:13.5px; margin:2px 0 6px">
-  下面这张表是同一个 <code>.ibd</code> 里六种页型的实测对照 —— 看 offset 38–93 这段
-  到底是不是 PAGE header：
+<p class="dim" style="font-size:14.5px">
+  区只管「一次给 64 页」，段只管「这些区归谁」，两者都不关心里面装什么。
+  一个索引固定两个段：叶子段装行，非叶段装指路记录。
 </p>
-<div class="scroll"><table id="pageScope"></table></div>
 
-<div class="switch" id="pageSwitch"></div>
-<div class="bytebar" id="pageBar"></div>
-<div class="legend">
-  <span><i style="background:#6e7681"></i>FIL header</span>
-  <span><i style="background:var(--blue)"></i>PAGE header</span>
-  <span><i style="background:var(--violet)"></i>段头</span>
-  <span><i style="background:var(--cyan)"></i>infimum / supremum</span>
-  <span><i style="background:var(--green)"></i>用户记录（行）</span>
-  <span><i style="background:#3a414b"></i>空闲空间</span>
-  <span><i style="background:var(--accent)"></i>page directory</span>
-</div>
-<p class="dim" style="font-size:13.5px" id="barNote"></p>
-<div class="hex" id="hexDump"></div>
-
-<div class="two" style="margin-top:18px">
-  <div class="panel">
-    <h3 style="margin-top:0">页目录（page directory）</h3>
-    <p class="dim" style="font-size:14.5px">
-      页尾有一串 2 字节的槽，每个槽指向一条记录的 origin。它的作用是<b>二分查找</b>：
-      槽指的那条记录带 <code>n_owned</code>，表示「我下面归我管多少条」，
-      一条记录最多管 8 条、最少 4 条（<code>PAGE_DIR_SLOT_MIN_N_OWNED=4</code>）。
-    </p>
-    <div class="scroll"><table class="kvtab" id="dirTable"></table></div>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">这一页里活着的 / 死掉的记录</h3>
-    <div class="scroll"><table class="kvtab" id="heapTable"></table></div>
-    <p class="dim" style="font-size:14px" id="heapNote"></p>
-  </div>
-</div>
-
-<!-- ======================= 06 ======================= -->
-<h2 id="s6"><span class="num">06</span>行：一条记录长什么样</h2>
-<p>点一条记录，看它在页里占的字节怎么切。字段顺序是
-<b>主键列 → DB_TRX_ID → DB_ROLL_PTR → 其余列（建表顺序）</b>。</p>
-
-<div class="rec-list" id="recList"></div>
-<div class="anat" id="recAnat"></div>
-<div class="scroll"><table class="kvtab" id="recFields"></table></div>
-<div class="note" id="recNote"></div>
-
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">整数：翻转符号位</h3>
-    <p class="dim" style="font-size:14.5px">
-      有符号整数存进去之前要把<b>最高位取反</b>，这样直接用 <code>memcmp</code> 比字节，
-      顺序就等于数值顺序 —— B-tree 比较键不需要逐字节转回整数。
-    </p>
-    <div class="scroll"><table class="kvtab">
-      <tr><th>值</th><th>原始大端</th><th>翻转符号位后</th><th>页里实际字节</th></tr>
-      <tr><td>1</td><td class="n">0x00000001</td><td class="n">0x80000001</td><td class="n mono">80 00 00 01</td></tr>
-      <tr><td>2</td><td class="n">0x00000002</td><td class="n">0x80000002</td><td class="n mono">80 00 00 02</td></tr>
-      <tr><td>88</td><td class="n">0x00000058</td><td class="n">0x80000058</td><td class="n mono">80 00 00 58</td></tr>
-      <tr><td>-88</td><td class="n">0xFFFFFF58</td><td class="n">0x7FFFFF58</td><td class="n mono">7f ff ff 58</td></tr>
-    </table></div>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">DECIMAL：两段各存一份「补码」</h3>
-    <p class="dim" style="font-size:14.5px">
-      <code>DECIMAL(10,2)</code> = 整数段 4 字节 + 小数段 1 字节。
-      正数按原值存（整数段同样翻符号位），负数按 <b>10 的补码</b>存：先取反再加 1。
-    </p>
-    <div class="scroll"><table class="kvtab">
-      <tr><th>值</th><th>整数段</th><th>小数段</th><th>页里实际字节</th></tr>
-      <tr><td>88.50</td><td class="n mono">80 00 00 58</td><td class="n mono">32</td><td class="n mono">80 00 00 58 32</td></tr>
-      <tr><td>-88.50</td><td class="n mono">7f ff ff a7</td><td class="n mono">cd</td><td class="n mono">7f ff ff a7 cd</td></tr>
-    </table></div>
-    <p class="dim" style="font-size:14px">
-      这两行就是 <code>innodb_lab.t_neg</code> 里两条记录的真实字节（切到 t_neg 可以在上面的字段表里逐字核对）。
-    </p>
-  </div>
-</div>
-
-<!-- ======================= 07 ======================= -->
-<h2 id="s7"><span class="num">07</span>自己验：能跑的命令清单</h2>
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">SQL（MySQL 9.2 可直接跑）</h3>
-<pre class="sql">-- 表空间：space id、文件大小
-SELECT SPACE, NAME, PAGE_SIZE, FILE_SIZE
+<!-- ================= 05 ================= -->
+<h2 id="s5"><span class="num">05</span>自己验</h2>
+<details>
+  <summary>展开：SQL 与直接读 .ibd 的命令</summary>
+  <div class="two" style="margin-top:10px">
+    <div>
+<pre class="sql">-- 页多大、表空间多大
+SELECT NAME, PAGE_SIZE, FILE_SIZE
 FROM INFORMATION_SCHEMA.INNODB_TABLESPACES
-WHERE NAME LIKE 'innodb_lab/%';
+WHERE NAME = 'innodb_lab/t_small';
 
--- 区：总数、空闲数、区大小（1 MB）
-SELECT FILE_NAME, FREE_EXTENTS, TOTAL_EXTENTS, EXTENT_SIZE
-FROM INFORMATION_SCHEMA.FILES
-WHERE FILE_NAME LIKE '%innodb_lab%';
-
--- 逐页：页号、类型、活记录数、活数据字节数
-SELECT PAGE_NUMBER, PAGE_TYPE, NUMBER_RECORDS, DATA_SIZE
-FROM INFORMATION_SCHEMA.INNODB_BUFFER_PAGE
-WHERE TABLE_NAME LIKE '%t_rows%' AND PAGE_NUMBER IN (4,5,6);
-
--- 行数是估算值
+-- 页里估算行数、聚簇索引页数
 SELECT NAME, NUM_ROWS, CLUST_INDEX_SIZE
 FROM INFORMATION_SCHEMA.INNODB_TABLESTATS
-WHERE NAME LIKE 'innodb_lab/%';</pre>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">直接读 .ibd 字节</h3>
-<pre class="sh"># 解析页结构，导出 JSON（只读，不碰数据库）
-python vibecoding/tools/ibd-dump.py \
-    --lab "G:/Sumire/sqlforge/.runtime/mysql/data/innodb_lab" \
-    out.json
+WHERE NAME = 'innodb_lab/t_small';</pre>
+    </div>
+    <div>
+<pre class="sh"># 逐字节解析第 4 页：FIL / PAGE header / 记录 / 目录
+python tools/ibd-dump.py \
+  "G:/Sumire/sqlforge/.runtime/mysql/data/innodb_lab/t_small.ibd" \
+  --page 4
 
-# MySQL 自带：校验页 checksum + 统计页类型
-innochecksum --page-type-summary t_rows.ibd</pre>
-    <p class="dim" style="font-size:14px">
-      <code>innochecksum</code> 会逐页验 checksum，文件被改过就会报错 —— 它是「我的字节解析没跑偏」的独立裁判。
-    </p>
-    <h3>配套源码位置（8.0 分支）</h3>
-    <p class="dim" style="font-size:13.5px">
-      <code>storage/innobase/include/page0types.h</code> 页头常量 ·
-      <code>storage/innobase/rem/rec.h</code> 记录格式 ·
-      <code>storage/innobase/include/fsp0fsp.h</code> 段/区常量 ·
-      <code>storage/innobase/include/fil0fil.h</code> 页类型
-    </p>
+# MySQL 自带：页类型统计
+innochecksum --page-type-summary \
+  "G:/Sumire/sqlforge/.runtime/mysql/data/innodb_lab/t_small.ibd"</pre>
+    </div>
   </div>
-</div>
-
-<!-- ======================= 08 ======================= -->
-<h2 id="s8"><span class="num">08</span>五个最容易讲错的地方</h2>
-<div class="scroll">
-<table>
-  <tr><th>说法</th><th>实际</th></tr>
-  <tr><td class="err">「n_heap 是这一页的记录数」</td>
-      <td>n_heap 是<b>堆高水位</b>。当前活着的记录数看 <code>PAGE_N_RECS</code>；
-          已删除但还没 purge 的记录仍占着字节（<code>PAGE_GARBAGE</code>）。见上面 05 节的 t_rows 第 5 页。</td></tr>
-  <tr><td class="err">「MySQL 8.0 移除了 INNODB_SEGMENTS / INNODB_EXTENTS」</td>
-      <td>这两张表<b>从未存在过</b>（5.1 到 9.x 源码里 0 命中）。看段/区只能读 .ibd 字节。</td></tr>
-  <tr><td class="err">「记录头里写着字段个数 / 记录长度」</td>
-      <td>都没有。变长字段有几个、有多长，靠<b>索引元数据</b> + 长度数组推出来。</td></tr>
-  <tr><td class="err">「页目录槽从低地址排到高地址 = 从 infimum 到 supremum」</td>
-      <td>按地址读槽数组，第一个是 <b>supremum</b>、最后���个才是 <b>infimum</b>；InnoDB 自己的槽下标 0 才是 infimum。</td></tr>
-  <tr><td class="err">「整数按原样存」</td>
-      <td>有符号整数会<b>翻转符号位</b>再存（88 → <code>0x80000058</code>），这样 memcmp 的字节序正好等于数值序。</td></tr>
-</table>
-</div>
+</details>
 
 <div class="nextup">
-  下一章：<b>02 B+ 树索引 —— 结构、分裂与合并</b> —— 页里装的东西看明白了，
-  但这些页是怎么串成树的？一次 INSERT 为什么会让一个页<b>分裂成两半</b>，
-  叶子页又为什么比内部页胖一圈？
-  <a href="BPlus-Tree.html">→ 下一节</a>
+  下一章：<b>02 B+ 树索引</b> —— 页内靠 next 走，页与页之间靠什么？
+  27 万行为什么 3 页就能找到？ <a href="BPlus-Tree.html">→ 下一节</a>
 </div>
 
 </div>
@@ -399,34 +249,9 @@ innochecksum --page-type-summary t_rows.ibd</pre>
 <script>
 (function () {
   'use strict';
-  var LAB = window.MYSQL_LAB;
-  var T = LAB.tables;
-  var PS = LAB.meta.page_size;
-
-  // 表格元信息（行数来自 SELECT COUNT(*)，列定义来自建表语句）
-  var META = {
-    t_small: { rows: 4,     desc: 'id INT · name VARCHAR(32) · score DECIMAL(10,2) NULL · note VARCHAR(100) NULL' },
-    t_rows:  { rows: 30000, desc: 'id INT · grp TINYINT · amount INT · label VARCHAR(80)' },
-    t_neg:   { rows: 2,     desc: 'id INT · s DECIMAL(10,2)' },
-    t_c:     { rows: 2,     desc: 'id INT · v VARCHAR(10) NULL' },
-    t_a:     { rows: 1,     desc: 'id INT · v VARCHAR(20) NULL' },
-    t_b:     { rows: 1,     desc: 'id INT（只有主键）' },
-    t_d:     { rows: 1,     desc: 'id INT · a,b,c INT 全 NULL' },
-    t_e:     { rows: 1,     desc: 'id INT · v INT NULL' },
-    t_f:     { rows: 1,     desc: 'id INT（只有主键）' }
-  };
-  var ORDER = ['t_small', 't_rows', 't_neg', 't_c', 't_a', 't_d', 't_e', 't_b', 't_f'];
-  // I_S.FILES 实测值（TOTAL_EXTENTS / FREE_EXTENTS）
-  var FILES_EXT = {
-    t_small: { total: 0, free: 0 }, t_rows: { total: 11, free: 2 }, t_neg: { total: 0, free: 0 },
-    t_c: { total: 0, free: 0 }, t_a: { total: 0, free: 0 }, t_b: { total: 0, free: 0 },
-    t_d: { total: 0, free: 0 }, t_e: { total: 0, free: 0 }, t_f: { total: 0, free: 0 }
-  };
-
-  var cur = 't_small';
-  var curPage = 'leaf';     // leaf | root
-  var curRec = 0;
-
+  var L = window.MYSQL_LAB;
+  var SMALL = L.tables.t_small.detail.leaf;
+  var ROWS = L.tables.t_rows.detail.leaf;
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, txt) {
     var e = document.createElement(tag);
@@ -434,442 +259,246 @@ innochecksum --page-type-summary t_rows.ibd</pre>
     if (txt !== undefined && txt !== null) e.textContent = txt;
     return e;
   }
-  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
-  function kbytes(n) { return (n / 1024).toFixed(n % 1024 ? 1 : 0) + ' KB'; }
 
-  /* ---------- 表切换 ---------- */
-  var sw = $('tblSwitch');
-  ORDER.forEach(function (k) {
-    var b = el('button', 'rec-btn');
-    b.innerHTML = '<b>' + k + '</b><small>' + META[k].rows + ' 行 · ' + META[k].desc + '</small>';
+  /* ============ 01 页条 ============ */
+  var cur = 'small';
+
+  var PAGES = {
+    small: {
+      label: 't_small 第 4 页（4 行）',
+      segs: [
+        { k: 'fil',  name: 'FIL 头',   bytes: 38,    off: '0 – 37',        desc: '页号、前后页指针、LSN、页类型。页与页之间的链表就写在这里（偏移 8 / 12）。' },
+        { k: 'ph',   name: 'PAGE 头',  bytes: 56,    off: '38 – 93',       desc: '本页的账本：PAGE_N_RECS 活记录数、PAGE_HEAP_TOP 堆顶、PAGE_FREE 空洞、PAGE_GARBAGE 垃圾、页目录槽数。' },
+        { k: 'sent', name: '两条哨兵', bytes: 26,    off: '94 – 119',      desc: 'infimum 与 supremum：页里最小 / 最大的虚拟记录，不存数据，只负责把链表的头和尾钉住。' },
+        { k: 'row',  name: '用户记录', bytes: 165,   off: '120 – 284',     desc: '4 条真实的行。每条前面有 1–2 字节长度、1 字节 NULL 位图、5 字节记录头，后面才是列数据。' },
+        { k: 'free', name: '空闲空间', bytes: 16087, off: '285 – 16371',   desc: '还没用上的 15.7 KB。新记录从 heap_top 继续往上长，和页目录从两头往中间挤。' },
+        { k: 'dir',  name: '页目录',   bytes: 4,     off: '16372 – 16375', desc: '2 个槽，各 2 字节：一个指 infimum，一个指 supremum。记录多了，槽会从尾部往前长。' },
+        { k: 'tr',   name: 'FIL 尾',   bytes: 8,     off: '16376 – 16383', desc: '旧式 checksum 与 LSN 低 4 字节，用来校验这一页有没有写坏。' }
+      ]
+    },
+    rows: {
+      label: 't_rows 第 5 页（72 行）',
+      segs: [
+        { k: 'fil',  name: 'FIL 头',   bytes: 38,    off: '0 – 37',        desc: '同上：页号、前后页指针、LSN、页类型。' },
+        { k: 'ph',   name: 'PAGE 头',  bytes: 56,    off: '38 – 93',       desc: 'n_recs = 72，heap_top = 15240，free = 1144，garbage = 7560 字节 —— 这一页裂过一次，左边留着 72 个空洞。' },
+        { k: 'sent', name: '两条哨兵', bytes: 26,    off: '94 – 119',      desc: 'infimum + supremum，同样是链表的头和尾。' },
+        { k: 'row',  name: '用户记录', bytes: 15120, off: '120 – 15239',   desc: '72 条行 × 105 字节。同样是定长测试表，每条记录大小一样，页就很规整。' },
+        { k: 'free', name: '空闲空间', bytes: 1096,  off: '15240 – 16335', desc: '只剩 1.1 KB。再塞约 10 条就顶到 15/16，该分裂了。' },
+        { k: 'dir',  name: '页目录',   bytes: 40,    off: '16336 – 16375', desc: '20 个槽：先把 72 条分成 20 组，二分槽就能快速落到某一组。' },
+        { k: 'tr',   name: 'FIL 尾',   bytes: 8,     off: '16376 – 16383', desc: 'checksum + LSN。' }
+      ]
+    }
+  };
+
+  var sw = $('pageSwitch');
+  sw.appendChild(el('span', 'lab', '看哪一页：'));
+  [['small', PAGES.small.label], ['rows', PAGES.rows.label]].forEach(function (p) {
+    var b = el('button', null, p[1]);
+    if (cur === p[0]) b.classList.add('on');
     b.onclick = function () {
-      cur = k;
+      cur = p[0];
       Array.prototype.forEach.call(sw.children, function (c) { c.classList.remove('on'); });
       b.classList.add('on');
-      curRec = 0;
-      renderAll();
+      renderPage();
     };
     sw.appendChild(b);
   });
-  sw.firstChild.classList.add('on');
 
-  /* ---------- 五层容器 ---------- */
-  function renderLayers() {
-    var t = T[cur], d = t.detail.leaf, rk = t.detail.root;
-    var page = (curPage === 'root' && rk) ? rk : d;
-    var seg = segSource(t) || d;
-    var leaf = t.detail.leaf;
-    var rec0 = (page.records && page.records[0]) || (leaf.records && leaf.records[0]);
-    var recBytes = rec0 ? rec0.record_bytes : 0;
-    var rowDesc = (rec0 && rec0.status === 'NODE_PTR')
-      ? '键列 + 4 字节子页号（非叶节点的「分隔键」）'
-      : '主键 → DB_TRX_ID → DB_ROLL_PTR → 其余列';
-    var lvl = [
-      ['l-table', '表', t.name,
-        fmt(t.size) + ' 字节 · ' + t.pages + ' 页 · ' + t.extents + ' 个区 · space_id ' + t.space_id],
-      ['l-seg', '段', '2 个（叶子段 / 非叶段）',
-        '段 inode 在第 ' + seg.seg_leaf.page_no + ' 页 · 叶子段偏移 ' + seg.seg_leaf.inode_offset +
-        ' · 非叶段偏移 ' + seg.seg_top.inode_offset + '（段头在根页第 ' + seg.page_no + ' 页）'],
-      ['l-ext', '区', t.extents + ' 个区（1 区 = 64 页 = 1 MB）',
-        t.extents ? '每个区 1 MB，整区分配' : '还没用满一个整区（' + t.pages + ' 页）'],
-      ['l-page', '页', page.page_no + ' 号页 · ' + kbytes(PS),
-        'level ' + page.level + ' · ' + (page.is_leaf ? '叶子页' : '非叶页') +
-        ' · ' + page.n_recs + ' 条记录 · 堆顶 ' + page.page_header.heap_top],
-      ['l-row', '行', recBytes + ' 字节 / 条', rowDesc]
-    ];
-    var host = $('layers');
-    host.innerHTML = '';
-    var node = host;
-    lvl.forEach(function (L, i) {
-      var box = el('div', 'layer ' + L[0]);
-      var head = el('div', 'lhead');
-      head.appendChild(el('b', null, L[1]));
-      head.appendChild(el('span', 'v', L[2]));
-      box.appendChild(head);
-      var body = el('div', 'lbody');
-      var note = el('div', 'dim', L[3]);
-      note.style.fontSize = '13.5px';
-      body.appendChild(note);
-      box.appendChild(body);
-      node.appendChild(box);
-      node = body;
-    });
-    // 最里层塞一条真行
-    var inner = node.querySelector('.lrow-body');
-    if (!inner) {
-      inner = el('div', 'lrow-body');
-      node.appendChild(inner);
-    }
-    if (rec0) {
-      rec0.fields.forEach(function (f) {
-        var kv = el('span', 'kv');
-        kv.innerHTML = f.name + ' = <b>' + (f.value === null ? 'NULL' :
-          (typeof f.value === 'string' ? (f.value.length > 12 ? f.value.slice(0, 12) + '…' : f.value) : f.value)) +
-          '</b> <span style="opacity:.6">@' + f.offset + '</span>';
-        inner.appendChild(kv);
-      });
-    }
-  }
-
-  /* ---------- 02 页类型表 ---------- */
-  var PAGE_DESC = {
-    FSP_HDR: '表空间头：space id、空间大小、空闲链表、flags',
-    IBUF_BITMAP: 'change buffer 位图（8.0.20 后功能已废弃，页还在）',
-    INODE: '段 inode 页：段 inode 数组（第 2 页）',
-    SDI: '表空间字典索引根页（8.0 引入，存表结构）',
-    INDEX: '索引页：聚簇索引 / 二级索引的 B-tree 页',
-    ALLOCATED: '已分配但还没写数据的空页'
-  };
-  function renderPageTypes() {
-    var t = T[cur];
-    var rows = t.pages_list.map(function (p) {
-      return '<tr><td class="n">' + p.page_no + '</td><td>' + p.kind + '</td><td class="dim">' +
-        (PAGE_DESC[p.kind] || '') + '</td></tr>';
-    });
-    rows.push('<tr><td class="n">' + t.pages + '−1</td><td>…</td><td class="dim">其余页</td></tr>');
-    $('pageTypes').innerHTML =
-      '<tr><th>页号</th><th>类型</th><th>内容</th></tr>' + rows.join('');
-  }
-
-  /* ---------- 05 页型 × PAGE header 对照 ---------- */
-  var HDR_DESC = {
-    FSP_HDR: 'FSP 私有头（space id、空间大小、段目录）',
-    IBUF_BITMAP: '全 0 —— 这页没有任何自己的结构',
-    INODE: 'INODE 私有头（i_zip_guard = ff ff ff ff）',
-    SDI: 'PAGE header —— SDI 本身就是一棵索引，索引的是表的列定义',
-    INDEX: 'PAGE header（56 字节，字段全部有效）',
-    ALLOCATED: '全 0 —— 还没分配',
-    LOB_FIRST: 'LOB 私有头（链头 + 本页承载的数据长度）',
-    LOB_DATA: 'LOB 私有头（先写本页数据长度，后面紧跟正文）'
-  };
-  function renderPageScope() {
-    var t = T[cur];
-    var seen = {}, rows = [];
-    t.pages_list.forEach(function (p) {
-      var h = p.hdr || {};
-      if (seen[p.kind]) return;
-      seen[p.kind] = 1;
-      var isIdx = (h.fil_type === 17855 || h.fil_type === 17853);
-      var measured = isIdx
-        ? 'N_DIR_SLOTS=' + h.n_dir_slots + ' · HEAP_TOP=' + h.heap_top +
-          ' · N_RECS=' + h.n_recs + (h.level ? ' · LEVEL=' + h.level : '')
-        : (h.zero ? '56 字节全 0'
-                  : '私有头：' + String(h.hex || '').split(' ').slice(0, 8).join(' '));
-      rows.push(
-        '<tr><td>' + p.kind + '</td><td class="n">' + h.fil_type + '</td>' +
-        '<td class="dim">' + (HDR_DESC[p.kind] || '') + '</td>' +
-        '<td>' + (isIdx ? '<span class="ok">有</span>' : '<span class="err">没有</span>') + '</td>' +
-        '<td class="dim mono" style="font-size:13px">' + measured + '</td></tr>');
-    });
-    $('pageScope').innerHTML =
-      '<tr><th>页型</th><th class="n">FIL_PAGE_TYPE</th><th>offset 38–93 是什么</th>' +
-      '<th>PAGE header</th><th>实测</th></tr>' + rows.join('');
-  }
-
-  function renderTrowsStats() {
-    var t = T.t_rows;
-    var d = t.detail;
-    var rows = [
-      ['文件大小', fmt(t.size) + ' 字节 = ' + (t.size / 1048576).toFixed(0) + ' MB'],
-      ['页数', t.pages + ' 页'],
-      ['区数', t.extents + ' 个区（每区 64 页 = 1 MB）'],
-      ['索引页', t.by_type.INDEX + ' 个'],
-      ['空页', t.by_type.ALLOCATED + ' 个'],
-      ['根页', '第 ' + d.root.page_no + ' 页 · level ' + d.root.level + ' · ' + d.root.n_recs + ' 个分隔键'],
-      ['第一个叶子页', '第 ' + d.leaf.page_no + ' 页 · ' + d.leaf.n_recs + ' 条活记录']
-    ];
-    $('tRowsStats').innerHTML = rows.map(function (r) {
-      return '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>';
-    }).join('');
-  }
-
-  /* ---------- 03 段 ---------- */
-  function segSource(t) {
-    // 段头只存在于索引的根页
-    if (t.detail.root && t.detail.root.seg_leaf.space) return t.detail.root;
-    if (t.detail.leaf && t.detail.leaf.seg_leaf.space) return t.detail.leaf;
-    return null;
-  }
-  function renderSeg() {
-    var t = T[cur];
-    var src = segSource(t);
-    var d = src || t.detail.leaf;
-    $('segTable').innerHTML =
-      '<tr><th>位置</th><th>space</th><th>page_no</th><th>inode_offset</th></tr>' +
-      '<tr><td>74 叶子段</td><td class="n">' + d.seg_leaf.space + '</td><td class="n">' + d.seg_leaf.page_no +
-      '</td><td class="n">' + d.seg_leaf.inode_offset + '</td></tr>' +
-      '<tr><td>84 非叶段</td><td class="n">' + d.seg_top.space + '</td><td class="n">' + d.seg_top.page_no +
-      '</td><td class="n">' + d.seg_top.inode_offset + '</td></tr>' +
-      '<tr><td colspan="4" class="dim">段头只在<b>索引根页</b>里有。当前表：' +
-      (src ? '第 ' + src.page_no + ' 页（level ' + src.level + '）' : '—') + '</td></tr>';
-    $('inodeTable').innerHTML =
-      '<tr><th>段 id</th><th>在 INODE 页的偏移</th><th>magic</th></tr>' +
-      t.seg_inodes.map(function (s) {
-        var tag = '';
-        if (src && s.inode_offset === d.seg_leaf.inode_offset) tag = ' <span class="tag">← 叶子段</span>';
-        if (src && s.inode_offset === d.seg_top.inode_offset) tag = ' <span class="tag">← 非叶段</span>';
-        return '<tr><td class="n">' + s.seg_id + '</td><td class="n">' + s.inode_offset + '</td><td class="n">' +
-          '0x05d669d2' + tag + '</td></tr>';
-      }).join('');
-  }
-
-  /* ---------- 04 区 ---------- */
-  function renderExt() {
-    var t = T[cur];
-    var fx = FILES_EXT[cur] || { total: 0, free: 0 };
-    var rows = [
-      ['文件大小', fmt(t.size) + ' 字节'],
-      ['页数', t.pages + ' 页'],
-      ['区大小（EXTENT_SIZE）', '1 MB = 1048576 字节 = 64 页'],
-      ['文件按区向上取整', t.extents + ' 个区（' + t.pages + ' ÷ 64 向上取整）'],
-      ['I_S.FILES TOTAL_EXTENTS', fx.total + '（已被段使用的整区）'],
-      ['I_S.FILES FREE_EXTENTS', fx.free + '（整区空闲，可直接分配）']
-    ];
-    $('extTable').innerHTML = rows.map(function (r) {
-      return '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>';
-    }).join('');
-    var f = t.fsp;
-    $('fspTable').innerHTML = [
-      ['space_id', f.space_id],
-      ['size（页）', f.size_pages],
-      ['free_limit', f.free_limit],
-      ['flags', '0x' + f.flags.toString(16) + ' → ' + f.flags_decoded.join(' | ')],
-      ['页 0 偏移 0', '0x' + f.fil_checksum.toString(16) + '（FIL 校验和，不是 space id）']
-    ].map(function (r) {
-      return '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>';
-    }).join('');
-  }
-
-  /* ---------- 05 页 ---------- */
-  function pageSpans(page, selIdx) {
-    var spans = [];
-    var ph = page.page_header;
-    var dirStart = page.page_directory.start;
-    function add(a, b, cls, label) { if (b >= a) spans.push({ s: a, e: b, c: cls, l: label }); }
-    add(0, 37, 'fil', 'FIL header');
-    add(38, 73, 'ph', 'PAGE header');
-    add(74, 83, 'seg', '叶子段头');
-    add(84, 93, 'seg', '非叶段头');
-    add(94, 106, 'sys', 'infimum');
-    add(107, 119, 'sys', 'supremum');
-    (page.records || []).forEach(function (r, i) {
-      if (i === selIdx) {
-        if (r.lens_count) add(r.lens_offset - r.lens_count + 1, r.lens_offset, 'lens', '变长长度数组');
-        if (r.null_bytes) add(r.nulls_offset, r.nulls_offset + r.null_bytes - 1, 'null', 'NULL 位图');
-        add(r.origin - 5, r.origin - 1, 'hdr', '5 字节记录头');
-        add(r.data_start, r.data_end - 1, 'data', '字段数据');
-        spans[spans.length - 1].sel = true;
-      } else {
-        add(r.record_start, r.data_end - 1, 'rec', '记录 ' + (i + 1) + '（heap_no ' + r.heap_no + '）');
-      }
-    });
-    add(ph.heap_top, dirStart - 1, 'free', '空闲空间');
-    add(dirStart, PS - 9, 'dir', 'page directory（' + ph.n_dir_slots + ' 槽）');
-    add(PS - 8, PS - 1, 'tr', 'FIL trailer');
-    return spans;
-  }
-
-  function renderPageSwitch() {
-    var t = T[cur];
-    var host = $('pageSwitch');
-    host.innerHTML = '';
-    host.appendChild(el('span', 'lab', '看哪一页：'));
-    [['leaf', '叶子页'], ['root', '根页（非叶）']].forEach(function (p) {
-      if (p[0] === 'root' && !t.detail.root) return;
-      var b = el('button', null, p[1]);
-      if (curPage === p[0]) b.classList.add('on');
-      b.onclick = function () {
-        curPage = p[0];
-        curRec = 0;
-        renderPage();
-        renderRecords();
-        renderLayers();
-      };
-      host.appendChild(b);
-    });
-  }
-
-  function dumpLines(lines, spans) {
-    var hex = document.createDocumentFragment();
-    (lines || []).forEach(function (line) {
-      var m = line.match(/^(\d+)\s+([0-9a-f ]+)\s+\|(.*)\|$/);
-      if (!m) { hex.appendChild(document.createTextNode(line + '\n')); return; }
-      var off = parseInt(m[1], 10);
-      var bytes = m[2].trim().split(/\s+/);
-      var row = el('div');
-      row.appendChild(el('span', 'off', String(off).padStart(5, '0') + '  '));
-      bytes.forEach(function (b, i) {
-        var abs = off + i;
-        var cls = 'free', sel = false;
-        for (var k = 0; k < spans.length; k++) {
-          if (abs >= spans[k].s && abs <= spans[k].e) { cls = spans[k].c; sel = !!spans[k].sel; break; }
-        }
-        var s = el('b', cls + (sel ? ' sel' : ''), b);
-        s.title = '偏移 ' + abs;
-        row.appendChild(s);
-        row.appendChild(document.createTextNode(' '));
-      });
-      row.appendChild(el('span', 'txt', ' |' + m[3] + '|'));
-      hex.appendChild(row);
-    });
-    return hex;
-  }
-
-  function renderPage() {
-    var t = T[cur];
-    var page = (curPage === 'root' && t.detail.root) ? t.detail.root : t.detail.leaf;
-    var ph = page.page_header;
-    var spans = pageSpans(page, curRec);
-
-    // 字节条
-    var bar = $('pageBar');
-    bar.innerHTML = '';
-    spans.forEach(function (sp) {
-      var w = (sp.e - sp.s + 1) / PS * 100;
-      var d = el('div', 'b-' + sp.c, '');
-      d.style.width = Math.max(w, 1.2) + '%';
-      d.title = sp.l + '：' + sp.s + '–' + sp.e + '（' + (sp.e - sp.s + 1) + ' 字节）';
+  function renderPage(sel) {
+    var P = PAGES[cur];
+    var bar = $('pageBar'), legend = $('pageLegend');
+    bar.innerHTML = ''; legend.innerHTML = '';
+    var dft = null;
+    P.segs.forEach(function (s, i) {
+      var d = el('div', 'p-' + s.k);
+      d.style.width = (s.bytes / 16384 * 100) + '%';
+      d.title = s.name + ' · ' + s.bytes + ' B';
       bar.appendChild(d);
+
+      var b = el('button', null, s.name + ' ' + s.bytes + ' B');
+      b.onclick = function () { showSeg(P, s, b); };
+      if ((sel || 'ph') === s.k) dft = { s: s, b: b };
+      legend.appendChild(b);
     });
-    $('barNote').innerHTML = '第 ' + page.page_no + ' 号页（共 ' + fmt(PS) + ' 字节）。' +
-      '条形宽度做了放大（否则 100 多字节的记录区看不见），真实字节数见每个区块的 title。' +
-      '　堆区 120→' + ph.heap_top + '，页目录 ' + page.page_directory.start + '→16375，页尾 8 字节是 FIL trailer。';
-
-    // hexdump：页头 + 记录区，页尾目录 + trailer
-    var hex = $('hexDump');
-    hex.innerHTML = '';
-    hex.appendChild(dumpLines(page.hexdump, spans));
-    if (page.hexdump_tail) {
-      var sep = el('div', 'off', '…… 中间是空闲空间 ……');
-      sep.style.margin = '6px 0';
-      hex.appendChild(sep);
-      hex.appendChild(dumpLines(page.hexdump_tail, spans));
-    }
-
-    // 页目录
-    var slots = page.page_directory.slots;
-    var srows = slots.map(function (s, i) {
-      var label = s === 112 ? 'supremum' : (s === 99 ? 'infimum' : '用户记录');
-      return '<tr><td class="n">' + i + '</td><td class="n">' + s + '</td><td class="dim">' + label + '</td></tr>';
-    });
-    if (slots.length > 6) {
-      srows = slots.slice(0, 4).map(function (s, i) {
-        var label = s === 112 ? 'supremum' : (s === 99 ? 'infimum' : '用户记录');
-        return '<tr><td class="n">' + i + '</td><td class="n">' + s + '</td><td class="dim">' + label + '</td></tr>';
-      });
-      srows.push('<tr><td class="n">…</td><td class="n">…</td><td class="dim">共 ' + slots.length + ' 槽</td></tr>');
-      srows.push('<tr><td class="n">' + (slots.length - 1) + '</td><td class="n">' + slots[slots.length - 1] +
-        '</td><td class="dim">infimum</td></tr>');
-    }
-    $('dirTable').innerHTML = '<tr><th>槽下标(按地址)</th><th>指向</th><th>是什么</th></tr>' + srows.join('');
-
-    // 活/死记录
-    $('heapTable').innerHTML = [
-      ['PAGE_N_RECS（活记录）', page.n_recs],
-      ['PAGE_N_HEAP（堆高水位）', ph.n_heap],
-      ['n_heap − n_recs − 2（已删未清）', page.free_list_len],
-      ['PAGE_GARBAGE（死记录占的字节）', ph.garbage + ' 字节'],
-      ['PAGE_HEAP_TOP（堆顶）', ph.heap_top],
-      ['页目录槽数', ph.n_dir_slots]
-    ].map(function (r) {
-      return '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>';
-    }).join('');
-    $('heapNote').innerHTML = page.free_list_len
-      ? '这一页装过 ' + (page.n_recs + page.free_list_len) + ' 条记录，其中 <b>' + page.free_list_len +
-        ' 条已删除但还没被 purge</b>，它们仍占着 ' + ph.garbage + ' 字节，要等 purge 或页分裂后才回收。'
-      : '这一页没有待 purge 的垃圾记录。';
+    if (dft) showSeg(P, dft.s, dft.b);
+    $('barLeft').textContent = 'offset 0 · 头';
+    $('barRight').textContent = 'offset 16383 · 尾';
   }
 
-  /* ---------- 06 行 ---------- */
-  function renderRecords() {
-    var t = T[cur];
-    var page = (curPage === 'root' && t.detail.root) ? t.detail.root : t.detail.leaf;
-    var recs = page.records || [];
-    var host = $('recList');
+  function showSeg(P, s, btn) {
+    Array.prototype.forEach.call($('pageLegend').children, function (b) { b.classList.remove('on'); });
+    if (btn) btn.classList.add('on');
+    var pct = (s.bytes / 16384 * 100).toFixed(1);
+    var hx = '';
+    if (s.k === 'fil') hx = '<div class="hexline">00 00 00 04 00 00 00 00  <b>00 00 00 06</b>  <b>00 00 00 07</b>  … 45 BF\n↑ 页号 4            ↑ prev=6        ↑ next=7</div>';
+    if (s.k === 'ph') hx = '<div class="hexline">PAGE_N_RECS  <b>00 04</b>   PAGE_HEAP_TOP <b>00 78</b>   PAGE_N_HEAP <b>80 06</b>\nPAGE_FREE   <b>00 00</b>   PAGE_GARBAGE  <b>00 00</b>   PAGE_DIR_SLOTS <b>00 02</b></div>';
+    $('pageDetail').innerHTML =
+      '<div class="hd"><b>' + s.name + '</b><span>' + s.bytes + ' B · 占 ' + pct + '% · offset ' + s.off + '</span></div>' +
+      '<p>' + s.desc + '</p>' + hx;
+  }
+
+  /* ============ 02 记录拆解 ============ */
+  var RECS = SMALL.records;
+  var recIdx = 0, step = 0;
+  var STEPS = 4;
+
+  function recInfo(r) {
+    var f = {};
+    r.fields.forEach(function (x) { f[x.name] = x; });
+    return f;
+  }
+
+  // 长度数组按列逆序写；NULL 位图 bit0=score、bit1=note
+  function recBytes(r) {
+    var f = recInfo(r);
+    var lens = [];
+    if (f.note && f.note.bytes) lens.push(f.note.bytes);
+    if (f.name && f.name.bytes) lens.push(f.name.bytes);
+    var n = 0;
+    if (!f.score || f.score.value === null) n |= 1;
+    if (!f.note || f.note.value === null) n |= 2;
+    return {
+      lens: lens,
+      lensHex: lens.map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(' '),
+      nullHex: ('0' + n.toString(16)).slice(-2)
+    };
+  }
+
+  function renderRecBtns() {
+    var host = $('recBtns');
     host.innerHTML = '';
-    if (!recs.length) { host.appendChild(el('div', 'dim', '这一页没有解出记录。')); }
-    recs.forEach(function (r, i) {
-      var b = el('button', 'rec-btn' + (i === curRec ? ' on' : ''));
-      var head = r.fields.map(function (f) {
-        return f.name + '=' + (f.value === null ? 'NULL' :
-          (typeof f.value === 'string' ? (f.value.length > 10 ? f.value.slice(0, 10) + '…' : f.value) : f.value));
-      }).slice(0, 4).join('  ');
-      b.innerHTML = '<b>' + head + '</b><small>origin ' + r.origin + ' · heap_no ' + r.heap_no +
-        ' · ' + r.record_bytes + ' 字节 · next ' + (r.next_signed >= 0 ? '+' : '') + r.next_signed + '</small>';
-      b.onclick = function () {
-        curRec = i;
-        renderRecords();
-        renderPage();
-      };
+    host.appendChild(el('span', 'lab', '选一条：'));
+    RECS.forEach(function (r, i) {
+      var f = recInfo(r);
+      var b = el('button', null, 'R' + (i + 1) + ' · id=' + f.id.value);
+      if (i === recIdx) b.classList.add('on');
+      b.onclick = function () { recIdx = i; step = 0; renderRec(); };
       host.appendChild(b);
     });
-    var r = recs[curRec];
-    if (!r) { $('recAnat').innerHTML = ''; $('recFields').innerHTML = ''; $('recNote').innerHTML = ''; return; }
-
-    // 字节分解
-    var segs = [];
-    if (r.lens_count) {
-      segs.push(['变长长度数组', r.lens_offset - r.lens_count + 1, r.lens_offset, r.lens_count + ' 字节',
-        r.lens_count + ' 个变长字段的长度（从高地址往下排）', 'lens']);
-    }
-    if (r.null_bytes) {
-      segs.push(['NULL 位图', r.nulls_offset, r.nulls_offset + r.null_bytes - 1, r.null_bytes + ' 字节',
-        'bit=1 表示该列是 NULL', 'null']);
-    }
-    segs.push(['5 字节记录头', r.origin - 5, r.origin - 1, '5 字节',
-      'n_owned+info_bits | heap_no+status | next', 'hdr']);
-    segs.push(['字段数据', r.data_start, r.data_end - 1, (r.data_end - r.data_start) + ' 字节',
-      r.status === 'NODE_PTR' ? '只有键列 + 4 字节子页号' : '主键 → DB_TRX_ID → DB_ROLL_PTR → 其余列', 'data']);
-
-    var COLOR = { lens: '#39c5cf', null: '#f0883e', hdr: '#d2a8ff', data: '#3fb950' };
-    var anat = $('recAnat');
-    anat.innerHTML = '';
-    segs.forEach(function (s) {
-      var d = el('div', 'seg');
-      d.style.borderColor = COLOR[s[5]];
-      d.innerHTML = '<div class="t">' + s[0] + '</div><div class="h">' + s[1] + '–' + s[2] + '</div>' +
-        '<div class="v">' + s[3] + '</div><div class="t">' + s[4] + '</div>';
-      anat.appendChild(d);
-    });
-
-    // 字段表
-    var rows = r.fields.map(function (f) {
-      var hx = f.hex || '';
-      var cell;
-      if (f.value === null) cell = '<span class="err">NULL</span>';
-      else if (hx) cell = '<span class="dim">' + f.value + '</span> <span class="mono dim">' +
-        hx.slice(0, 28) + (hx.length > 28 ? '…' : '') + '</span>';
-      else cell = f.value;
-      return '<tr><td>' + f.name + '</td><td class="n">' + (f.offset === null ? '—' : f.offset) +
-        '</td><td class="n">' + f.bytes + '</td><td>' + cell + '</td></tr>';
-    });
-    $('recFields').innerHTML =
-      '<tr><th>字段</th><th>偏移</th><th>字节</th><th>值 / 十六进制</th></tr>' + rows.join('');
-
-    var hb = r.header_hex;
-    $('recNote').innerHTML =
-      '记录头 5 字节 <code>' + hb + '</code>：<br>' +
-      '　<code>' + hb.slice(0, 2) + '</code> → 低 4 位 n_owned=' + r.n_owned +
-      '（页目录里「我管几条」），高 4 位 info_bits；<br>' +
-      '　<code>' + hb.slice(2, 6) + '</code> → heap_no=' + r.heap_no + '（第 ' + r.heap_no +
-      ' 号记录，infimum=0、supremum=1、用户记录从 2 开始），低 3 位 status=' + r.status + '；<br>' +
-      '　<code>' + hb.slice(6, 10) + '</code> → next=' + (r.next_signed >= 0 ? '+' : '') + r.next_signed +
-      '（下一条记录的 origin 相对偏移：' + r.origin + ' ' + (r.next_signed >= 0 ? '+' : '') + r.next_signed +
-      ' = ' + (((r.origin + r.next_signed) % 65536)) + '）。';
+    host.appendChild(el('span', 'gap'));
+    host.appendChild(el('span', 'lab', '共 ' + RECS.length + ' 条 · 点记录换一条'));
   }
 
-  function renderAll() {
-    renderLayers();
-    renderPageTypes();
-    renderPageScope();
-    renderTrowsStats();
-    renderSeg();
-    renderExt();
-    renderPageSwitch();
-    renderPage();
-    renderRecords();
+  function renderRec() {
+    var r = RECS[recIdx], f = recInfo(r), rb = recBytes(r);
+    renderRecBtns();
+
+    var total = r.record_bytes;
+    var parts = [
+      { c: 's-len',  n: '长度 ' + r.lens_count + ' B', b: r.lens_count, step: 1 },
+      { c: 's-null', n: 'NULL ' + r.null_bytes + ' B', b: r.null_bytes, step: 2 },
+      { c: 's-head', n: '头 5 B', b: 5, step: 3 },
+      { c: 's-data', n: '数据 ' + (r.data_end - r.data_start) + ' B', b: r.data_end - r.data_start, step: 4 }
+    ];
+    var strip = $('recStrip');
+    strip.innerHTML = '';
+    parts.forEach(function (p) {
+      if (!p.b) return;
+      var d = el('div', p.c, p.b >= 6 ? p.n : '');
+      d.style.width = (p.b / total * 100) + '%';
+      if (step && p.step !== step) d.classList.add('dimmed');
+      if (step === p.step) d.classList.add('glow');
+      d.title = p.n;
+      strip.appendChild(d);
+    });
+
+    var df = $('dataFields');
+    df.innerHTML = '';
+    ['id', 'DB_TRX_ID', 'DB_ROLL_PTR', 'name', 'score', 'note'].forEach(function (k) {
+      var x = f[k];
+      if (!x) return;
+      var s = el('span');
+      s.innerHTML = k + ' <b>' + (x.value === null ? 'NULL' : (x.bytes + ' B')) + '</b>';
+      df.appendChild(s);
+    });
+
+    var narr = $('narr'), stepNo = $('stepNo');
+    if (step === 0) {
+      narr.innerHTML = '<div class="st">整条记录 · ' + total + ' B</div>' +
+        '这是 <b>R' + (recIdx + 1) + '</b>，主键 id=' + f.id.value + '。它从 offset ' + r.record_start +
+        ' 开始，到 ' + (r.data_end - 1) + ' 结束。四段颜色分别对应四个部分，按「拆下一步」逐段看。' +
+        (f.note && f.note.value === null ? ' <span class="warn">这条的 note 是 NULL。</span>' : '') +
+        (f.score && f.score.value === null ? ' <span class="warn">这条的 score 是 NULL。</span>' : '');
+    } else if (step === 1) {
+      narr.innerHTML = '<div class="st">① 变长长度 · ' + rb.lens.length + ' B</div>' +
+        '变长列只有两列：<code>name</code> 和 <code>note</code>。长度数组按列<b>逆序</b>放：' +
+        '最后一列 <code>note</code> 的长度在最左边（低地址），<code>name</code> 的长度紧挨着记录头。' +
+        '这条记录的长度字节是 <code>' + rb.lensHex + '</code>（note ' + (f.note.bytes || 'NULL') +
+        '，name ' + (f.name.bytes || 'NULL') + '）。从记录头往回读，正好按列顺序拿到 name、note。';
+    } else if (step === 2) {
+      narr.innerHTML = '<div class="st">② NULL 位图 · 1 B</div>' +
+        '每一位对应一个允许 NULL 的列，按建表顺序：<b>bit0 = score，bit1 = note</b>。' +
+        '这条是 <code>0x' + rb.nullHex + '</code>：' +
+        (f.score.value === null ? 'score 为 NULL，' : 'score 非空，') +
+        (f.note.value === null ? 'note 为 NULL。' : 'note 非空。') +
+        '为 NULL 的列<b>不占数据区</b>，所以 note 为 NULL 的 R2 比 R1 短 10 字节（9 字节数据 + 1 字节长度）。';
+    } else if (step === 3) {
+      narr.innerHTML = '<div class="st">③ 记录头 · 5 B</div>' +
+        '<code>' + r.header_hex + '</code>　→　' +
+        '<b>heap_no</b> ' + r.heap_no + '（第几条槽，infimum=0 / supremum=1 / 用户从 2 开始）　' +
+        '<b>next_record</b> ' + (r.next_signed >= 0 ? '+' : '') + r.next_signed +
+        '（相对本条记录 origin）　<b>n_owned</b> ' + r.n_owned +
+        '<br>从 origin <code>' + r.origin + '</code> 加上 ' + (r.next_signed >= 0 ? '+' : '') + r.next_signed +
+        ' = <code>' + (r.origin + r.next_signed) + '</code>，就是下一条记录的位置。' +
+        (r.next_signed < 0 ? ' 负数表示「往回跳到 supremum」，链表到头了。' : '');
+    } else {
+      narr.innerHTML = '<div class="st">④ 列数据 · ' + (r.data_end - r.data_start) + ' B</div>' +
+        '先是主键 <code>id</code>（4 B，最高位翻转），再是 InnoDB 偷偷加的两列：' +
+        '<b>DB_TRX_ID</b> 6 B（最后改它的事务）和 <b>DB_ROLL_PTR</b> 7 B（回滚指针），最后才是你建表的列。' +
+        '你写的 <code>SELECT *</code> 看不到这两列，但每一行都带着它们。';
+    }
+    stepNo.textContent = step === 0 ? '还没开始拆' : '第 ' + step + ' / 4 步';
+    $('stepBtn').textContent = step >= STEPS ? '拆完了 · 重来' : '拆下一步 →';
   }
-  renderAll();
+
+  $('stepBtn').onclick = function () {
+    step = step >= STEPS ? 0 : step + 1;
+    renderRec();
+  };
+  $('resetBtn').onclick = function () { step = 0; renderRec(); };
+
+  /* ============ 03 next 链 ============ */
+  var walk = 0;
+  function renderChain() {
+    var host = $('nextChain');
+    host.innerHTML = '';
+    var ends = [];
+    RECS.forEach(function (r, i) {
+      ends.push({ name: 'R' + (i + 1), origin: r.origin, next: r.next_signed });
+    });
+    ends.push({ name: 'supremum', origin: 112, next: null, end: true });
+
+    ends.forEach(function (n, i) {
+      if (i > 0) {
+        var ar = el('span', 'ar', '→');
+        if (n.end) ar.textContent = '↩';
+        if (i <= walk) ar.classList.add('on');
+        host.appendChild(ar);
+      }
+      var d = el('div', 'n' + (n.end ? ' end' : '') + (i === walk ? ' on' : ''));
+      d.innerHTML = '<b>' + n.name + '</b><small>origin ' + n.origin + '</small>' +
+        '<small>' + (n.next === null ? '链尾' : 'next ' + (n.next >= 0 ? '+' : '') + n.next) + '</small>';
+      host.appendChild(d);
+    });
+
+    var r = RECS[Math.min(walk, RECS.length - 1)];
+    var say = $('chainSay');
+    if (walk < RECS.length) {
+      say.innerHTML = '现在在 <b>R' + (walk + 1) + '</b>（origin ' + r.origin + '），头里写着 next_record = ' +
+        (r.next_signed >= 0 ? '+' : '') + r.next_signed + '。点一下走到 <code>' + (r.origin + r.next_signed) + '</code>。';
+    } else {
+      say.innerHTML = '走到 <b>supremum</b> 了。R4 的 next_record 是 <b>−141</b>：' + 253 + ' − 141 = ' +
+        '<code>112</code>，正好是 supremum 的 origin。负数 = 链表到头。';
+    }
+  }
+
+  $('walkBtn').onclick = function () { if (walk < RECS.length) walk++; renderChain(); };
+  $('walkReset').onclick = function () { walk = 0; renderChain(); };
+
+  /* ============ 启动 ============ */
+  renderPage();
+  renderRec();
+  renderChain();
 })();
 </script>
 </body>

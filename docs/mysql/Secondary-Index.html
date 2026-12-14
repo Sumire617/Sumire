@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>二级索引与回表 · 53 字节的聚簇记录和 34 字节的二级记录</title>
+<title>二级索引：两棵树，两趟路</title>
 <link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/site.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
@@ -12,308 +12,250 @@
 <link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/mysql-book.css?v=20261207182219">
 <style>
-  /* ---- 本章追加样式 ---- */
-  .calc {
-    font-family:var(--mono); font-size:13.5px; line-height:1.85;
-    background:var(--panel2,#0d1117); border:1px solid var(--border);
-    border-left:3px solid var(--accent); border-radius:0 6px 6px 0;
-    padding:10px 13px; margin:10px 0; overflow-x:auto; white-space:pre;
-  }
-  .calc b { color:var(--accent); font-weight:normal; }
-  .calc i { color:var(--cyan); font-style:normal; }
-  .calc u { color:var(--green); text-decoration:none; }
-  .twocol { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; }
-  .twocol > div { flex:1 1 420px; min-width:340px; }
-  .path { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:12px 0; }
-  .path .st {
-    border:1px solid var(--border); border-radius:7px; padding:6px 11px;
-    background:var(--panel2,#0d1117); font-size:13px;
-  }
-  .path .st b { display:block; color:var(--fg); }
-  .path .st small { display:block; color:var(--dim); font-size:11.5px; }
-  .path .st.a { border-color:var(--green); }
-  .path .st.b { border-color:var(--orange,var(--accent)); }
-  .path .ar { color:var(--faint); }
-  .qbar { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 4px; }
-  .qbar button { font-size:13px; padding:4px 11px; }
-  .qtitle { font-size:14.5px; color:var(--fg); margin:10px 0 2px; }
-  .qsql { font-family:var(--mono); font-size:13px; color:var(--cyan); margin:0 0 8px; }
-  .jsonbox {
-    font-family:var(--mono); font-size:13px; line-height:1.7; white-space:pre;
-    background:var(--panel2,#0d1117); border:1px solid var(--border);
-    border-radius:6px; padding:10px 12px; overflow-x:auto; margin:8px 0;
-  }
-  .jsonbox .k { color:var(--cyan); }
-  .jsonbox .v { color:var(--green); }
-  .jsonbox .n { color:var(--orange,var(--accent)); }
-  .verdict { border-left:3px solid var(--border); padding:7px 12px; margin:10px 0; font-size:15px; }
-  .verdict.ok { border-left-color:var(--ok); }
-  .verdict.warn { border-left-color:var(--warn); }
-  .verdict.err { border-left-color:var(--err); }
-  .verdict b { color:var(--fg); }
+  .secnote{font-size:13.5px;color:var(--dim);margin:6px 0 12px}
+  .recbar{display:flex;height:34px;border:1px solid var(--border);border-radius:6px;overflow:hidden;margin:8px 0 4px}
+  .recbar div{display:flex;align-items:center;justify-content:center;font-size:11px;color:#0b1015;
+    white-space:nowrap;overflow:hidden;min-width:2px}
+  .r-hdr{background:var(--accent)}
+  .r-len{background:var(--cyan)}
+  .r-hid{background:var(--violet,#a371f7)}
+  .r-data{background:var(--green)}
+  .qpanel{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin:14px 0}
+  .qbtns{display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 10px}
+  .qbtns button{font-size:13px;padding:4px 11px}
+  .qsql{font-family:var(--mono);font-size:13px;color:var(--cyan);background:var(--panel2,#0d1117);
+    border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin:0 0 12px;overflow-x:auto;white-space:pre}
+  .qpath{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:6px 0}
+  .qtree{flex:1 1 210px;border:1px solid var(--border);border-radius:8px;padding:9px 12px;
+    background:var(--panel2,#0d1117);transition:.2s}
+  .qtree b{display:block;font-size:13.5px}
+  .qtree small{display:block;color:var(--dim);font-size:11.5px;line-height:1.6}
+  .qtree.idx{border-color:var(--green)}
+  .qtree.clu{border-color:var(--accent)}
+  .qtree.on{border-color:var(--warn);box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 35%,transparent)}
+  .qtree.off{opacity:.32;border-style:dashed}
+  .qtree .p{font-family:var(--mono);color:var(--fg)}
+  .qtree small b{display:inline}
+  .qarrow{align-self:center;color:var(--faint);font-size:20px}
+  .qg{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 8px}
+  .qg div{flex:1 1 120px;border:1px solid var(--border);border-radius:7px;padding:7px 10px;background:var(--panel2,#0d1117)}
+  .qg small{display:block;color:var(--dim);font-size:11.5px}
+  .qg b{font-size:19px;color:var(--accent);font-weight:400}
+  .qtrace{background:var(--panel2,#0d1117);border:1px solid var(--border);border-left:3px solid var(--accent);
+    border-radius:0 6px 6px 0;padding:10px 13px;margin:10px 0;min-height:86px;font-size:14px}
+  .qtrace div{padding:3px 0;color:var(--dim)}
+  .qtrace div.on{color:var(--fg)}
+  .qtrace b{color:var(--accent);font-weight:400}
+  .qctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .qctl .lab{color:var(--dim);font-size:13.5px}
+  .formula{font-family:var(--mono);font-size:13px;line-height:1.85;background:var(--panel2,#0d1117);
+    border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;
+    padding:10px 13px;margin:10px 0;overflow-x:auto;white-space:pre}
+  .formula b{color:var(--accent);font-weight:normal}
+  .formula i{color:var(--cyan);font-style:normal}
+  .formula u{color:var(--green);text-decoration:none}
+  .exgrid{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .exgrid>div{flex:1 1 230px;border:1px solid var(--border);border-radius:7px;padding:9px 11px;background:var(--panel2,#0d1117)}
+  .exgrid b{font-size:13.5px}
+  .exgrid .mono{font-size:12.5px;color:var(--dim);margin-top:4px}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<h1>🔗 二级索引与回表 —— 为什么查全行要走两趟</h1>
-<p class="sub">同一张表 <code>t_index</code>，三棵 B+ 树。聚簇索引的叶子记录 <b>53 字节</b>，
-带着 <code>DB_TRX_ID</code> 和 <code>DB_ROLL_PTR</code>；二级索引 <code>idx_email</code> 的叶子记录
-只有 <b>34 字节</b>，一个隐藏列都没有 —— 它只装 <code>email + id</code>。
-所以「用二级索引找到 id，再回聚簇索引取整行」这第二趟，就是<b>回表</b>。
-这一页用 9 条真实 SQL 的 EXPLAIN，把回表、覆盖索引、索引下推、复合索引顺序全拆开给你看。</p>
+<h1>🔗 二级索引：两棵树，两趟路</h1>
+<p class="sub">用 <code>email</code> 查整行，数据库为什么要走两棵树？这一页只讲三件事：
+二级索引叶里存什么、回表怎么发生、什么时候可以不走第二趟。数字来自本机
+<code>t_index.ibd</code> 与真实 <code>EXPLAIN</code>。</p>
 
-<div class="nav">
-  <a href="../index.html">← Agent 篇</a>
-  <a href="index.html">MySQL 目录</a>
-  <a href="#s1">01 二级索引里有什么</a>
-  <a href="#s2">02 回表：一次查询两条路</a>
-  <a href="#s3">03 覆盖索引</a>
-  <a href="#s4">04 索引下推</a>
-  <a href="#s5">05 复合索引的字段顺序</a>
-  <a href="#s6">06 为什么必须带主键</a>
-  <a href="#s7">07 自己验</a>
+<div class="verdict">
+  <p class="vq">用 email 查一行，读几棵树？</p>
+  <p class="va"><b>2</b> 棵 <span class="dim">—— 二级索引只给主键，整行还得回聚簇索引</span></p>
+  <div class="vs">
+    <span><b>34 B</b>二级记录</span>
+    <span><b>53 B</b>聚簇记录</span>
+    <span><b>400</b>二级一页</span>
+    <span><b>250</b>聚簇一页</span>
+  </div>
 </div>
+
+<div class="tldr">
+  <span class="lab">这页讲</span>
+  <p>二级索引的叶子只存「索引列 + 主键」，不存整行，也不存 <code>DB_TRX_ID</code> /
+  <code>DB_ROLL_PTR</code>。要 <code>city</code> 就得拿主键回聚簇索引再走一趟 ——
+  除非要的列全在索引里，那叫覆盖索引。</p>
+</div>
+
+<div class="outline">
+  <a href="#s1"><b>01</b><span>叶子里有什么</span><em>34 B vs 53 B</em></a>
+  <a href="#s2"><b>02</b><span>走一遍回表</span><em>两棵树，单步看</em></a>
+  <a href="#s3"><b>03</b><span>什么时候不用回表</span><em>覆盖 / ICP / 失效</em></a>
+  <a href="#s4"><b>04</b><span>字段顺序</span><em>最左前缀</em></a>
+  <a href="#s5"><b>05</b><span>自己验</span><em>EXPLAIN + SHOW INDEX</em></a>
+</div>
+
+<!-- ================= 01 ================= -->
+<h2 id="s1"><span class="num">01</span>叶子里有什么：34 B 与 53 B</h2>
+<p>先看三棵树的叶子记录。聚簇索引叶子装整行；二级索引叶子只装「索引列 + 主键」。
+切换索引，下面的字节条和字段表会跟着换。</p>
 
 <div class="panel">
-  <h3 style="margin-top:0">实验台</h3>
-  <p class="dim" style="font-size:14.5px; margin:0 0 8px">
-    表 <code>t_index</code> 有 2000 行、三列（<code>id / email / city</code>）、三个索引：
-    <code>PRIMARY</code>（聚簇）、<code>idx_email(email)</code>、<code>idx_city_email(city,email)</code>。
-    索引结构由 <code>tools/ibd-tree.py</code> 直接读 <code>t_index.ibd</code> 解出，
-    EXPLAIN 来自 MySQL 9.2.0 的现场查询。本页数字来自
-    <code>mysql/data/innodb-tree.js</code> 与 <code>mysql/data/innodb-lab2.js</code>。
-  </p>
   <div class="switch" id="idxSwitch"></div>
-  <div class="switch" id="qSwitch"></div>
+  <div id="recBox"></div>
 </div>
 
-<!-- ======================= 01 ======================= -->
-<h2 id="s1"><span class="num">01</span>二级索引里到底有什么</h2>
-<p>先看三棵树的叶子记录。<b>聚簇索引</b>的叶子装整行；<b>二级索引</b>的叶子只装
-「索引列 + 主键」。切换上面的「看哪个索引」，下面的字节条和字段表会跟着换。</p>
-
-<div id="recBox"></div>
-
-<div class="scroll"><table id="idxCmpTable"></table></div>
-
 <div class="note ok">
-  <b>注意字段表里最要紧的差别。</b> 聚簇记录有 <code>DB_TRX_ID</code>（6 字节）和
-  <code>DB_ROLL_PTR</code>（7 字节）两个隐藏列，二级索引记录<b>一个都没有</b>。
-  这不是省略 —— 是因为二级索引根本不知道这行的版本信息，它只回答
-  「符合这个 email 的 id 是哪些」。要拿到 <code>city</code>，只能回聚簇索引。
+  <b>最要紧的差别：</b>聚簇记录有 <code>DB_TRX_ID</code>（6 B）和
+  <code>DB_ROLL_PTR</code>（7 B），二级索引<b>一个都没有</b>。不是省略 ——
+  二级索引只回答「这个 email 对应哪些 id」，它不知道整行的版本信息。
 </div>
 
 <div class="note">
-  <b>记录更瘦 → 一页装更多 → 索引更小。</b> <code>idx_email</code> 一页塞 400 条，
-  聚簇索引一页塞 250 条 —— 正好是 53 和 34 两个数字的直接后果。
+  <b>记录更瘦，一页装更多。</b><code>idx_email</code> 一页约 400 条，聚簇索引一页约 250 条。
+  索引小，树就矮；但代价是查整行时必须回表。
 </div>
 
-<!-- ======================= 02 ======================= -->
-<h2 id="s2"><span class="num">02</span>回表：一次查询两条路</h2>
-<p>一条 <code>SELECT * FROM t_index WHERE email = 'user00001234@example.com'</code>，
-要走两条路：</p>
+<!-- ================= 02 ================= -->
+<h2 id="s2"><span class="num">02</span>走一遍回表：两棵树，两趟路</h2>
+<p>选一条查询，按「单步」看它走哪棵树。第一趟在二级索引里找主键，第二趟拿主键回聚簇索引取整行。
+如果第一趟就能回答，第二趟会被划掉。</p>
 
-<div class="path">
-  <div class="st a"><b>① 走 idx_email</b><small>叶页里找到 email 对应的 id</small></div>
-  <span class="ar">→</span>
-  <div class="st b"><b>② 走 PRIMARY</b><small>拿 id 回聚簇索引取整行</small></div>
+<div class="qpanel">
+  <div class="qbtns" id="qBtns"></div>
+  <div class="qsql" id="qSql"></div>
+
+  <div class="qpath">
+    <div class="qtree idx" id="tIdx">
+      <b>① 二级索引</b>
+      <small id="idxMeta">—</small>
+      <small class="p" id="idxStep">等待开始</small>
+    </div>
+    <div class="qarrow" id="qArrow">→</div>
+    <div class="qtree clu" id="tClu">
+      <b>② 聚簇索引</b>
+      <small id="cluMeta">—</small>
+      <small class="p" id="cluStep">等待开始</small>
+    </div>
+  </div>
+
+  <div class="qg">
+    <div><small>走了几棵树</small><b id="gTrees">0</b></div>
+    <div><small>扫描行数</small><b id="gRows">0</b></div>
+    <div><small>回表</small><b id="gBack">—</b></div>
+  </div>
+
+  <div class="qtrace" id="qTrace">
+    <div>点「单步」：先在二级索引里定位，再看要不要回表。</div>
+  </div>
+
+  <div class="qctl">
+    <button class="primary" id="qAuto">▶ 自动</button>
+    <button id="qStep">⏭ 单步</button>
+    <button id="qReset">↺ 重置</button>
+    <span class="lab" id="qNo">还没开始</span>
+  </div>
 </div>
 
-<p>EXPLAIN 会告诉你走没走第二趟 —— <code>Extra</code> 那一列：</p>
+<p class="secnote">「扫描行数」是 <code>EXPLAIN</code> 的 <code>rows_examined_per_scan</code>，
+不是最终返回行数。回表次数通常等于二级索引命中的行数。</p>
 
-<div id="qBox"></div>
+<!-- ================= 03 ================= -->
+<h2 id="s3"><span class="num">03</span>什么时候不用回表</h2>
+<p>三种常见结局，切换看真实的 <code>EXPLAIN</code>：</p>
 
-<div class="scroll"><table id="qTable"></table></div>
-
-<div class="note err">
-  <b>用例 1 是本章的基准。</b> <code>Extra</code> 是空的 —— 既没有 <code>Using index</code>，
-  也没有 <code>Using where</code>。<code>used_columns</code> 是
-  <code>["id","email","city"]</code>：要 <code>city</code>，二级索引没有，只能回表。
+<div class="panel">
+  <div class="switch" id="caseSwitch"></div>
+  <div id="caseBox"></div>
 </div>
-
-<!-- ======================= 03 ======================= -->
-<h2 id="s3"><span class="num">03</span>覆盖索引：什么时候不用回表</h2>
-<p>如果<b>要取的列全在二级索引里</b>，第二趟就不用走了 —— 这叫<b>覆盖索引</b>，
-EXPLAIN 里表现为 <code>Extra = Using index</code>、JSON 里 <code>using_index: true</code>。</p>
-
-<div class="calc">用例 2：SELECT email FROM t_index WHERE email = 'user00001234@example.com'
-  used_columns  = ["email"]        ← 只要这一列
-  idx_email 叶记录 = email(24) + id(4) = 34 字节 → <b>email 就在里面</b>
-  Extra = <u>"Using index"</u>     → 不回表
-  used_key_parts = ["email"]  key_length = <i>258</i>
-
-用例 3：SELECT * FROM t_index WHERE city = 'city7'
-  used_columns  = ["id","email","city"]
-  idx_city_email 叶记录 = city(5) + email(24) + id(4) = 40 字节
-  → <u>这张表的列全被覆盖了</u>，连 SELECT * 都不用回表
-  Extra = <u>"Using index"</u>   rows = <i>40</i>（city7 有 40 行）</div>
 
 <div class="note ok">
-  <b>覆盖索引不是优化器的魔法，是列的物理存在。</b> <code>idx_city_email</code> 里
+  <b>覆盖索引不是魔法，是列的物理存在。</b><code>idx_city_email</code> 里
   <code>city + email + id</code> 三列齐全，而 <code>t_index</code> 一共就这三列 ——
-  所以任何 <code>SELECT *</code> 都能被它覆盖。反过来，如果表里再多一列
-  <code>note</code>，这个索引立刻就盖不住了。
+  所以 <code>SELECT *</code> 也能被它覆盖。表里再多一列 <code>note</code>，立刻就盖不住了。
 </div>
-
-<div class="note">
-  <b>读了多少字节，cost 里写着。</b> 用例 3 的 <code>data_read_per_join = 13K</code>
-  （40 行 × 320 字节左右），用例 1 回表那次 <code>data_read_per_join = 344</code>。
-  同样 1 行的点查，<code>read_cost</code> 都是 0.25 —— 但用例 1 多走了一趟树。
-</div>
-
-<!-- ======================= 04 ======================= -->
-<h2 id="s4"><span class="num">04</span>索引下推：条件在索引里先算</h2>
-<p>有些条件<b>用不上索引</b>，按理说要在取回整行之后才判断（回表过滤）。
-如果这个条件本身涉及的列<b>就在索引里</b>，InnoDB 就能在扫索引的时候先算一遍，
-算不过的<b>根本不回表</b> —— 这叫<b>索引条件下推</b>（ICP）。</p>
-
-<div class="calc">用例 4：SELECT * FROM t_index WHERE city = 'city7' AND email = 'user00000070@example.com'
-  优化器选了 idx_email（email 更长更精确）
-  used_key_parts = ["email"]   key_length = 258
-  attached_condition = "(city = 'city7')"   ← 这个条件没进索引，得另外算
-  Extra = "Using where"        ← 没下推
-
-用例 7：SELECT * FROM t_index WHERE city = 'city7' AND email LIKE 'user0000%'
-  优化器选了 idx_city_email
-  used_key_parts = ["city","email"]  key_length = <i>340</i>（82 + 258）
-  attached_condition = "(city = 'city7') and (email like 'user0000%')"
-  Extra = "Using where; Using index"  ← 全覆盖，不回表
-
-用例 8：SELECT * FROM t_index WHERE UPPER(email) = 'USER00001234@EXAMPLE.COM'
-  access_type = <u>"index"</u>   ← 整个索引全扫
-  rows_examined_per_scan = <i>2000</i>（全表 2000 行全看了）
-  attached_condition = "upper(email) = '...'"  ← 函数包住列，索引失效</div>
 
 <div class="note warn">
-  <b>这份 EXPLAIN JSON 里没有 <code>using_index_condition</code> 这个字段。</b>
-  MySQL 8.0 之后 ICP 的标记方式变过，所以别去死记字段名 —— 判断下推有没有发生，
-  看两件事就够：<b>① <code>attached_condition</code> 里出现了什么条件</b>，
-  <b>② <code>used_key_parts</code> 用到了索引的哪几列</b>。
-  条件里用到的列都在索引里、且 <code>Extra</code> 里出现 <code>Using index</code>，
-  就说明这一层没白回表。
+  <b>函数包住索引列，是最贵的失败。</b><code>UPPER(email)</code> 让 B+ 树没法用 email
+  去定位，<code>access_type</code> 从 <code>ref</code> 掉到 <code>index</code>，
+  2000 行全扫。写查询时尽量把函数挪到等号右边。
 </div>
 
-<div class="note err">
-  <b>用例 8 是最贵的失败。</b> <code>UPPER(email)</code> 把列包进了函数，
-  B+ 树没法用函数算出的值去定位，<code>access_type</code> 从 <code>ref</code> 掉到
-  <code>index</code> —— 2000 行全扫一遍。而 <code>WHERE email = 'user...@example.com'`
-  （用例 1）只读 1 行。这就是「索引列被函数包住」的代价。
-</div>
+<!-- ================= 04 ================= -->
+<h2 id="s4"><span class="num">04</span>字段顺序：最左前缀</h2>
+<p><code>idx_city_email</code> 的顺序是 <b>(city, email)</b>。树先按 city 排，city 相同再按 email 排。
+所以能用的永远是<b>从最左开始的一段连续前缀</b>。</p>
 
-<!-- ======================= 05 ======================= -->
-<h2 id="s5"><span class="num">05</span>复合索引的字段顺序</h2>
-<p><code>idx_city_email</code> 的列顺序是 <b>(city, email)</b>。这个顺序一旦定下，
-能用的前缀就定了：</p>
+<div class="scroll"><table class="kvtab">
+  <tr><th>写法</th><th>用到几列</th><th>为什么</th></tr>
+  <tr><td class="mono">where city = 'city7'</td><td class="n">city</td><td>最左前缀，天然可用</td></tr>
+  <tr><td class="mono">where city = ? and email = ?</td><td class="n">city, email</td><td>完整前缀</td></tr>
+  <tr><td class="mono">where email = ?</td><td class="n" style="color:#f85149">0</td><td>树按 city 排，email 全局无序</td></tr>
+  <tr><td class="mono">where city = ? and email like 'user0000%'</td><td class="n">city, email</td><td>email 是范围，仍可定位 city 段</td></tr>
+  <tr><td class="mono">where city &gt; 'city3' and email = ?</td><td class="n">city</td><td>city 是范围，段内 email 不再整体有序</td></tr>
+</table></div>
 
-<div class="scroll"><table id="orderTable"></table></div>
-
-<div class="calc">key_len 怎么读：
-  id      INT              → <i>4</i> 字节
+<div class="formula">key_len 怎么读：
+  id      INT                 → <i>4</i> 字节
   city    VARCHAR(20) utf8mb4 → 20×4 + 2 = <i>82</i> 字节
   email   VARCHAR(64) utf8mb4 → 64×4 + 2 = <i>258</i> 字节
-  (city,email)             → 82 + 258 = <i>340</i> 字节   ← 用例 7 就是 340
+  (city,email)                → 82 + 258 = <i>340</i> 字节
 
-用例 3：WHERE city = 'city7'          → key_length = <i>82</i>  （只用了第 1 列）
-用例 7：WHERE city = ? AND email LIKE ? → key_length = <i>340</i>（两列都用上了）</div>
-
-<div class="note warn">
-  <b>最左前缀原则。</b> <code>(city,email)</code> 能支持
-  「只用 city」「city + email」，但<b>不能</b>支持「只用 email」——
-  因为树里是按 (city, email) 排好序的，只知道 email 不知道 city，没法定位。
-  想让 email 单独可用，得再建一个 <code>(email)</code> 开头的索引，
-  或者把顺序改成 <code>(email,city)</code> —— 但那就查不了「只用 city」了。
-  <b>顺序只能二选一。</b>
-</div>
+  WHERE city = 'city7'                 → key_len <i>82</i>
+  WHERE city = ? AND email LIKE ?      → key_len <i>340</i></div>
 
 <div class="note">
-  <b>基数决定优化器选谁。</b> <code>city</code> 的基数是 <b>50</b>，<code>email</code> 的基数是
-  <b>2000</b>。用例 4 里两个条件都能用两个索引，优化器挑了 <code>idx_email</code> ——
-  因为它更精确（2000 个不同的值 vs 50 个）。所以「建了复合索引就一定用得上」也是错的，
-  用哪一段取决于基数。
+  <b>「用不上」不等于「完全不用索引」。</b>只写 <code>where email = ?</code> 时，
+  树照样在走，只是退化成扫整个索引再逐条比 —— 比全表扫窄，但远不如点查。
+  顺序只能二选一：想让 email 单独可用，就得再建一个 <code>(email)</code> 开头的索引。
 </div>
 
-<!-- ======================= 06 ======================= -->
-<h2 id="s6"><span class="num">06</span>为什么二级索引必须带主键</h2>
-<p>回头看内部页。<code>idx_email</code> 根页的三条指针，分隔键是<b>两段</b>：</p>
-
-<div class="scroll"><table id="ptrTable"></table></div>
-
-<div class="calc">idx_email 根页（第 5 号页）的分隔键：
-  ["user00000001@example.com", 1]   → 子页 9
-  ["user00000236@example.com", 236] → 子页 10
-  ["user00000707@example.com", 707] → 子页 12
-                    ↑ 索引列     ↑ 主键
-
-叶页里也一样：email(24) + id(4) = 28 字节数据 + 5 记录头 + 1 长度字节 = 34 字节</div>
-
-<div class="note ok">
-  <b>三个理由，一个比一个实在。</b>
-  <b>① 回表要地址。</b> 二级索引不存整行，要拿整行只能靠主键定位 —— 没有主键，回表这条路直接断掉。
-  <b>② 键要唯一。</b> email 理论上可能重复，加上主键就一定唯一，
-  树里的分隔键才不会歧义。<b>③ 省空间。</b> 存主键只要 4 字节；
-  如果二级索引里塞整行（53 字节），每条记录要多 19 字节，索引会明显变大。
-</div>
-
-<div class="scroll"><table id="sizeTable"></table></div>
-
-<div class="note">
-  <b>顺带解释 <code>pk_appended</code> 这个字段。</b>
-  <code>PRIMARY</code> 的 <code>pk_appended = []</code>（主键自己就是索引列，不用再带一遍），
-  两个二级索引都是 <code>["id"]</code> —— 索引列后面自动接上主键。
-  这是 InnoDB 的规定，不是建索引时你写的。
-</div>
-
-<div class="note warn">
-  <b>统计信息和实际页数会打架。</b> <code>idx_city_email</code> 的统计字节数是
-  <code>114688</code>（≈ 7 页），但 <code>.ibd</code> 里实际是 6 个叶页 + 2 个内部页 = 8 页。
-  <code>INNODB_TABLESTATS</code> 是采样估算（<code>innodb_stats_sample_pages = 20</code>），
-  拿它做精确计算会翻车 —— 页数和字节数以 <code>.ibd</code> 为准。
-</div>
-
-<!-- ======================= 07 ======================= -->
-<h2 id="s7"><span class="num">07</span>自己验：能跑的命令清单</h2>
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">SQL（MySQL 9.2 可直接跑）</h3>
-<pre class="sql">-- 三个索引各有多大
-SELECT INDEX_NAME, size_bytes
+<!-- ================= 05 ================= -->
+<h2 id="s5"><span class="num">05</span>自己验</h2>
+<details>
+  <summary>展开：SQL 与直接读 .ibd 的命令</summary>
+  <div class="two" style="margin-top:10px">
+    <div>
+<pre class="sql">-- 表与索引大小、行数（采样估算）
+SELECT NAME, NUM_ROWS, CLUST_INDEX_SIZE, OTHER_INDEX_SIZE
 FROM INFORMATION_SCHEMA.INNODB_TABLESTATS
-WHERE TABLE_NAME = 't_index';
+WHERE NAME = 'innodb_lab/t_index';
 
--- 索引列的基数：优化器凭什么选索引
-SELECT INDEX_NAME, SEQ_IN_INDEX, COLUMN_NAME, CARDINALITY
-FROM INFORMATION_SCHEMA.INNODB_INDEX_STATS
-WHERE TABLE_NAME = 't_index';
+-- 索引列顺序与基数
+SHOW INDEX FROM t_index;
 
--- 回表 vs 覆盖索引：看 Extra
-EXPLAIN SELECT * FROM t_index WHERE email = 'user00001234@example.com';
-EXPLAIN SELECT  email FROM t_index WHERE email = 'user00001234@example.com';
+-- 回表 vs 覆盖：看 Extra / using_index
+EXPLAIN SELECT * FROM t_index
+ WHERE email = 'user00001234@example.com';
+EXPLAIN SELECT email FROM t_index
+ WHERE email = 'user00001234@example.com';
 
--- 复合索引的前缀：key_len 变了
+-- 最左前缀：key_len 变了
 EXPLAIN SELECT * FROM t_index WHERE city = 'city7';
-EXPLAIN SELECT * FROM t_index WHERE city = 'city7' AND email LIKE 'user0000%';
+EXPLAIN SELECT * FROM t_index
+ WHERE city = 'city7' AND email LIKE 'user0000%';
 
 -- 函数包住索引列：type 从 ref 掉到 index
-EXPLAIN SELECT * FROM t_index WHERE UPPER(email) = 'USER00001234@EXAMPLE.COM';</pre>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">直接读 .ibd 字节</h3>
+EXPLAIN SELECT * FROM t_index
+ WHERE UPPER(email) = 'USER00001234@EXAMPLE.COM';</pre>
+    </div>
+    <div>
 <pre class="sh"># 扒出三棵索引树：叶子记录、键、内部指针
-python vibecoding/tools/ibd-tree.py \
-    "G:/Sumire/sqlforge/.runtime/mysql/data/innodb_lab/t_index.ibd" \
-    t_index > t_index.json
+python tools/ibd-tree.py \
+  "G:/Sumire/sqlforge/.runtime/mysql/data/innodb_lab/t_index.ibd" \
+  t_index > t_index.json
 
 # 看每棵树的叶记录字节数
-#   trees[0] PRIMARY        → record_bytes 53
-#   trees[1] idx_email      → record_bytes 34
-#   trees[2] idx_city_email → record_bytes 40</pre>
-    <p class="dim" style="font-size:14px">
-      53 = 5 记录头 + 2 长度 + 4 id + 6 DB_TRX_ID + 7 DB_ROLL_PTR + 24 email + 5 city；
-      34 = 5 + 1 + 24 + 4；40 = 5 + 2 + 5 + 24 + 4。
-    </p>
+#   trees[0] PRIMARY        → 53
+#   trees[1] idx_email      → 34
+#   trees[2] idx_city_email → 40</pre>
+      <p class="dim" style="font-size:13.5px">
+        53 = 5 头 + 2 长度 + 4 id + 6 trx + 7 roll + 24 email + 5 city；<br>
+        34 = 5 + 1 + 24 email + 4 id；<br>
+        40 = 5 + 2 + 5 city + 24 email + 4 id。
+      </p>
+    </div>
   </div>
-</div>
+</details>
 
 <div class="nextup">
   下一章：<b>04 事务：undo log 与 MVCC</b> —— 改一行不是原地改，是写新版本、把旧版本塞进 undo。
@@ -333,7 +275,8 @@ python vibecoding/tools/ibd-tree.py \
   'use strict';
   var T = window.MYSQL_TREE;
   var LAB = window.MYSQL_LAB2;
-  var PS = T.meta.page_size;
+  var TREES = T.index.trees;
+  var QUERIES = LAB.optimizer.queries;
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, txt) {
@@ -342,21 +285,18 @@ python vibecoding/tools/ibd-tree.py \
     if (txt !== undefined && txt !== null) e.textContent = txt;
     return e;
   }
-  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
-  function set(id, html) { var e = $(id); if (e) e.innerHTML = html; }
+  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
       return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c];
     });
   }
 
-  var TREES = T.index.trees;                 // 0=PRIMARY 1=idx_email 2=idx_city_email
-  var QUERIES = LAB.optimizer.queries;       // 9 条真实 EXPLAIN
-
+  /* ================= 01 记录 ================= */
   var curIdx = 0;
-  var curQ = 1;
+  var TYPE_OF = { id:'INT', email:'VARCHAR(64)', city:'VARCHAR(20)',
+    DB_TRX_ID:'BIGINT(6)', DB_ROLL_PTR:'BIGINT(7)' };
 
-  /* ---------- 顶部开关 ---------- */
   function buildSwitch(hostId, items, cur, onPick) {
     var h = $(hostId);
     h.innerHTML = '';
@@ -375,68 +315,39 @@ python vibecoding/tools/ibd-tree.py \
 
   buildSwitch('idxSwitch', {
     lab: '看哪个索引：',
-    list: TREES.map(function (t, i) { return { k: i, label: t.name }; })
-  }, curIdx, function (k) { curIdx = k; renderRecord(); });
-
-  buildSwitch('qSwitch', {
-    lab: '看哪条 EXPLAIN：',
-    list: QUERIES.map(function (q, i) { return { k: i, label: String(i + 1) }; })
-  }, curQ, function (k) { curQ = k; renderQuery(); });
-
-  /* ================= 01 记录 ================= */
-  var TYPE_OF = { id: 'INT', email: 'VARCHAR(64)', city: 'VARCHAR(20)',
-    DB_TRX_ID: 'BIGINT(6)', DB_ROLL_PTR: 'BIGINT(7)' };
+    list: TREES.map(function (t, i) { return { k:i, label:t.name }; })
+  }, 0, function (k) { curIdx = k; renderRecord(); });
 
   function renderRecord() {
     var t = TREES[curIdx];
-    var rec = t.records[0];
-    var d = rec.decoded;
-    var flds = d.fields;
+    var d = t.records[0].decoded;
+    var box = $('recBox');
+    box.innerHTML = '';
 
-    // 字节条：记录头 / 长度数组 / 数据
-    var bar = el('div', 'bytebar');
+    var bar = el('div', 'recbar');
     function seg(label, bytes, cls) {
       var s = el('div', cls, label);
-      s.style.width = (bytes / 60 * 100) + '%';
+      s.style.width = (bytes / d.record_bytes * 100) + '%';
       s.title = label + ' · ' + bytes + ' 字节';
       bar.appendChild(s);
     }
-    seg('记录头 5', 5, 'b-hdr');
-    if (d.lens_count) seg('长度 ' + d.lens_count, d.lens_count, 'b-lens');
-    flds.forEach(function (f) {
+    seg('头 5', 5, 'r-hdr');
+    if (d.lens_count) seg('长度 ' + d.lens_count, d.lens_count, 'r-len');
+    d.fields.forEach(function (f) {
       var hidden = (f.name === 'DB_TRX_ID' || f.name === 'DB_ROLL_PTR');
-      var s = el('div', 'b-data', f.name + ' ' + f.bytes);
-      if (hidden) s.style.background = 'var(--violet)';
-      s.style.width = (f.bytes / 60 * 100) + '%';
-      bar.appendChild(s);
+      seg(f.name + ' ' + f.bytes, f.bytes, hidden ? 'r-hid' : 'r-data');
     });
-    var legend = el('div', 'legend');
-    [['记录头 5 字节', 'b-hdr'], ['变长长度数组 ' + d.lens_count + ' 字节', 'b-lens'],
-     ['隐藏列（紫）', 'b-data'], ['普通列', 'b-data']].forEach(function (p) {
-      var w = el('span');
-      var i = el('i');
-      i.style.background = p[1] === 'b-data' && p[0] === '隐藏列（紫）' ? 'var(--violet)' : '';
-      w.appendChild(i);
-      w.appendChild(el('span', null, p[0]));
-      legend.appendChild(w);
-    });
-
-    var box = $('recBox');
-    box.innerHTML = '';
     box.appendChild(bar);
-    box.appendChild(legend);
 
-    var head = el('p');
-    head.innerHTML = '<b>' + t.name + '</b>（index_id ' + t.index_id + '，' +
-      (t.clustered ? '聚簇索引' : '二级索引') + '，键列 ' + t.key_cols.join(', ') +
-      '，主键追加 ' + (t.pk_appended.length ? t.pk_appended.join(', ') : '无') +
-      '）—— 叶子记录 <b>' + d.record_bytes + ' 字节</b>，第 ' + t.leaf_samples[0].page_no +
-      ' 号叶页上的第一条。';
-    box.appendChild(head);
+    var cap = el('p', 'secnote');
+    cap.innerHTML = '<b>' + t.name + '</b>（' + (t.clustered ? '聚簇索引' : '二级索引') +
+      '，键列 ' + t.key_cols.join(', ') + '，主键追加 ' +
+      (t.pk_appended.length ? t.pk_appended.join(', ') : '无') + '）—— 叶子记录 <b>' +
+      d.record_bytes + ' 字节</b>，第 ' + t.leaf_samples[0].page_no + ' 号叶页第一条。';
+    box.appendChild(cap);
 
-    // 字段表
     var fl = el('div', 'fields');
-    flds.forEach(function (f) {
+    d.fields.forEach(function (f) {
       var hidden = (f.name === 'DB_TRX_ID' || f.name === 'DB_ROLL_PTR');
       var row = el('div', 'f' + (hidden ? ' hid' : ''));
       row.appendChild(el('div', 'nm', f.name));
@@ -447,157 +358,182 @@ python vibecoding/tools/ibd-tree.py \
     });
     box.appendChild(fl);
 
-    // 三棵树对照
-    var rows = ['<tr><th>索引</th><th>类型</th><th>键列</th><th>主键追加</th><th>叶记录字节</th>' +
-      '<th>叶页数</th><th>每页记录</th><th>根页</th><th>根页分隔键</th></tr>'];
+    var cmp = ['<tr><th>索引</th><th>类型</th><th>键列</th><th>追加主键</th>' +
+      '<th>叶记录</th><th>叶页</th><th>每页记录</th><th>根页</th></tr>'];
     TREES.forEach(function (x) {
       var rd = x.records[0].decoded;
-      var lv0 = x.levels[0];
-      rows.push('<tr' + (x === t ? ' class="hotrow"' : '') + '>' +
+      cmp.push('<tr' + (x === t ? ' class="hotrow"' : '') + '>' +
         '<td><b>' + x.name + '</b></td>' +
         '<td>' + (x.clustered ? '聚簇' : '二级') + '</td>' +
         '<td class="mono">' + x.key_cols.join(', ') + '</td>' +
         '<td class="mono">' + (x.pk_appended.length ? x.pk_appended.join(', ') : '—') + '</td>' +
         '<td class="n"><b>' + rd.record_bytes + '</b></td>' +
         '<td class="n">' + x.leaf_count + '</td>' +
-        '<td class="n">' + lv0.records_per_page_avg + '</td>' +
-        '<td class="n">' + x.root.page_no + '</td>' +
-        '<td class="mono">' + esc(JSON.stringify(x.root.pointers[0].keys)) + '</td></tr>');
+        '<td class="n">' + x.levels[0].records_per_page_avg + '</td>' +
+        '<td class="n">' + x.root.page_no + '</td></tr>');
     });
-    $('idxCmpTable').innerHTML = rows.join('');
+    var tbl = el('div', 'scroll');
+    tbl.innerHTML = '<table>' + cmp.join('') + '</table>';
+    box.appendChild(tbl);
   }
 
-  /* ================= 02 EXPLAIN ================= */
-  function jsonPick(obj) {
-    var out = [];
-    function walk(o, prefix) {
-      Object.keys(o).forEach(function (k) {
-        var v = o[k];
-        var key = prefix ? prefix + '.' + k : k;
-        if (v && typeof v === 'object' && !Array.isArray(v)) {
-          out.push([key, '{…}']);
-          walk(v, key);
-        } else {
-          out.push([key, Array.isArray(v) ? JSON.stringify(v) : String(v)]);
-        }
-      });
+  /* ================= 02 单步 ================= */
+  var CASES = [
+    { q:1, label:'email 查整行', key:'idx_email', tree:1, back:true },
+    { q:2, label:'email 查 email', key:'idx_email', tree:1, back:false },
+    { q:3, label:'city 查整行', key:'idx_city_email', tree:2, back:false },
+    { q:7, label:'city + LIKE', key:'idx_city_email', tree:2, back:false }
+  ];
+  var curCase = 0, qStep = 0, qTimer = null;
+
+  function caseData(c) {
+    var q = QUERIES[c.q];
+    var t = JSON.parse(q.explain_json).query_block.table;
+    return { q:q, t:t, rows:t.rows_examined_per_scan || 0, covering:!!t.using_index };
+  }
+
+  function buildCaseBtns() {
+    var h = $('qBtns');
+    h.innerHTML = '';
+    CASES.forEach(function (c, i) {
+      var b = el('button', null, c.label);
+      if (i === curCase) b.classList.add('on');
+      b.onclick = function () {
+        Array.prototype.forEach.call(h.querySelectorAll('button'), function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+        curCase = i;
+        resetQ();
+      };
+      h.appendChild(b);
+    });
+  }
+
+  function resetQ() {
+    qStep = 0;
+    if (qTimer) { clearInterval(qTimer); qTimer = null; }
+    $('qAuto').textContent = '▶ 自动';
+    drawQ();
+  }
+
+  function drawQ() {
+    var c = CASES[curCase], d = caseData(c);
+    var tree = TREES[c.tree];
+
+    $('qSql').textContent = d.q.sql;
+    $('idxMeta').innerHTML = tree.name + ' · 根页 <b class="p">' + tree.root.page_no +
+      '</b> → 叶页 <b class="p">' + tree.leaf_samples[0].page_no + '</b>';
+    $('cluMeta').innerHTML = 'PRIMARY · 根页 <b class="p">4</b> → 叶页 <b class="p">6</b>';
+
+    var idxOn = qStep >= 1;
+    var cluOn = qStep >= 2 && !d.covering;
+    var cluOff = qStep >= 2 && d.covering;
+    $('tIdx').className = 'qtree idx' + (idxOn ? ' on' : '');
+    $('tClu').className = 'qtree clu' + (cluOn ? ' on' : '') + (cluOff ? ' off' : '');
+    $('qArrow').textContent = cluOff ? '✕' : '→';
+
+    $('idxStep').innerHTML = qStep >= 1
+      ? '找到 ' + (d.covering ? '全部需要的列' : '主键 id=1234')
+      : '等待开始';
+    $('cluStep').innerHTML = qStep < 2 ? '等待开始'
+      : (d.covering ? '不用来：列已覆盖' : '按 id 取整行');
+
+    $('gTrees').textContent = qStep === 0 ? '0' : (cluOn ? '2' : '1');
+    $('gRows').textContent = qStep === 0 ? '0' : fmt(d.rows);
+    $('gBack').textContent = qStep === 0 ? '—' : (cluOn ? '是' : '否');
+    $('gBack').style.color = cluOn ? 'var(--warn)' : 'var(--ok)';
+
+    var s = ['<div class="' + (qStep === 1 ? 'on' : '') + '">① 走 <b>' + tree.name +
+      '</b>：根页 ' + tree.root.page_no + ' → 叶页 ' + tree.leaf_samples[0].page_no +
+      '，' + fmt(d.rows) + ' 行，' + (d.covering ? '需要的列都在叶子里' : '拿到 id') + '。</div>'];
+
+    if (qStep >= 2) {
+      s.push('<div class="' + (qStep === 2 ? 'on' : '') + '">② ' +
+        (d.covering ? '<b>覆盖索引</b>：不再走第二棵树，直接返回。'
+          : '回表：拿 id 走 <b>PRIMARY</b>，根页 4 → 叶页 6，取出整行。') + '</div>');
     }
-    walk(obj, '');
-    return out;
+    if (qStep >= 3) {
+      s.push('<div class="on">③ 返回 ' + (d.covering ? fmt(d.rows) + ' 行索引列' : '1 行整行') +
+        '；Extra = <b>' + (d.covering ? 'Using index' : '(空)') + '</b>。</div>');
+    }
+    if (qStep === 0) s = ['<div>点「单步」：先在二级索引里定位，再看要不要回表。</div>'];
+    $('qTrace').innerHTML = s.join('');
+
+    $('qNo').textContent = qStep === 0 ? '还没开始'
+      : (qStep >= 3 ? '读完 · ' + (cluOn ? '2 棵树' : '1 棵树') : '第 ' + qStep + ' / 3 步');
   }
 
-  function renderQuery() {
-    var q = QUERIES[curQ];
-    var tb = q.explain;
+  function advanceQ() {
+    if (qStep >= 3) { resetQ(); return; }
+    qStep++;
+    drawQ();
+  }
 
-    var host = $('qBox');
-    host.innerHTML = '';
-    var title = el('div', 'qtitle');
-    title.innerHTML = '<b>用例 ' + (curQ + 1) + ' · ' + esc(q.title) + '</b>';
-    host.appendChild(title);
+  $('qStep').onclick = advanceQ;
+  $('qReset').onclick = resetQ;
+  $('qAuto').onclick = function () {
+    if (qTimer) { clearInterval(qTimer); qTimer = null; $('qAuto').textContent = '▶ 自动'; return; }
+    resetQ();
+    $('qAuto').textContent = '⏸ 暂停';
+    qTimer = setInterval(function () {
+      if (qStep >= 3) { clearInterval(qTimer); qTimer = null; $('qAuto').textContent = '▶ 自动'; return; }
+      qStep++; drawQ();
+    }, 900);
+  };
+
+  /* ================= 03 三种结局 ================= */
+  var EXCASES = [
+    { q:1, label:'email 查整行', note:'二级索引给 id，整行回表' },
+    { q:2, label:'email 查 email', note:'覆盖索引，不回表' },
+    { q:3, label:'city 查整行', note:'三列全在索引里，SELECT * 也覆盖' },
+    { q:8, label:'函数包住 email', note:'索引失效，2000 行全扫' }
+  ];
+  var curEx = 0;
+
+  function renderEx() {
+    var c = EXCASES[curEx], q = QUERIES[c.q];
+    var t = JSON.parse(q.explain_json).query_block.table;
+    var box = $('caseBox');
+    box.innerHTML = '';
     var sql = el('div', 'qsql', q.sql);
-    host.appendChild(sql);
+    box.appendChild(sql);
 
-    var j = null;
-    try { j = JSON.parse(q.explain_json); } catch (e) { j = null; }
-    var tbl = j && j.query_block ? j.query_block.table : null;
+    var grid = el('div', 'exgrid');
+    [['key', t.key || '—'], ['access_type', t.access_type || '—'],
+     ['rows_examined', fmt(t.rows_examined_per_scan)],
+     ['using_index', t.using_index ? 'true' : 'false'],
+     ['Extra', t.extra || 'NULL']].forEach(function (p) {
+      var d = el('div');
+      d.innerHTML = '<b>' + p[0] + '</b><div class="mono">' + esc(p[1]) + '</div>';
+      grid.appendChild(d);
+    });
+    box.appendChild(grid);
 
-    if (tbl) {
-      var box = el('div', 'jsonbox');
-      var lines = [];
-      lines.push('<span class="k">table</span>            <span class="n">' + esc(tbl.table_name) + '</span>');
-      lines.push('<span class="k">access_type</span>      <span class="n">' + esc(tbl.access_type) + '</span>');
-      lines.push('<span class="k">key</span>              <span class="n">' + esc(tbl.key) + '</span>');
-      lines.push('<span class="k">possible_keys</span>    <span class="v">' + esc((tbl.possible_keys || []).join(', ')) + '</span>');
-      lines.push('<span class="k">used_key_parts</span>   <span class="v">' + esc((tbl.used_key_parts || []).join(', ')) + '</span>');
-      lines.push('<span class="k">key_length</span>       <span class="n">' + esc(tbl.key_length) + '</span>');
-      lines.push('<span class="k">rows_examined</span>    <span class="n">' + fmt(tbl.rows_examined_per_scan) + '</span>');
-      lines.push('<span class="k">rows_produced</span>    <span class="n">' + fmt(tbl.rows_produced_per_join) + '</span>');
-      lines.push('<span class="k">filtered</span>         <span class="n">' + esc(tbl.filtered) + '</span>');
-      lines.push('<span class="k">used_columns</span>     <span class="v">' + esc((tbl.used_columns || []).join(', ')) + '</span>');
-      if (tbl.using_index) lines.push('<span class="k">using_index</span>      <span class="v">true  ← 覆盖索引，不回表</span>');
-      if (tbl.attached_condition) lines.push('<span class="k">attached_condition</span> <span class="v">' + esc(tbl.attached_condition) + '</span>');
-      if (tbl.cost_info) {
-        lines.push('<span class="k">cost_info</span>       read=' + esc(tbl.cost_info.read_cost) +
-          '  eval=' + esc(tbl.cost_info.eval_cost) +
-          '  total=' + esc(tbl.cost_info.prefix_cost) +
-          '  data_read=' + esc(tbl.cost_info.data_read_per_join));
-      }
-      box.innerHTML = lines.join('\n');
-      host.appendChild(box);
-    }
-
-    // EXPLAIN 表格
-    var head = '<tr>' + tb.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>';
-    var body = tb.rows.map(function (r) {
-      return '<tr>' + r.map(function (v) {
-        if (v === null) return '<td class="dim">—</td>';
-        if (typeof v === 'number') return '<td class="n">' + fmt(v) + '</td>';
-        var txt = esc(v);
-        if (v === 'Using index') txt = '<span class="pill grant">' + txt + '</span>';
-        else if (v === 'Using where') txt = '<span class="pill wait">' + txt + '</span>';
-        else if (v && v.indexOf('Using where; Using index') === 0) txt = '<span class="pill grant">' + txt + '</span>';
-        return '<td class="mono">' + txt + '</td>';
-      }).join('') + '</tr>';
-    }).join('');
-    $('qTable').innerHTML = head + body;
+    var v = el('p', 'note ' + (t.using_index && t.access_type !== 'index' ? 'ok' : 'warn'), c.note);
+    box.appendChild(v);
   }
 
-  /* ================= 05 字段顺序 ================= */
-  function renderOrder() {
-    var stats = LAB.optimizer.index_stats.rows.filter(function (r) { return r[0] === 't_index'; });
-    var card = {};
-    stats.forEach(function (r) { card[r[1] + '#' + r[2]] = r[4]; });
-
-    var rows = ['<tr><th>索引</th><th>SEQ</th><th>列</th><th>基数</th><th>能不能单独用</th></tr>'];
-    stats.forEach(function (r) {
-      var tab = r[1], seq = r[2], col = r[3], car = r[4];
-      var solo = '';
-      if (tab === 'idx_email') solo = '能 —— 它本来就是 email';
-      else if (tab === 'idx_city_email') {
-        solo = (seq === 1) ? '能 —— 最左列' : '不能 —— 少了 city 定位不了';
-      } else solo = '能 —— 主键';
-      rows.push('<tr><td class="mono">' + tab + '</td><td class="n">' + seq + '</td>' +
-        '<td class="mono">' + col + '</td><td class="n">' + fmt(car) + '</td>' +
-        '<td>' + solo + '</td></tr>');
+  function buildEx() {
+    var h = $('caseSwitch');
+    h.innerHTML = '';
+    h.appendChild(el('span', 'lab', '看哪条：'));
+    EXCASES.forEach(function (c, i) {
+      var b = el('button', null, c.label);
+      if (i === 0) b.classList.add('on');
+      b.onclick = function () {
+        Array.prototype.forEach.call(h.querySelectorAll('button'), function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+        curEx = i; renderEx();
+      };
+      h.appendChild(b);
     });
-    $('orderTable').innerHTML = rows.join('');
-  }
-
-  /* ================= 06 内部指针 / 大小 ================= */
-  function renderPtr() {
-    var rows = ['<tr><th>索引</th><th>根页</th><th>分隔键</th><th>→ 子页号</th></tr>'];
-    TREES.forEach(function (t) {
-      t.root.pointers.slice(0, 3).forEach(function (p, i) {
-        rows.push('<tr>' + (i === 0 ? '<td class="mono" rowspan="3">' + t.name + '</td><td class="n" rowspan="3">' + t.root.page_no + '</td>' : '') +
-          '<td class="mono">' + esc(JSON.stringify(p.keys)) + '</td>' +
-          '<td class="n">' + p.child + '</td></tr>');
-      });
-    });
-    $('ptrTable').innerHTML = rows.join('');
-
-    var sz = LAB.optimizer.index_size.rows.filter(function (r) { return r[0] === 't_index'; });
-    var tc = LAB.optimizer.table_card.rows.filter(function (r) { return r[0] === 't_index'; })[0];
-    var srows = ['<tr><th>索引</th><th>统计字节数</th><th>≈ 页数</th><th>叶页（.ibd 实测）</th></tr>'];
-    sz.forEach(function (r) {
-      var tree = null;
-      TREES.forEach(function (t) { if (t.name === r[1]) tree = t; });
-      srows.push('<tr><td class="mono">' + r[1] + '</td>' +
-        '<td class="n">' + fmt(r[2]) + '</td>' +
-        '<td class="n">' + (r[2] / PS) + '</td>' +
-        '<td class="n">' + (tree ? tree.leaf_count : '—') + '</td></tr>');
-    });
-    srows.push('<tr><td class="dim">整表</td><td class="n dim">DATA_LENGTH ' + fmt(tc[2]) + ' B</td>' +
-      '<td class="n dim">' + (tc[2] / PS) + '</td>' +
-      '<td class="n dim">INDEX_LENGTH ' + fmt(tc[3]) + ' B</td></tr>');
-    $('sizeTable').innerHTML = srows.join('');
   }
 
   /* ================= 启动 ================= */
+  buildCaseBtns();
+  buildEx();
   renderRecord();
-  renderQuery();
-  renderOrder();
-  renderPtr();
+  resetQ();
+  renderEx();
 })();
 </script>
 </body>

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>锁：行锁、间隙锁与 next-key · 同一条 UPDATE，锁出来完全不一样</title>
+<title>锁：行锁、间隙锁与 next-key</title>
 <link rel="stylesheet" href="../assets/tokens.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/site.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/taste.css?v=20261207182219">
@@ -12,469 +12,339 @@
 <link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
 <link rel="stylesheet" href="../assets/mysql-book.css?v=20261207182219">
 <style>
-  /* ---- 本章追加 ---- */
-  .ladder { display:flex; flex-direction:column; gap:5px; margin:12px 0; }
-  .rung { display:flex; gap:12px; align-items:center; border:1px solid var(--border); border-radius:7px;
-          padding:7px 12px; background:var(--panel2,#0d1117); font-size:13.5px; }
-  .rung .tier { flex:0 0 92px; font-weight:normal; }
-  .rung .lv { flex:0 0 150px; color:var(--dim); }
-  .rung .desc { flex:1; color:var(--dim); font-size:13px; }
-  .rung.t1 { border-color:#3d444d; } .rung.t1 .tier { color:var(--accent); }
-  .rung.t2 { border-color:#5b4a7a; } .rung.t2 .tier { color:var(--violet); }
-  .rung.t3 { border-color:#2f5f6b; } .rung.t3 .tier { color:var(--cyan); }
-  .rung.t4 { border-color:#2f4a6b; } .rung.t4 .tier { color:var(--blue); }
-  .rung.t5 { border-color:#2f5b39; } .rung.t5 .tier { color:var(--green); }
-
-  .mode { font-family:var(--mono); font-size:13px; padding:1px 7px; border-radius:4px;
-          border:1px solid var(--border); white-space:nowrap; }
-  .mode.rec { border-color:var(--green); color:var(--green); }
-  .mode.gap { border-color:var(--cyan); color:var(--cyan); }
-  .mode.nk  { border-color:var(--violet); color:var(--violet); }
-  .mode.sh  { border-color:var(--blue); color:var(--blue); }
-  .mode.tbl { border-color:var(--accent); color:var(--accent); }
-
-  .scen-btn { text-align:left; line-height:1.5; }
-  .scen-btn small { display:block; color:var(--dim); font-size:12px; }
-  .scen-btn.on small { color:#12181f; }
-
-  .waitchain { display:flex; gap:12px; flex-wrap:wrap; align-items:stretch; margin:12px 0; }
-  .waitnode { flex:1 1 300px; border:1px solid var(--border); border-radius:8px; padding:10px 13px;
-              background:var(--panel2,#0d1117); font-size:13.5px; }
-  .waitnode .who { font-size:15px; margin-bottom:5px; }
-  .waitnode.holder { border-color:var(--ok); }
-  .waitnode.waiter { border-color:var(--warn); }
-  .waitnode .kv2 { font-size:13px; }
-  .arrow { align-self:center; font-size:22px; color:var(--faint); }
-
-  .lockbars { margin:10px 0; }
-  .lockbar { display:flex; gap:8px; align-items:center; font-size:13px; margin:3px 0; }
-  .lockbar .lb { flex:0 0 168px; color:var(--dim); }
-  .lockbar .bar { flex:1; height:16px; background:var(--panel2,#0d1117); border-radius:3px; overflow:hidden; }
-  .lockbar .bar i { display:block; height:100%; background:var(--blue); }
-  .lockbar .bar i.hot { background:var(--accent); }
-  .lockbar .vv { flex:0 0 120px; text-align:right; }
-  .kv2 td:first-child { white-space:nowrap; color:var(--dim); }
-  .kv2 td.v { text-align:right; font-family:var(--mono); }
+  .secnote{font-size:13.5px;color:var(--dim);margin:6px 0 12px}
+  .lockpanel{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:14px 16px;margin:14px 0}
+  .lkctl{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .lkctl .lab{font-size:13px;color:var(--dim)}
+  .lkctl button{font-size:13px;padding:4px 11px}
+  .lkctl .sep{width:1px;height:18px;background:var(--border);margin:0 4px}
+  .lr{display:flex;align-items:stretch;gap:3px;margin:12px 0 6px;min-height:64px}
+  .lr .edge{align-self:center;color:var(--faint);font-size:12px;flex:0 0 auto}
+  .lr .rec{flex:0 0 46px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:6px;background:var(--panel2,#0d1117);font-family:var(--mono);font-size:13px;transition:.2s}
+  .lr .rec.sup{flex-basis:62px;font-size:11px;color:var(--dim)}
+  .lr .gap{flex:1 1 40px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--border);border-radius:6px;color:var(--faint);font-size:11px;transition:.2s;min-width:40px}
+  .lr .rec.hitX{background:rgba(248,81,73,.18);border-color:var(--red,#f85149);color:var(--fg)}
+  .lr .rec.hitS{background:rgba(88,166,255,.16);border-color:var(--accent);color:var(--fg)}
+  .lr .gap.hit{background:repeating-linear-gradient(45deg,rgba(248,81,73,.14),rgba(248,81,73,.14) 4px,transparent 4px,transparent 8px);border-color:var(--red,#f85149);color:var(--fg)}
+  .lrlegend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:0 0 10px}
+  .lrlegend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:1px}
+  .lktrace{background:var(--panel2,#0d1117);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;padding:10px 13px;margin:10px 0;min-height:76px;font-size:14px}
+  .lktrace div{padding:3px 0;color:var(--dim)}
+  .lktrace div.on{color:var(--fg)}
+  .lktrace b{color:var(--accent);font-weight:400}
+  .lkg{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .lkg div{flex:1 1 120px;border:1px solid var(--border);border-radius:7px;padding:7px 10px;background:var(--panel2,#0d1117)}
+  .lkg small{display:block;font-size:11.5px;color:var(--dim)}
+  .lkg b{font-size:18px;font-weight:400;color:var(--accent);font-family:var(--mono)}
+  .lknote{border:1px solid var(--border);border-radius:7px;background:var(--panel2,#0d1117);padding:8px 11px;margin:8px 0;font-size:13.5px;color:var(--dim)}
+  .lknote b{color:var(--fg);font-weight:400}
+  .wait2{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin:10px 0}
+  .wcard{flex:1 1 240px;border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--panel2,#0d1117);font-size:13.5px}
+  .wcard.hold{border-color:var(--green)}
+  .wcard.wait{border-color:var(--warn)}
+  .wcard .who{font-size:15px;margin-bottom:4px}
+  .wcard .dim{font-size:12.5px}
+  .war{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .war div{flex:1 1 120px;border:1px solid var(--border);border-radius:7px;padding:7px 10px;background:var(--panel2,#0d1117)}
+  .war small{display:block;font-size:11.5px;color:var(--dim)}
+  .war b{font-size:18px;font-weight:400;color:var(--accent);font-family:var(--mono)}
+  .lockbar{display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+  .lockbar .lb{flex:0 0 230px;color:var(--dim)}
+  .lockbar .bar{flex:1;height:16px;background:var(--panel2,#0d1117);border-radius:3px;overflow:hidden}
+  .lockbar .bar i{display:block;height:100%;background:var(--blue,#2f81f7)}
+  .lockbar .bar i.hot{background:var(--warn)}
+  .lockbar .vv{flex:0 0 130px;text-align:right;font-family:var(--mono);font-size:12px}
+  .formula{font-family:var(--mono);font-size:13px;line-height:1.85;background:var(--panel2,#0d1117);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;padding:10px 13px;margin:10px 0;overflow-x:auto;white-space:pre}
+  .formula b{color:var(--accent);font-weight:normal}
+  .formula i{color:var(--cyan);font-style:normal}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<h1>🔒 锁：行锁、间隙锁与 next-key —— 同一条 UPDATE，锁出来完全不一样</h1>
-<p class="sub">「行锁」这个词太粗了。InnoDB 真实的锁有表级的、有记录级的，
-记录级还分<b>只锁行</b>、<b>只锁间隙</b>、<b>行和间隙一起锁</b>三种。
-本页四种场景的锁都是从 <code>performance_schema.data_locks</code> 现场抓的原始快照，
-外加一条真实发生的锁等待链。</p>
+<h1>🔒 锁：行锁、间隙锁与 next-key</h1>
+<p class="sub">「行锁」这个词太粗。InnoDB 记录级锁有三种形状：只锁记录、只锁间隙、记录和间隙一起锁。
+一条 UPDATE 到底锁几行，不取决于你写了什么，取决于<b>它扫过了什么</b>。
+这一页只讲三件事：三种锁形状、范围扫描怎么一段段锁、索引怎么决定锁面积。</p>
 
-<div class="nav">
-  <a href="../index.html">← 全部领域</a>
-  <a href="index.html">MySQL 目录</a>
-  <a href="#s1">01 粒度阶梯</a>
-  <a href="#s2">02 四种场景</a>
-  <a href="#s3">03 间隙锁</a>
-  <a href="#s4">04 next-key</a>
-  <a href="#s5">05 意向锁</a>
-  <a href="#s6">06 等待链</a>
-  <a href="#s7">07 索引决定范围</a>
-  <a href="#s8">08 超时与死锁</a>
-  <a href="#s9">09 自己验</a>
-</div>
-
-<div class="panel">
-  <h3 style="margin-top:0">实验台</h3>
-  <p class="dim" style="font-size:14.5px; margin:0 0 8px">
-    MySQL <b id="labVer">9.2.0</b> @ <code id="labHost">127.0.0.1:3307</code>，库 <code>innodb_lab</code>，
-    隔离级别 <code id="labIso">REPEATABLE-READ</code>，
-    <code>innodb_lock_wait_timeout = <span id="labTimeout">10</span></code>。
-    锁快照来自 <code>performance_schema.data_locks</code>，
-    事务状态来自 <code>INFORMATION_SCHEMA.INNODB_TRX</code>，
-    等待关系来自 <code>performance_schema.data_lock_waits</code>。
-  </p>
-  <p class="dim" style="font-size:14.5px; margin:0">
-    测锁用的两张表：<code>t_gap</code>（主键 <code>id</code>，装着 10 / 20 / 30 三行）和
-    <code>t_lock</code>（主键 <code>id</code>，用来制造真实等待）。
-    <span id="gapRows"></span>
-  </p>
-</div>
-
-<!-- ======================= 01 ======================= -->
-<h2 id="s1"><span class="num">01</span>粒度阶梯：从表到行</h2>
-<p>锁有两个正交的维度：<b>加在哪一层</b>（表 / 记录），<b>什么模式</b>（读 / 写）。
-先看加在哪一层。</p>
-
-<div class="ladder">
-  <div class="rung t1"><span class="tier">TABLE</span><span class="lv">表级锁</span>
-    <span class="desc"><code>IX</code> 意向排他 · <code>IS</code> 意向共享 · <code>X</code> / <code>S</code> 真正的表级排他/共享。
-      本页四种场景抓到的表级锁全部是 <code>IX</code> 或 <code>IS</code> —— 没有一个是真的表级 <code>X</code>。</span></div>
-  <div class="rung t2"><span class="tier">RECORD</span><span class="lv">记录级锁</span>
-    <span class="desc">落在索引的某一条记录上。三种模式：<code>REC_NOT_GAP</code> 只锁记录本身、
-      <code>GAP</code> 只锁记录前面的空隙、<code>X</code> / <code>S</code> 单独出现 = next-key（记录 + 间隙）。</span></div>
-  <div class="rung t3"><span class="tier">INDEX</span><span class="lv">元数据锁</span>
-    <span class="desc">MDL，管的是表结构，不是数据行。本页不涉及，但 <code>ALTER TABLE</code> 卡住
-      <code>SELECT</code> 时的等待就是它。</span></div>
-  <div class="rung t4"><span class="tier">GAP</span><span class="lv">间隙</span>
-    <span class="desc">不是一个独立实体，是「记录锁」的一个变体：
-      锁住两条记录之间的空隙，让新的记录插不进来。</span></div>
-  <div class="rung t5"><span class="tier">PAGE / TABLESPACE</span><span class="lv">更粗的锁</span>
-    <span class="desc">整页 / 整表空间的锁，DDL 和备份工具才会用到，日常 SQL 碰不到。</span></div>
-</div>
-
-<div class="note">
-  <b>关键点</b>：表级锁和记录级锁<b>不是同一个层级的东西</b>。
-  一条 <code>UPDATE</code> 会同时产生一个表级意向锁和若干个记录级锁 ——
-  你在快照里看到的那两行就是这么来的。
-</div>
-
-<!-- ======================= 02 ======================= -->
-<h2 id="s2"><span class="num">02</span>四种场景，四种锁</h2>
-<p>同一张表 <code>t_gap</code>，四条不同的语句，锁出来的东西<b>完全不同</b>。
-点一个按钮看当时的真实快照。</p>
-
-<div class="switch" id="scenSwitch"></div>
-
-<div class="two">
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0" id="scenTitle"></h3>
-    <p class="dim" style="font-size:14.5px" id="scenExpect"></p>
-    <div class="scroll"><table id="scenTable"></table></div>
-    <p class="dim" style="font-size:14px; margin:0" id="scenNote"></p>
-  </div>
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">LOCK_MODE 对照表</h3>
-    <div class="scroll"><table id="modeTable"></table></div>
-    <p class="dim" style="font-size:13.5px; margin:0" id="modeNote"></p>
+<div class="verdict">
+  <p class="vq">同一条 UPDATE，为什么有时锁 1 行，有时锁 2000 行？</p>
+  <p class="va"><b>看扫描</b> <span class="dim">—— 锁跟着执行路径走，不跟着 WHERE 的字面意思走</span></p>
+  <div class="vs">
+    <span><b>3</b>种记录锁</span>
+    <span><b>4</b>个真实场景</span>
+    <span><b>10 s</b>等锁超时</span>
+    <span><b>2000</b>行最坏扫描</span>
   </div>
 </div>
 
-<div class="note" id="modeTip"></div>
+<div class="tldr">
+  <span class="lab">这页讲</span>
+  <p><code>REC_NOT_GAP</code> 只锁记录，<code>GAP</code> 只锁空隙，光一个 <code>X</code> 是 next-key（两个都锁）。
+  范围扫描从第二行起就连间隙一起锁；索引失效时，整张表都可能被扫、被锁。</p>
+</div>
 
-<!-- ======================= 03 ======================= -->
-<h2 id="s3"><span class="num">03</span>间隙锁：为什么查一个不存在的 id 反而锁更多</h2>
-<p>场景 2 查的是 <code>id = 15</code> —— 表里根本没有这一行。
-但它拿到的不是「什么锁都没拿到」，而是把 <code>(10, 20)</code> 这段空隙整个锁住了。</p>
+<div class="outline">
+  <a href="#s1"><b>01</b><span>锁的三种形状</span><em>记录 / 间隙 / next-key</em></a>
+  <a href="#s2"><b>02</b><span>四个场景，四种锁</span><em>真实 data_locks</em></a>
+  <a href="#s3"><b>03</b><span>单步：一段段锁上</span><em>范围扫描</em></a>
+  <a href="#s4"><b>04</b><span>等锁与死锁</span><em>1205 / 1213</em></a>
+  <a href="#s5"><b>05</b><span>索引决定锁面积</span><em>2000 行的代价</em></a>
+  <a href="#s6"><b>06</b><span>自己验</span><em>SQL 清单</em></a>
+</div>
 
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">间隙锁在防什么</h3>
-    <p class="dim" style="font-size:14.5px">
-      防<b>幻读</b>。在 REPEATABLE-READ 下，一个事务先读到「没有 id=15」，
-      另一个事务插进一条 id=15 并提交，第一个事务再读一次就会看到新行 —— 这就是幻读。
-      间隙锁把空隙占住，别人插不进来，幻读就发生不了。
-    </p>
-    <p class="dim" style="font-size:14.5px; margin:0">
-      注意代价：<b>间隙比记录稀</b>。t_gap 里只有 3 行，但 (10,20) 这一段可能塞进无数条 id=15。
-    </p>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">LOCK_DATA 指向谁</h3>
-    <p class="dim" style="font-size:14.5px" id="gapDataNote"></p>
-    <pre class="sql" id="gapPre"></pre>
-  </div>
+<!-- ================= 01 ================= -->
+<h2 id="s1"><span class="num">01</span>锁的三种形状</h2>
+<p>InnoDB 的记录锁不是「锁一行」这么简单。它锁的是索引上的一段：</p>
+
+<div class="formula">REC_NOT_GAP   锁记录本身，不锁前后空隙
+GAP           只锁空隙，不锁记录
+X / S         光一个字母 = next-key = 记录 + 它前面的空隙
+
+→ 读法：LOCK_TYPE 说「加在哪层」，LOCK_MODE 说「锁多紧」</div>
+
+<div class="note ok">
+  <b>为什么要有间隙锁？</b>防幻读。事务 A 读到「没有 id=15」，事务 B 插进 id=15 并提交，
+  A 再读就多出一行 —— 间隙锁把 (10,20) 占住，B 插不进来。
 </div>
 
 <div class="note warn">
-  <b>最容易记错的一点</b>：间隙锁的 <code>LOCK_DATA</code> 显示的是
-  <b>间隙右边那条记录</b>（本例是 20），<b>不是</b> 被锁住的那条不存在的记录。
-  看 <code>LOCK_MODE</code> 里的 <code>GAP</code> 才知道这是间隙锁而不是行锁。
+  <b>表级锁是另一回事。</b>一条 UPDATE 会同时拿一个表级意向锁（<code>IX</code>）和若干记录锁。
+  <code>IX</code> 之间不互斥，它只是给 DDL 看的信号灯：「我锁了表里的行」。
 </div>
 
-<!-- ======================= 04 ======================= -->
-<h2 id="s4"><span class="num">04</span>next-key：记录和间隙一起锁</h2>
-<p>场景 3 是一次范围扫描：<code>WHERE id BETWEEN 10 AND 30 FOR UPDATE</code>。
-它加了 <b>4 把记录级锁</b>（外加 1 把表级 <code>IX</code>），其中一把落在
-<code>supremum pseudo-record</code> 上。</p>
+<!-- ================= 02 ================= -->
+<h2 id="s2"><span class="num">02</span>四个场景，四种锁</h2>
+<p>同一张 <code>t_gap</code>（主键 10 / 20 / 30），四条语句。点按钮看锁落在哪一段 —— 下面是真实快照。</p>
 
-<div class="panel">
-  <h3 style="margin-top:0">场景 3 的四条记录锁，逐条拆</h3>
-  <div class="scroll"><table id="nkTable"></table></div>
-  <p class="dim" style="font-size:14px; margin:0" id="nkNote"></p>
+<div class="lockpanel">
+  <div class="lkctl" id="scenBtns">
+    <span class="lab">场景：</span>
+  </div>
+
+  <div class="lr" id="lr">
+    <span class="edge">-∞</span>
+    <span class="gap" data-g="0">(-∞,10)</span>
+    <span class="rec" data-r="10">10</span>
+    <span class="gap" data-g="1">(10,20)</span>
+    <span class="rec" data-r="20">20</span>
+    <span class="gap" data-g="2">(20,30)</span>
+    <span class="rec" data-r="30">30</span>
+    <span class="gap" data-g="3">(30,+∞)</span>
+    <span class="rec sup" data-r="sup">sup</span>
+    <span class="edge">+∞</span>
+  </div>
+  <div class="lrlegend">
+    <span><i style="background:rgba(248,81,73,.5)"></i>X 锁（红）</span>
+    <span><i style="background:rgba(88,166,255,.5)"></i>S 锁（蓝）</span>
+    <span><i style="background:repeating-linear-gradient(45deg,rgba(248,81,73,.5),rgba(248,81,73,.5) 3px,transparent 3px,transparent 6px)"></i>间隙锁</span>
+  </div>
+
+  <div class="lknote" id="scenNote"></div>
+  <div class="scroll" style="margin-top:8px"><table id="scenTable"></table></div>
 </div>
 
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">supremum 是什么</h3>
-    <p class="dim" style="font-size:14.5px">
-      每个索引叶子页的末尾都有一条<b>虚拟记录</b>叫 <code>supremum</code>，
-      它代表「比本页最大键还大的那个空隙」。第 01 章讲过，infimum 和 supremum 是
-      两条系统记录，不属于用户数据。
-    </p>
-    <p class="dim" style="font-size:14.5px; margin:0">
-      所以 next-key 锁住 <code>supremum</code> 的意思是：
-      <b>最后一条记录之后的空隙也锁住了</b>，别人插不进 <code>id &gt; 30</code> 的新行。
-    </p>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">那为什么 10 只锁了记录</h3>
-    <p class="dim" style="font-size:14.5px">
-      因为扫描从 10 开始，<b>10 前面</b>的间隙不在扫描范围内，没必要锁。
-      从第二条记录起，InnoDB 就得连间隙一起锁了 —— 否则别人在 (10,20) 里插一条，
-      你的范围扫描结果就变了。
-    </p>
-    <p class="dim" style="font-size:14.5px; margin:0" id="nkFirst"></p>
-  </div>
-</div>
-
-<!-- ======================= 05 ======================= -->
-<h2 id="s5"><span class="num">05</span>意向锁：表级和行级为什么不打架</h2>
-<p>如果只有行锁，问题来了：有个事务要 <code>ALTER TABLE</code>，
-它得先知道「表里有没有行被锁着」—— 逐行检查？几百万行怎么查。</p>
-
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">意向锁解决的就是这个</h3>
-    <p class="dim" style="font-size:14.5px">
-      行级锁在建立的时候，顺手在表上打个标记：
-      「我锁了这张表里的某些行，类型是 X」。这个标记就是 <b>意向排他锁 IX</b>。
-      DDL 来了只要看一眼这个标记，就知道会不会跟行锁冲突，不用翻行。
-    </p>
-    <p class="dim" style="font-size:14.5px; margin:0">
-      关键：<b>IX 之间不互斥</b>，IS 之间也不互斥，IX 和 IS 也不互斥。
-      它们只在跟「真正的表级 X / S」冲突时才起作用。
-    </p>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">本机抓到的表级锁</h3>
-    <div class="scroll"><table class="kv2" id="tblModeTable"></table></div>
-    <p class="dim" style="font-size:13.5px; margin:0" id="tblModeNote"></p>
-  </div>
-</div>
+<p class="secnote">场景 2 的 <code>supremum</code> 是每页末尾的虚拟记录，代表「比最大键还大的空隙」。</p>
 
 <div class="note">
-  <b>对照着看</b>：场景 1（<code>UPDATE</code>）的表级锁是 <code>IX</code>，
-  场景 4（<code>FOR SHARE</code>）的表级锁是 <code>IS</code>。
-  写事务拿 IX，读事务拿 IS —— <b>表级这一行也跟着变</b>，这就是意向锁在如实汇报行锁的强度。
+  <b>最容易记错：</b>间隙锁的 <code>LOCK_DATA</code> 显示的是<b>空隙右边那条记录</b>
+  （场景 2 里是 20），不是那条不存在的 id=15。看 <code>LOCK_MODE</code> 里的 <code>GAP</code>
+  才知道它锁的是空隙。
 </div>
 
-<!-- ======================= 06 ======================= -->
-<h2 id="s6"><span class="num">06</span>一条真实的锁等待链</h2>
-<p>上面的快照都是「拿到了锁」的瞬间。这一节是<b>真的在等</b>：
-会话 A 拿住 X 锁不提交，会话 B 去抢同一行，B 就卡在那儿了。</p>
+<!-- ================= 03 ================= -->
+<h2 id="s3"><span class="num">03</span>单步：范围扫描怎么一段段锁上</h2>
+<p><code>WHERE id BETWEEN 10 AND 30 FOR UPDATE</code> 一共拿 4 把记录锁。
+按「单步」看它们按什么顺序落下来 —— 注意第一把和后面三把不一样。</p>
 
-<div class="switch" id="waitSwitch"></div>
-
-<div class="waitchain" id="waitChain"></div>
-
-<div class="two">
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">data_locks：谁拿着，谁在等</h3>
-    <div class="scroll"><table id="waitLockTable"></table></div>
+<div class="lockpanel">
+  <div class="lkctl">
+    <button class="primary" id="lkAuto">▶ 自动</button>
+    <button id="lkStep">⏭ 单步</button>
+    <button id="lkReset">↺ 重置</button>
+    <span class="lab" id="lkNo">还没开始</span>
   </div>
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">data_lock_waits：谁等谁</h3>
-    <div class="scroll"><table id="waitRelTable"></table></div>
-    <p class="dim" style="font-size:13.5px; margin:0" id="waitRelNote"></p>
+
+  <div class="lr" id="lr2">
+    <span class="edge">-∞</span>
+    <span class="gap" data-g="0">(-∞,10)</span>
+    <span class="rec" data-r="10">10</span>
+    <span class="gap" data-g="1">(10,20)</span>
+    <span class="rec" data-r="20">20</span>
+    <span class="gap" data-g="2">(20,30)</span>
+    <span class="rec" data-r="30">30</span>
+    <span class="gap" data-g="3">(30,+∞)</span>
+    <span class="rec sup" data-r="sup">sup</span>
+    <span class="edge">+∞</span>
+  </div>
+
+  <div class="lkg">
+    <div><small>记录级锁</small><b id="lkRec">0</b></div>
+    <div><small>覆盖到</small><b id="lkCov">—</b></div>
+    <div><small>表级锁</small><b id="lkTbl">1</b></div>
+  </div>
+
+  <div class="lktrace" id="lkTrace">
+    <div>点「单步」：从 10 开始，一段一段往右锁。</div>
   </div>
 </div>
 
-<div class="panel">
-  <h3 style="margin-top:0">innodb_trx：等待中的事务长什么样</h3>
-  <div class="scroll"><table id="trxTable"></table></div>
-  <p class="dim" style="font-size:14px; margin:0" id="trxNote"></p>
-</div>
-
-<div class="note warn" id="waitTip"></div>
-
-<!-- ======================= 07 ======================= -->
-<h2 id="s7"><span class="num">07</span>加不加索引，锁的范围完全不同</h2>
-<p>这是本章最要紧的结论。<b>锁的范围 = 优化器实际扫过的行数</b>。
-走索引，锁几行；不走索引，锁全表。</p>
-
-<div class="lockbars" id="rangeBars"></div>
-<p class="dim" style="font-size:13.5px" id="rangeNote"></p>
-
-<div class="scroll">
-  <table id="rangeTable"></table>
-</div>
-
-<div class="two">
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">t_index 的三棵索引树</h3>
-    <div class="scroll"><table id="treeTable"></table></div>
-    <p class="dim" style="font-size:13.5px; margin:0" id="treeNote"></p>
-  </div>
-  <div class="panel" style="margin-top:0">
-    <h3 style="margin-top:0">真实代价：一条 UPDATE 的锁面积</h3>
-    <p class="dim" style="font-size:14.5px" id="costNote"></p>
-    <pre class="sql" id="costPre"></pre>
-  </div>
+<div class="lknote" id="lkExplain">
+  <b>规律：</b>扫描范围的第一条记录只锁记录（<code>REC_NOT_GAP</code>），
+  从第二条起才连它前面的间隙一起锁（next-key）。第一条之前的空隙不在范围内，锁它纯属浪费。
 </div>
 
 <div class="note ok">
-  <b>实操结论</b>：在 <code>UPDATE</code> / <code>DELETE</code> 的 <code>WHERE</code> 上
-  加一个能用上的索引，锁的范围能从「整张表」缩到「几行」。
-  这不只是快一点的问题 —— 它决定了并发能有多少。
+  <b>为什么最后要锁到 supremum？</b>因为范围是 <code>BETWEEN 10 AND 30</code>，
+  但扫描要继续确认「30 之后没有满足条件的行了」。锁住 (30,+∞) 才能保证扫描期间没人插进 31。
 </div>
 
-<!-- ======================= 08 ======================= -->
-<h2 id="s8"><span class="num">08</span>锁等待超时与死锁</h2>
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">等太久：innodb_lock_wait_timeout</h3>
-    <p class="dim" style="font-size:14.5px">
-      拿不到锁时，InnoDB 不会无限等。等 <code>innodb_lock_wait_timeout</code> 秒后直接报错：
-      <code>ERROR 1205 (HY000): Lock wait timeout exceeded; try restarting transaction</code>。
-    </p>
-    <p class="dim" style="font-size:14.5px; margin:0">
-      本机这个值是 <b id="timeoutVal">10</b> 秒（会话级可以单独调）。
-      注意：<b>超时被回滚的是当前这条语句</b>，不是整个事务 —— 事务本身还能继续。
-    </p>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">死锁：等成了环</h3>
-    <p class="dim" style="font-size:14.5px">
-      两个事务各持一半、互相等：A 锁住第 1 行等第 2 行，B 锁住第 2 行等第 1 行。
-      这时 InnoDB 会主动<b>回滚其中一个</b>（代价小的那个），让另一个能往下走，
-      死锁的发起方收到 <code>ERROR 1213 (40001): Deadlock found when trying to get lock</code>。
-    </p>
-    <p class="dim" style="font-size:14.5px; margin:0">
-      1213 和 1205 不一样：<b>1213 会回滚整个事务</b>，1205 只回滚那一条语句。
-    </p>
-  </div>
+<!-- ================= 04 ================= -->
+<h2 id="s4"><span class="num">04</span>等锁与死锁</h2>
+<p>上面的快照都是「已经拿到锁」。真实等待长这样：A 拿住 id=1 的 X 锁不提交，B 去抢同一行。</p>
+
+<div class="wait2" id="wait2"></div>
+
+<div class="war">
+  <div><small>等待方 trx</small><b id="wReq">—</b></div>
+  <div><small>阻塞方 trx</small><b id="wBlk">—</b></div>
+  <div><small>超时阈值</small><b id="wTo">—</b></div>
 </div>
 
-<div class="panel">
-  <h3 style="margin-top:0">死锁长什么样，怎么抓</h3>
-  <div class="scroll"><table>
-    <tr><th>成因条件</th><th>说明</th></tr>
-    <tr><td>① 两边都拿写锁</td><td>X 锁与 X 锁互斥，才可能形成环</td></tr>
-    <tr><td>② 持有一方不放</td><td>第一个事务握着 A 锁不放，同时去要 B 锁</td></tr>
-    <tr><td>③ 顺序相反</td><td>第二个事务握着 B 锁不放，同时去要 A 锁</td></tr>
-    <tr><td>④ 同一批资源</td><td>两边的操作对象必须有交集，否则碰不上</td></tr>
-  </table></div>
-  <p class="dim" style="font-size:14px; margin:10px 0 0">
-    本页快照里 InnoDB status 抓到的 <code>LATEST DETECTED DEADLOCK</code> 段：
-    <b id="dlState"></b>（本机没死锁 —— 这一节是规则，不是实测）。
-  </p>
+<div class="formula">1205  Lock wait timeout exceeded   → 只回滚<b>当前语句</b>，事务还能继续
+1213  Deadlock found                → 回滚<b>整个事务</b>，挑代价小的那个
+
+等锁时长 = innodb_lock_wait_timeout（本机 10 秒）
+死锁检测 = innodb_deadlock_detect（默认开）</div>
+
+<div class="note">
+  <b>死锁的四个条件：</b>两边都拿写锁、各自持有一把不放、加锁顺序相反、操作同一批资源。
+  破任何一个就行 —— 工程上最常用的是「所有事务按同一顺序访问资源」。
 </div>
 
-<!-- ======================= 09 ======================= -->
-<h2 id="s9"><span class="num">09</span>自己验：能跑的命令清单</h2>
-<div class="two">
-  <div class="panel">
-    <h3 style="margin-top:0">SQL</h3>
-    <pre class="sql">-- 当前所有锁（data_locks 是 8.0 的新视图）
-SELECT OBJECT_NAME, INDEX_NAME, LOCK_TYPE, LOCK_MODE,
-       LOCK_STATUS, LOCK_DATA
+<!-- ================= 05 ================= -->
+<h2 id="s5"><span class="num">05</span>索引决定锁面积</h2>
+<p>这是本章最要紧的一句：<b>锁的范围 = 优化器实际扫过的行数</b>。
+扫多少行，就可能锁多少行。</p>
+
+<div class="lockpanel">
+  <div id="rangeBars"></div>
+  <p class="secnote" id="rangeNote" style="margin-bottom:0"></p>
+</div>
+
+<div class="note err">
+  <b>最坏的一条：</b><code>WHERE UPPER(email) = '...'</code>。索引列被函数包住，
+  优化器连能用的索引都列不出来，只能退化成 <code>type=index</code>，把 <b>2000 行</b>全过一遍。
+  如果这是 UPDATE，这一整片都会被锁上，并发直接归零。
+</div>
+
+<div class="note ok">
+  <b>实操：</b>给 UPDATE / DELETE 的 WHERE 列加一个能用上的索引，锁范围能从「整张表」
+  缩到「几行」。这不只是快一点，是并发能有多少的问题。
+</div>
+
+<!-- ================= 06 ================= -->
+<h2 id="s6"><span class="num">06</span>自己验</h2>
+<details>
+  <summary>展开：SQL 清单与五个容易讲错的点</summary>
+  <div class="two" style="margin-top:10px">
+    <div>
+<pre class="sql">-- 当前所有锁
+SELECT OBJECT_NAME, INDEX_NAME, LOCK_TYPE,
+       LOCK_MODE, LOCK_STATUS, LOCK_DATA
 FROM performance_schema.data_locks;
 
 -- 谁等谁
 SELECT REQUESTING_ENGINE_TRANSACTION_ID AS req_trx,
-       REQUESTING_THREAD_ID              AS req_thread,
-       BLOCKING_ENGINE_TRANSACTION_ID   AS blk_trx,
-       BLOCKING_THREAD_ID                AS blk_thread
+       BLOCKING_ENGINE_TRANSACTION_ID  AS blk_trx
 FROM performance_schema.data_lock_waits;
 
--- 事务视角：谁在等、持有多少行锁
-SELECT trx_id, trx_state, trx_mysql_thread_id, trx_wait_started,
-       trx_rows_locked, trx_rows_modified, trx_query
+-- 事务视角
+SELECT trx_id, trx_state, trx_mysql_thread_id,
+       trx_wait_started, trx_rows_locked,
+       trx_rows_modified, trx_query
 FROM INFORMATION_SCHEMA.INNODB_TRX;
 
 -- 死锁现场
 SHOW ENGINE INNODB STATUS\G</pre>
-  </div>
-  <div class="panel">
-    <h3 style="margin-top:0">自己制造一次锁等待</h3>
-    <pre class="sh"># 会话 A
+    </div>
+    <div>
+<pre class="sh"># 终端 A：拿住锁不放
 mysql&gt; BEGIN;
 mysql&gt; UPDATE t_lock SET v = v + 1 WHERE id = 1;
 
-# 会话 B（另开一个）
+# 终端 B：抢同一行，等 10 秒后报 1205
 mysql&gt; BEGIN;
 mysql&gt; UPDATE t_lock SET v = v + 1 WHERE id = 1;
 ERROR 1205 (HY000): Lock wait timeout exceeded
 
-# 会话 A
-mysql&gt; SELECT trx_state, trx_wait_started, trx_query
-    -&gt; FROM INFORMATION_SCHEMA.INNODB_TRX;</pre>
-    <h3>最容易讲错的五个地方</h3>
-    <div class="scroll"><table>
-      <tr><th>说法</th><th>实际</th></tr>
-      <tr><td class="err">「行锁就是锁住一行」</td>
-          <td>行锁有三形态：<code>REC_NOT_GAP</code>（只锁行）、<code>GAP</code>（只锁间隙）、
-              无后缀（next-key，行 + 间隙）。</td></tr>
-      <tr><td class="err">「查不到的行不受锁影响」</td>
-          <td>恰恰相反：会拿间隙锁锁住整段空隙，防幻读。</td></tr>
-      <tr><td class="err">「LOCK_DATA 是被锁住的记录」</td>
-          <td>间隙锁的 LOCK_DATA 指向<b>间隙右边那条存在的记录</b>。</td></tr>
-      <tr><td class="err">「意向锁会阻塞别人」</td>
-          <td>IX / IS 之间不互斥，它只是给表级锁用的信号灯。</td></tr>
-      <tr><td class="err">「加索引只是性能问题」</td>
-          <td>加不加索引决定锁的范围，是并发问题。走索引锁几行，不走锁全表。</td></tr>
-    </table></div>
+# 回终端 A 提交，B 才能继续
+mysql&gt; COMMIT;</pre>
+      <div class="scroll" style="margin-top:10px"><table>
+        <tr><th>容易讲错</th><th>实际</th></tr>
+        <tr><td class="err">行锁就是锁一行</td><td>还有 GAP 和 next-key 两种形状</td></tr>
+        <tr><td class="err">查不到的行不受锁影响</td><td>会拿间隙锁锁住整段空隙</td></tr>
+        <tr><td class="err">LOCK_DATA 是被锁的记录</td><td>间隙锁指向空隙右边那条存在的记录</td></tr>
+        <tr><td class="err">意向锁会互相阻塞</td><td>IX / IS 之间不互斥</td></tr>
+        <tr><td class="err">加索引只是性能问题</td><td>它决定锁面积，是并发问题</td></tr>
+      </table></div>
+    </div>
   </div>
-</div>
+</details>
 
 <div class="nextup">
-  <b>下一章 · 第 07 章 Buffer Pool 与页的换入换出</b><br>
-  <span class="dim">锁讲完了，回到内存。512 MB 的缓冲池里装着哪些页？
-  哪些是热数据、哪些是冷数据？为什么一次全表扫描能把热数据全挤出去？
-  LRU 链表的老区机制就是为这件事准备的。</span><br>
-  <a href="Buffer-Pool.html">→ 07 Buffer Pool 与页的换入换出</a>
+  下一章：<b>07 Buffer Pool 与页的换入换出</b> —— 锁管的是谁能改，
+  内存管的是页在不在。512 MB 的缓冲池怎么装下几十 GB 的数据？
+  为什么一次全表扫描能把热数据全挤出去？LRU 的老区机制就是为这件事准备的。
+  <a href="Buffer-Pool.html">→ 下一节</a>
 </div>
 
 </div>
 
 <script src="data/innodb-lab2.js?v=20261207182219"></script>
-<script src="data/innodb-tree.js?v=20261207182219"></script>
 <script src="../assets/book-data.js?v=20261207182219"></script>
 <script src="../assets/book-shell.js?v=20261207182219"></script>
 <script>
 (function () {
   'use strict';
   var LAB = window.MYSQL_LAB2;
-  var TREE = window.MYSQL_TREE;
-  var V = LAB.variables.values;
   var L = LAB.locks;
+  var V = LAB.variables.values;
 
   function $(id) { return document.getElementById(id); }
-  function el(tag, cls, txt) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (txt !== undefined && txt !== null) e.textContent = txt;
-    return e;
-  }
   function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
 
-  /* ---------- 顶部 ---------- */
-  $('labVer').textContent = LAB.meta.mysql;
-  $('labHost').textContent = LAB.meta.host;
-  $('labIso').textContent = V.transaction_isolation;
-  $('labTimeout').textContent = V.lock_wait_timeout;
-  $('timeoutVal').textContent = V.lock_wait_timeout;
-  $('gapRows').textContent = 't_gap 的主键值是 10 / 20 / 30 —— 三个值撑起了四种锁形态。';
-
-  /* ---------- 02 场景 ---------- */
   var SCEN = L.scenarios;
+  var cur = 0;
 
-  var MODE_INFO = {
-    'X,REC_NOT_GAP': { cls: 'rec', name: '排他记录锁', desc: '只锁住这一条记录本身，前后间隙不锁。唯一索引等值命中走的是它。' },
-    'X,GAP':         { cls: 'gap', name: '排他间隙锁', desc: '只锁记录前面的空隙，记录本身没锁住。键不存在时走的是它。' },
-    'X':             { cls: 'nk',  name: 'next-key 锁', desc: '记录 + 它前面的间隙，一起锁。范围扫描走的是它。' },
-    'S,REC_NOT_GAP': { cls: 'sh',  name: '共享记录锁', desc: '多个读者可以并存，写者要等。FOR SHARE 走的是它。' },
-    'IX':            { cls: 'tbl', name: '意向排他锁', desc: '表级信号灯：我锁了表里某些行，类型 X。IX 之间不互斥。' },
-    'IS':            { cls: 'tbl', name: '意向共享锁', desc: '表级信号灯：我锁了表里某些行，类型 S。IS 之间不互斥。' }
-  };
+  // 每个场景锁住哪些段：r = 记录，g = 间隙，s = 共享
+  var HIT = [
+    { r: ['20'], g: [], s: false },
+    { r: [], g: ['1'], s: false },
+    { r: ['10', '20', '30', 'sup'], g: ['1', '2', '3'], s: false },
+    { r: ['20'], g: [], s: true }
+  ];
 
-  function modeChip(m) {
-    var info = MODE_INFO[m];
-    return '<span class="mode ' + (info ? info.cls : '') + '">' + m + '</span>';
+  function paint(host, hit) {
+    host.querySelectorAll('.rec').forEach(function (n) {
+      n.classList.remove('hitX', 'hitS');
+      if (hit.r.indexOf(n.dataset.r) >= 0) n.classList.add(hit.s ? 'hitS' : 'hitX');
+    });
+    host.querySelectorAll('.gap').forEach(function (n) {
+      n.classList.toggle('hit', hit.g.indexOf(n.dataset.g) >= 0);
+    });
   }
 
-  var curScen = 0;
-
-  function renderScenSwitch() {
-    var host = $('scenSwitch');
-    host.innerHTML = '';
-    host.appendChild(el('span', 'lab', '看哪个场景：'));
+  function renderBtns() {
+    var host = $('scenBtns');
+    host.querySelectorAll('button').forEach(function (b) { b.remove(); });
     SCEN.forEach(function (s, i) {
-      var b = el('button', 'scen-btn');
-      b.innerHTML = '<b>' + s.label + '</b><small>' + s.expect + '</small>';
-      if (i === curScen) b.classList.add('on');
+      var b = document.createElement('button');
+      b.textContent = s.label;
+      if (i === cur) b.classList.add('on');
       b.onclick = function () {
-        curScen = i;
-        Array.prototype.forEach.call(host.querySelectorAll('button'), function (c) {
-          c.classList.remove('on');
-        });
+        cur = i;
+        host.querySelectorAll('button').forEach(function (c) { c.classList.remove('on'); });
         b.classList.add('on');
         renderScen();
       };
@@ -483,338 +353,139 @@ mysql&gt; SELECT trx_state, trx_wait_started, trx_query
   }
 
   function renderScen() {
-    var s = SCEN[curScen];
-    $('scenTitle').textContent = s.label;
-    $('scenExpect').textContent = s.expect;
-    var cols = s.locks.columns;
-    var head = '<tr>' + cols.map(function (c, i) {
-      var cn = { OBJECT_NAME: '对象', INDEX_NAME: '索引', LOCK_TYPE: '锁类型',
-        LOCK_MODE: '锁模式', LOCK_STATUS: '状态', LOCK_DATA: '锁数据' }[c] || c;
-      return '<th>' + cn + '</th>';
-    }).join('') + '</tr>';
-    var body = s.locks.rows.map(function (r) {
-      return '<tr>' + r.map(function (c, i) {
-        var cell;
-        if (cols[i] === 'LOCK_MODE') cell = modeChip(c);
-        else if (c === null || c === undefined) cell = '<span class="dim">—</span>';
-        else cell = '<span class="mono">' + c + '</span>';
-        return '<td>' + cell + '</td>';
-      }).join('') + '</tr>';
-    }).join('');
-    $('scenTable').innerHTML = head + body;
-
+    var s = SCEN[cur];
+    paint($('lr'), HIT[cur]);
     var recs = s.locks.rows.filter(function (r) { return r[2] === 'RECORD'; });
-    var tbls = s.locks.rows.filter(function (r) { return r[2] === 'TABLE'; });
-    $('scenNote').innerHTML =
-      '这个场景一共 <b>' + s.locks.rows.length + '</b> 把锁：<b>' + recs.length +
-      '</b> 把记录级 + <b>' + tbls.length + '</b> 把表级。' +
-      ' 记录级的模式是 <b>' + recs.map(function (r) { return r[3]; }).join('、') + '</b>。';
-  }
+    var modeNames = recs.map(function (r) { return r[3]; }).join('、');
+    $('scenNote').innerHTML = '<b>' + s.label + '</b>：' + s.expect +
+      ' 这一共 <b>' + s.locks.rows.length + '</b> 把锁 —— ' + recs.length +
+      ' 把记录级（<code>' + modeNames + '</code>）+ ' + (s.locks.rows.length - recs.length) + ' 把表级。';
 
-  function renderModeTable() {
-    var order = ['X,REC_NOT_GAP', 'X,GAP', 'X', 'S,REC_NOT_GAP', 'IX', 'IS'];
-    var seen = {};
-    SCEN.forEach(function (s) {
-      s.locks.rows.forEach(function (r) { seen[r[3]] = true; });
-    });
-    L.wait.locks.rows.forEach(function (r) { seen[r[3]] = true; });
-    $('modeTable').innerHTML =
-      '<tr><th>LOCK_MODE</th><th>叫什么</th><th>锁住什么</th></tr>' +
-      order.filter(function (m) { return seen[m]; }).map(function (m) {
-        var info = MODE_INFO[m];
-        return '<tr><td>' + modeChip(m) + '</td><td>' + info.name + '</td><td class="dim">' + info.desc + '</td></tr>';
+    $('scenTable').innerHTML =
+      '<tr><th>LOCK_MODE</th><th>LOCK_TYPE</th><th>LOCK_DATA</th><th>锁住什么</th></tr>' +
+      s.locks.rows.map(function (r) {
+        var what = r[2] === 'TABLE' ? '表级意向锁，给 DDL 看的信号'
+          : (r[3] === 'X,REC_NOT_GAP' ? '记录 ' + r[5] + ' 本身'
+            : (r[3] === 'X,GAP' ? '记录 ' + r[5] + ' 前面的那段空隙'
+              : '记录 ' + r[5] + ' + 它前面的空隙'));
+        return '<tr><td class="mono">' + r[3] + '</td><td class="mono">' + r[2] +
+          '</td><td class="mono">' + (r[5] === null ? '—' : r[5]) +
+          '</td><td class="dim">' + what + '</td></tr>';
       }).join('');
-    $('modeNote').textContent =
-      'LOCK_TYPE 只有两种取值：RECORD（记录级）和 TABLE（表级）。' +
-      ' 真正区分锁形态的是 LOCK_MODE 后缀。';
-    $('modeTip').innerHTML =
-      '<b>读法</b>：<code>LOCK_TYPE</code> 说「加在哪一层」，<code>LOCK_MODE</code> 说「锁多紧」。' +
-      ' <code>REC_NOT_GAP</code> = 只要记录、不要间隙；<code>GAP</code> = 只要间隙、不要记录；' +
-      ' 什么都不写（光一个 <code>X</code> 或 <code>S</code>）= next-key，两个都要。' +
-      ' <code>LOCK_STATUS</code> 是 <code>GRANTED</code>（拿到了）还是 <code>WAITING</code>（在等）。';
   }
 
-  /* ---------- 03 间隙 ---------- */
-  function renderGap() {
-    var s = SCEN[1];
-    var rec = s.locks.rows.filter(function (r) { return r[2] === 'RECORD'; })[0];
-    $('gapDataNote').innerHTML =
-      '场景 2 的记录级锁是 <b>' + modeChip(rec[3]) + '</b>，LOCK_DATA = <b class="mono">' + rec[5] +
-      '</b>。<b>20 是间隙右边那条记录</b>，真正被锁住的是 <code>(10, 20)</code> 这段空隙。';
-    $('gapPre').textContent =
-      '-- 间隙锁的真实含义\n' +
-      't_gap 实际内容：  id = 10, 20, 30\n' +
-      'UPDATE ... WHERE id = 15   →  15 落在 (10,20) 区间里\n' +
-      '→ InnoDB 锁住 (10,20) 整段空隙\n' +
-      '→ LOCK_DATA 报 20（间隙右边那条记录）\n' +
-      '→ 别人现在插不进 id=15，也不能插 id=16..19';
+  /* ---------- 03 单步 ---------- */
+  var step = 0;
+  var timer = null;
+
+  function stopAuto() {
+    if (timer) { clearInterval(timer); timer = null; }
+    $('lkAuto').textContent = '▶ 自动';
   }
 
-  /* ---------- 04 next-key ---------- */
-  function renderNk() {
-    var s = SCEN[2];
-    var recs = s.locks.rows.filter(function (r) { return r[2] === 'RECORD'; });
-    var NK_DESC = {
-      '10': '只有记录 10 本身，没锁它前面的间隙（扫描起点之前不在范围内）',
-      '20': 'next-key：记录 20 本身 + 它前面的间隙 (10,20)',
-      '30': 'next-key：记录 30 本身 + 它前面的间隙 (20,30)',
-      'supremum pseudo-record': 'next-key：supremum 这条虚拟记录 + 它前面的间隙 (30,+∞)'
-    };
-    var rows = recs.map(function (r) {
-      var d = NK_DESC[r[5]] || ('模式 ' + r[3]);
-      return '<tr><td class="mono">' + r[3] + '</td><td class="mono">' + r[5] + '</td>' +
-        '<td class="dim">' + d + '</td></tr>';
-    });
-    $('nkTable').innerHTML =
-      '<tr><th>LOCK_MODE</th><th>LOCK_DATA</th><th>到底锁了什么</th></tr>' + rows.join('');
-    $('nkNote').innerHTML =
-      '四个记录级锁合起来覆盖了 <code>10</code> 到 <code>+∞</code> 之间的<b>所有记录和所有间隙</b>。' +
-      ' 范围扫描必须这样 —— 否则有人在 (20,30) 里插一条，你的扫描结果就不一致了。';
-    $('nkFirst').innerHTML =
-      '规律：<b>扫描范围的第一条记录只锁记录，从第二条开始才连间隙一起锁</b>。' +
-      ' 因为第一条之前的空隙不在扫描范围里，锁它纯属浪费，还会挡住别人的插入。';
+  function drawStep() {
+    var hit = { r: [], g: [], s: false };
+    if (step >= 1) hit.r.push('10');
+    if (step >= 2) { hit.g.push('1'); hit.r.push('20'); }
+    if (step >= 3) { hit.g.push('2'); hit.r.push('30'); }
+    if (step >= 4) { hit.g.push('3'); hit.r.push('sup'); }
+    paint($('lr2'), hit);
+
+    var recN = step >= 1 ? (step >= 4 ? 4 : step) : 0;
+    var cov = ['—', '10', '20', '30', '+∞', '+∞'][step];
+    $('lkRec').textContent = String(recN);
+    $('lkCov').textContent = cov;
+    $('lkTbl').textContent = '1';
+
+    var lines = [];
+    if (step >= 0) lines.push('① 扫描开始：还没有记录锁，表级 IX 先拿到。');
+    if (step >= 1) lines.push('② 锁 10：<b>X,REC_NOT_GAP</b> —— 它是扫描起点，只锁记录，不锁 (-∞,10)。');
+    if (step >= 2) lines.push('③ 锁 20：<b>X</b>（next-key）—— 记录 20 + 间隙 (10,20)。');
+    if (step >= 3) lines.push('④ 锁 30：<b>X</b>（next-key）—— 记录 30 + 间隙 (20,30)。');
+    if (step >= 4) lines.push('⑤ 锁 supremum：<b>X</b>（next-key）—— 把 (30,+∞) 也封住，扫描才能确定后面没有。');
+    $('lkTrace').innerHTML = lines.map(function (s, i) {
+      return '<div class="' + (i === lines.length - 1 ? 'on' : '') + '">' + s + '</div>';
+    }).join('');
+
+    var ex = [
+      '<b>初始：</b>只有表级 IX（1 把），记录级锁还是 0。',
+      '<b>第一把是 REC_NOT_GAP。</b>10 是扫描的起点，它前面的 (-∞,10) 不在范围里，不用锁。',
+      '<b>第二把变成 next-key。</b>记录 20 和它前面的 (10,20) 一起锁 —— 别人不能在这个空隙里插 15。',
+      '<b>第三把同理。</b>(20,30) 被锁住，插 25 也进不来。',
+      '<b>最后锁到 supremum。</b>(30,+∞) 封死，范围扫描期间 31、32 都插不进来。'
+    ];
+    $('lkExplain').innerHTML = ex[step];
+    $('lkNo').textContent = step === 0 ? '还没开始'
+      : (step >= 4 ? '锁完了 · 4 把记录锁' : '第 ' + step + ' / 4 步');
   }
 
-  /* ---------- 05 表级锁 ---------- */
-  function renderTblModes() {
-    var counts = {};
-    SCEN.forEach(function (s) {
-      s.locks.rows.forEach(function (r) {
-        if (r[2] !== 'TABLE') return;
-        counts[r[3]] = counts[r[3]] || { n: 0, scen: [] };
-        counts[r[3]].n++;
-        counts[r[3]].scen.push(s.label);
-      });
-    });
-    var rows = Object.keys(counts).map(function (m) {
-      var info = MODE_INFO[m] || { name: m, desc: '' };
-      return '<tr><td>' + modeChip(m) + '</td><td>' + info.name + '</td><td class="v">' + counts[m].n +
-        '</td><td class="dim">' + counts[m].scen.join('；') + '</td></tr>';
-    });
-    $('tblModeTable').innerHTML =
-      '<tr><th>LOCK_MODE</th><th>叫什么</th><th>出现次数</th><th>出现在哪些场景</th></tr>' + rows.join('');
-    $('tblModeNote').textContent =
-      '注意 LOCK_DATA 一栏是空的 —— 表级锁没有「锁住哪一行」的概念。';
-  }
+  function resetStep() { stopAuto(); step = 0; drawStep(); }
+  function advance() { if (step >= 4) { resetStep(); return; } step++; drawStep(); }
 
-  /* ---------- 06 等待链 ---------- */
-  var curWait = 'locks';
+  $('lkStep').onclick = advance;
+  $('lkReset').onclick = resetStep;
+  $('lkAuto').onclick = function () {
+    if (timer) { stopAuto(); return; }
+    resetStep();
+    $('lkAuto').textContent = '⏸ 暂停';
+    timer = setInterval(function () {
+      if (step >= 4) { stopAuto(); return; }
+      step++; drawStep();
+    }, 1050);
+  };
 
-  function renderWaitSwitch() {
-    var host = $('waitSwitch');
-    host.innerHTML = '';
-    host.appendChild(el('span', 'lab', '看哪张表：'));
-    [['locks', 'data_locks（谁拿着谁在等）'],
-     ['waits', 'data_lock_waits（谁等谁）'],
-     ['trx', 'innodb_trx（事务视角）']].forEach(function (p) {
-      var b = el('button', null, p[1]);
-      if (curWait === p[0]) b.classList.add('on');
-      b.onclick = function () {
-        curWait = p[0];
-        Array.prototype.forEach.call(host.querySelectorAll('button'), function (c) {
-          c.classList.remove('on');
-        });
-        b.classList.add('on');
-        renderWait();
-      };
-      host.appendChild(b);
-    });
-  }
-
+  /* ---------- 04 等待 ---------- */
   function renderWait() {
     var W = L.wait;
-    // 等待链
-    var chain = $('waitChain');
-    chain.innerHTML = '';
-    var waits = W.waits.rows[0];
-    var trxRows = W.trx.rows;
-    var waiter = null, holder = null;
-    trxRows.forEach(function (r) {
-      if (String(r[0]) === String(waits[0])) waiter = r;
-      if (String(r[0]) === String(waits[2])) holder = r;
-    });
-    var nodeA = el('div', 'waitnode holder');
-    nodeA.innerHTML = '<div class="who"><b>trx ' + (holder ? holder[0] : waits[2]) + '</b> ' +
-      '<span class="pill granted">GRANTED</span></div>' +
-      '<div class="dim">状态 <b>' + (holder ? holder[1] : '?') + '</b> · 持有行锁 <b>' +
-      (holder ? holder[4] : '?') + '</b> 行 · 已改 <b>' + (holder ? holder[5] : '?') + '</b> 行</div>' +
-      '<div class="dim" style="margin-top:4px">持有 <code>X,REC_NOT_GAP</code>，LOCK_DATA = 1</div>';
-    var arrow = el('div', 'arrow', '⟶');
-    var nodeB = el('div', 'waitnode waiter');
-    nodeB.innerHTML = '<div class="who"><b>trx ' + (waiter ? waiter[0] : waits[0]) + '</b> ' +
-      '<span class="pill wait">WAITING</span></div>' +
-      '<div class="dim">状态 <b>' + (waiter ? waiter[1] : '?') + '</b> · 等待开始于 <b>' +
-      (waiter && waiter[3] ? waiter[3] : '?') + '</b> · 已改 <b>' + (waiter ? waiter[5] : '?') + '</b> 行</div>' +
-      '<div class="dim" style="margin-top:4px">SQL：<code>' +
-      (waiter && waiter[6] ? waiter[6] : '?') + '</code></div>';
-    chain.appendChild(nodeA);
-    chain.appendChild(arrow);
-    chain.appendChild(nodeB);
+    var rel = W.waits.rows[0];
+    var waiter = W.trx.rows.filter(function (r) { return String(r[0]) === String(rel[0]); })[0];
+    var holder = W.trx.rows.filter(function (r) { return String(r[0]) === String(rel[2]); })[0];
 
-    // 三张表
-    var lockCols = W.locks.columns;
-    var lockHead = '<tr>' + lockCols.map(function (c) {
-      var cn = { OBJECT_NAME: '对象', INDEX_NAME: '索引', LOCK_TYPE: '锁类型',
-        LOCK_MODE: '锁模式', LOCK_STATUS: '状态', LOCK_DATA: '锁数据' }[c] || c;
-      return '<th>' + cn + '</th>';
-    }).join('') + '</tr>';
-    $('waitLockTable').innerHTML = lockHead + W.locks.rows.map(function (r) {
-      return '<tr>' + r.map(function (c, i) {
-        if (lockCols[i] === 'LOCK_MODE') return '<td>' + modeChip(c) + '</td>';
-        if (lockCols[i] === 'LOCK_STATUS') {
-          return '<td><span class="pill ' + (c === 'GRANTED' ? 'granted' : 'wait') + '">' + c + '</span></td>';
-        }
-        if (c === null || c === undefined) return '<td class="dim">—</td>';
-        return '<td class="mono">' + c + '</td>';
-      }).join('') + '</tr>';
-    }).join('');
+    $('wait2').innerHTML =
+      '<div class="wcard hold"><div class="who">trx ' + rel[2] + ' · GRANTED</div>' +
+      '<div class="dim">状态 ' + (holder ? holder[1] : '?') + ' · 持有 1 行 · 已改 ' +
+      (holder ? holder[5] : '?') + ' 行<br>持有 <code>X,REC_NOT_GAP</code>，LOCK_DATA = 1</div></div>' +
+      '<div class="wcard wait"><div class="who">trx ' + rel[0] + ' · WAITING</div>' +
+      '<div class="dim">状态 ' + (waiter ? waiter[1] : '?') + ' · 等待开始 ' +
+      (waiter && waiter[3] ? waiter[3] : '?') + '<br><code>' +
+      (waiter && waiter[6] ? waiter[6] : '?') + '</code></div></div>';
 
-    var waitCols = W.waits.columns;
-    $('waitRelTable').innerHTML = '<tr>' + waitCols.map(function (c) {
-      var cn = { req_trx: '等待方 trx', req_thread: '等待方线程', blk_trx: '阻塞方 trx', blk_thread: '阻塞方线程' }[c] || c;
-      return '<th>' + cn + '</th>';
-    }).join('') + '</tr>' + W.waits.rows.map(function (r) {
-      return '<tr>' + r.map(function (c) { return '<td class="n mono">' + c + '</td>'; }).join('') + '</tr>';
-    }).join('');
-    $('waitRelNote').innerHTML =
-      '这一行就是整条等待链的全部信息：<b>trx ' + waits[0] + '</b>（线程 ' + waits[1] +
-      '）在等 <b>trx ' + waits[2] + '</b>（线程 ' + waits[3] + '）放行。';
-
-    var trxCols = W.trx.columns;
-    $('trxTable').innerHTML = '<tr>' + trxCols.map(function (c) {
-      var cn = { trx_id: '事务 ID', trx_state: '状态', trx_mysql_thread_id: '客户端线程',
-        trx_wait_started: '等待开始于', trx_rows_locked: '持有行锁', trx_rows_modified: '已改行数',
-        trx_query: 'SQL' }[c] || c;
-      return '<th>' + cn + '</th>';
-    }).join('') + '</tr>' + W.trx.rows.map(function (r) {
-      return '<tr>' + r.map(function (c, i) {
-        if (trxCols[i] === 'trx_state') {
-          return '<td><span class="pill ' + (c === 'LOCK WAIT' ? 'wait' : 'granted') + '">' + c + '</span></td>';
-        }
-        if (c === null || c === undefined) return '<td class="dim">—</td>';
-        return '<td class="mono">' + c + '</td>';
-      }).join('') + '</tr>';
-    }).join('');
-
-    $('trxNote').innerHTML =
-      '只有 <b>trx ' + waits[0] + '</b> 的状态是 <code>LOCK WAIT</code>，' +
-      '<code>trx_wait_started</code> 有值（<b>' + (waiter ? waiter[3] : '?') + '</b>），' +
-      '<code>trx_rows_modified</code> 是 <b>' + (waiter ? waiter[5] : '?') +
-      '</b> —— 它的 UPDATE 还没生效，一行都没改。' +
-      ' 底下两条 <code>2827992286…</code> 开头的是系统内部事务，ID 数量级完全不同，不是我们的业务事务。';
-
-    $('waitTip').innerHTML =
-      '<b>怎么读这组快照</b>：<code>data_locks</code> 里同一个 <code>(对象, 索引, LOCK_DATA)</code> ' +
-      '出现两行、一行 GRANTED 一行 WAITING，就是同一个资源上的等待。' +
-      ' <code>data_lock_waits</code> 用 trx_id 把这两行对上：等待方 = req_trx，' +
-      ' 阻塞方 = blk_trx。<b>本机这两个 trx_id 和线程号是不同体系的编号</b>：' +
-      ' <code>data_lock_waits</code> 给的是 performance_schema 的内部线程号，' +
-      ' <code>innodb_trx.trx_mysql_thread_id</code> 给的是客户端连接线程号 —— ' +
-      '别拿它们互相去对，对不上是正常的。';
+    $('wReq').textContent = rel[0];
+    $('wBlk').textContent = rel[2];
+    $('wTo').textContent = V.lock_wait_timeout + ' s';
   }
 
-  /* ---------- 07 索引决定范围 ---------- */
+  /* ---------- 05 锁面积 ---------- */
   function renderRange() {
-    var rows = LAB.optimizer.queries.map(function (q) {
-      var c = q.explain.columns, r = q.explain.rows[0];
-      var o = {};
-      c.forEach(function (k, i) { o[k] = r[i]; });
-      return { title: q.title, sql: q.sql, type: o.type, key: o.key, rows: o.rows, extra: o.Extra };
-    });
-    var maxRows = 0;
-    rows.forEach(function (r) { maxRows = Math.max(maxRows, r.rows); });
-
+    var picks = ['主键点查', '二级索引查全行（要回表）', '主键范围扫描', '深树上的主键范围', '函数包住索引列'];
+    var rows = LAB.optimizer.queries.filter(function (q) { return picks.indexOf(q.title) >= 0; })
+      .map(function (q) {
+        var c = q.explain.columns, r = q.explain.rows[0], o = {};
+        c.forEach(function (k, i) { o[k] = r[i]; });
+        return { title: q.title, type: o.type, rows: o.rows };
+      });
+    var max = Math.max.apply(null, rows.map(function (r) { return r.rows; }));
     var host = $('rangeBars');
     host.innerHTML = '';
     rows.forEach(function (r) {
-      var row = el('div', 'lockbar');
-      row.appendChild(el('span', 'lb', r.title));
-      var bar = el('span', 'bar');
-      var fill = el('i');
-      fill.style.width = (r.rows / maxRows * 100) + '%';
-      if (r.rows >= 1000) fill.classList.add('hot');
-      bar.appendChild(fill);
-      row.appendChild(bar);
-      row.appendChild(el('span', 'vv', 'type=' + r.type + ' · ' + fmt(r.rows) + ' 行'));
+      var row = document.createElement('div');
+      row.className = 'lockbar';
+      row.innerHTML = '<span class="lb">' + r.title + '</span><span class="bar"><i' +
+        (r.rows > 100 ? ' class="hot"' : '') + ' style="width:' + (r.rows / max * 100) +
+        '%"></i></span><span class="vv">' + r.type + ' · ' + fmt(r.rows) + ' 行</span>';
       host.appendChild(row);
     });
-
-    var full = rows.filter(function (r) { return r.rows >= 1000; });
     $('rangeNote').innerHTML =
-      '横条是 EXPLAIN 估出来的<b>扫描行数</b>。蓝色的（' +
-      rows.filter(function (r) { return r.rows < 1000; }).length + ' 条）是小范围，' +
-      '橙色的（' + full.length + ' 条）扫描行数过千。' +
-      ' <b>扫描多少行，就可能锁多少行。</b>';
-
-    $('rangeTable').innerHTML =
-      '<tr><th>SQL</th><th>type</th><th>用到的索引</th><th>扫描行数</th><th>Extra</th><th>锁的范围</th></tr>' +
-      rows.map(function (r) {
-        var lockRange;
-        if (r.type === 'const' || r.type === 'ref') lockRange = '就那么几行';
-        else if (r.type === 'range') lockRange = '一个区间内的所有行 + 间隙';
-        else lockRange = '整个索引的所有行（近似锁全表）';
-        return '<tr><td class="dim">' + r.sql.replace(/\s+/g, ' ').slice(0, 62) + '</td>' +
-          '<td class="mono">' + r.type + '</td><td class="mono">' + (r.key || '—') + '</td>' +
-          '<td class="n mono">' + fmt(r.rows) + '</td><td class="dim">' + (r.extra || '—') + '</td>' +
-          '<td class="dim">' + lockRange + '</td></tr>';
-      }).join('');
-
-    var treeRows = TREE.index.trees.map(function (t) {
-      return '<tr><td class="mono">' + t.name + '</td>' +
-        '<td class="dim">' + (t.clustered ? '聚簇索引' : '二级索引') + '</td>' +
-        '<td class="mono">' + t.key_cols.join(', ') + '</td>' +
-        '<td class="dim">' + (t.pk_appended.length ? '追加主键 ' + t.pk_appended.join(',') : '无') + '</td>' +
-        '<td class="n mono">' + t.leaf_count + '</td>' +
-        '<td class="n mono">' + fmt(t.levels[0].records) + '</td>' +
-        '<td class="n mono">' + t.levels[0].fill_avg + '%</td></tr>';
-    });
-    $('treeTable').innerHTML =
-      '<tr><th>索引</th><th>类型</th><th>键列</th><th>隐含列</th><th>叶子页</th><th>记录数</th><th>平均填充</th></tr>' +
-      treeRows.join('');
-    $('treeNote').innerHTML =
-      '同一张 <code>t_index</code>，三个索引的叶子页数不一样：' +
-      TREE.index.trees.map(function (t) {
-        return '<code>' + t.name + '</code> ' + t.leaf_count + ' 页';
-      }).join('、') + '。' +
-      '走哪个索引，直接决定要碰多少个页，也就决定要锁多少行。';
-
-    var worst = rows.reduce(function (a, b) { return b.rows > a.rows ? b : a; }, rows[0]);
-    $('costNote').innerHTML =
-      '扫得最多的一条是 <code>' + worst.sql.replace(/\s+/g, ' ').slice(0, 58) + '</code>：' +
-      '<code>type = ' + worst.type + '</code>，扫了 <b>' + fmt(worst.rows) + '</b> 行。' +
-      '<b>如果这是 UPDATE，这一整片都会被锁上</b>，并发直接归零。' +
-      ' 而最后那条 <code>UPPER(email) = \'...\'</code> 更隐蔽：' +
-      '<code>possible_keys = null</code>，优化器<b>连能用的索引都列不出来</b>，' +
-      '只能退化成全索引扫描（<code>type = index</code>），把 ' + fmt(rows[rows.length - 1].rows) +
-      ' 行全过一遍 —— 索引列被函数包住，索引就废了。';
-    $('costPre').textContent =
-      '-- 同样的数据，写法不同，锁面积差几个数量级\n' +
-      'SELECT * FROM t_index WHERE id = 1234;            -- const，1 行\n' +
-      'SELECT * FROM t_index WHERE email = \'user...\';    -- ref，1 行\n' +
-      'SELECT * FROM t_index WHERE id BETWEEN 500 AND 900; -- range，401 行\n' +
-      'SELECT COUNT(*) FROM t_deep WHERE id BETWEEN 100000 AND 110000; -- range，18754 行\n' +
-      'SELECT * FROM t_index WHERE UPPER(email) = \'...\';  -- index，2000 行\n' +
-      '\n-- 给 UPDATE 的 WHERE 列加上能用上的索引\n' +
-      'ALTER TABLE t_index ADD INDEX idx_upper_email ((UPPER(email)));';
+      '横条是 EXPLAIN 估的扫描行数。点查 1 行；带函数的那条索引失效，<b>2000 行全过</b>。' +
+      ' 锁跟着扫描走：扫 1 行锁 1 行，扫 2000 行就可能锁 2000 行。';
   }
 
-  function renderDlState() {
-    var has = /LATEST DETECTED DEADLOCK/i.test(LAB.redo.full || '');
-    $('dlState').textContent = has ? '有 —— 见上面 SHOW ENGINE INNODB STATUS 的 LATEST DETECTED DEADLOCK 段'
-      : '没有（本机这次采样期间没有发生死锁）';
-  }
-
-  /* ---------- 渲染 ---------- */
-  renderScenSwitch();
+  /* ---------- 启动 ---------- */
+  renderBtns();
   renderScen();
-  renderModeTable();
-  renderGap();
-  renderNk();
-  renderTblModes();
-  renderWaitSwitch();
+  drawStep();
   renderWait();
   renderRange();
-  renderDlState();
 })();
 </script>
 </body>

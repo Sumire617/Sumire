@@ -198,6 +198,31 @@ def leaf_record_dump(path, page_no, limit=3, cols=None, node_ptr=False):
     }
 
 
+def node_pointers(path, page_no):
+    """内部页的全部「分隔键 → 子页号」，按记录链顺序读出来。
+
+    页面上的「查找演示」要能对任意主键走完三层，只靠前 3 条样本不够。
+    """
+    raw = tree.read_page(path, page_no)
+    cols = [{"name": "id", "type": "int", "nullable": False},
+            {"name": "child_page_no", "type": "child"}]
+    inf = ibd_dump.rec_header(raw, 99)
+    origin = (99 + inf["next_signed"]) % 65536 if inf["next_signed"] else None
+    out = []
+    while origin is not None:
+        hdr = ibd_dump.rec_header(raw, origin)
+        if hdr["status"] != 1:      # 1 = NODE_PTR，只收内部记录
+            break
+        dec = decode_fields(raw, origin, cols)
+        vals = {f["name"]: f["value"] for f in dec["fields"]}
+        out.append([vals["id"], vals["child_page_no"]])
+        nxt = hdr["next_signed"]
+        if not nxt:
+            break
+        origin = (origin + nxt) % 65536
+    return out
+
+
 def build_deep():
     """t_deep：真实的三层 B+ 树。"""
     path = ibd_path("t_deep")
@@ -233,6 +258,16 @@ def build_deep():
         l1_rec = leaf_record_dump(path, l1_page, 3, cols=node_cols + [
             {"name": "child_page_no", "type": "child"}], node_ptr=True)
 
+    # 全部内部页的完整指针表：任意主键都能一层层走到叶页
+    node_index = {}
+    if l1:
+        for pn in l1[0]["page_nos"]:
+            node_index[str(pn)] = node_pointers(path, pn)
+
+    # 叶页索引：[页号, 最小键, 最大键, 记录数, 填充率]
+    leaf_index = [[lc["page_no"], lc["key_first"][0], lc["key_last"][0],
+                   lc["n_recs"], lc["fill_pct"]] for lc in t["leaf_chain"]]
+
     return {
         "file": "t_deep.ibd",
         "size": d["size"],
@@ -255,6 +290,8 @@ def build_deep():
             "records": l1_rec["records"] if l1_rec else None,
             "page_header": l1_rec["page_header"] if l1_rec else None,
         },
+        "node_index": node_index,
+        "leaf_index": leaf_index,
         "leaf_count": t["leaf_count"],
         "leaf_samples": t["leaf_chain"][:6],
         "leaf_last": t["leaf_chain"][-1],
