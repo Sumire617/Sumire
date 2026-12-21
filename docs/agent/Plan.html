@@ -163,6 +163,96 @@
 </div>
 
 <div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t32" title="待办清单">待办清单</a> · <a href="Glossary.html#t33" title="回灌">回灌</a> · <a href="Glossary.html#t34" title="幂等">幂等</a></div>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const TURNS=[
+    {items:[['读现有 users 接口','in_progress'],['加 page / page_size','pending'],['写分页测试','pending'],['跑全量回归','pending']],tok:0,note:'还没调 todo_write；清单只在模型脑子里。'},
+    {items:[['读现有 users 接口','completed'],['加 page / page_size','in_progress'],['写分页测试','pending'],['跑全量回归','pending']],tok:312,note:'第 1 轮：读完接口，把第 2 项改成 in_progress。'},
+    {items:[['读现有 users 接口','completed'],['加 page / page_size','completed'],['写分页测试','in_progress'],['跑全量回归','pending']],tok:318,note:'第 2 轮：分页参数写完，开始写测试。'},
+    {items:[['读现有 users 接口','completed'],['加 page / page_size','completed'],['写分页测试','completed'],['跑全量回归','in_progress']],tok:324,note:'第 3 轮：测试写完，开始跑全量。'},
+    {items:[['读现有 users 接口','completed'],['加 page / page_size','completed'],['写分页测试','completed'],['跑全量回归','completed']],tok:330,note:'第 4 轮：全绿。每一步都是一次全量替换。'}
+  ];
+  const ST={completed:['done','已完成'],in_progress:['prog','进行中'],pending:['pending','待办']};
+  let ti=0;
+  function render(){
+    const t=TURNS[ti];
+    const call=ti===0?'（还没调用；模型先在脑子里排）':'todo_write({\n  todos: [\n'+t.items.map(x=>'    { content: "'+x[0]+'", status: "'+x[1]+'" }').join(',\n')+'\n  ]\n})';
+    $('call').textContent=call;
+    $('stored').innerHTML=ti===0?'<div style="color:var(--faint);font-size:15.5px">（空）还没写入</div>':t.items.map(x=>{
+      const s=ST[x[1]];
+      return '<div class="tdx '+s[0]+'"><span class="st">'+s[1]+'</span><span class="tx2">'+x[0]+'</span></div>';
+    }).join('');
+    $('ledger').textContent=ti===0?'第 0 轮 · 清单还没落盘':('第 '+ti+'/4 轮 · 全量 4 项 · 参数 '+t.tok+' tok · '+t.note);
+    const b=$('btnStep');
+    b.textContent=ti>=4?'已完成 ✓':'下一轮 →';
+    b.disabled=ti>=4;
+  }
+  window.nextTurn=function(){ if(ti<4){ti++;render();} };
+  window.resetTurns=function(){ ti=0; render(); };
+
+  const PLACE={
+    sys:{
+      cells:Array(8).fill('w'),
+      note:'清单写进 system：每轮系统提示都变，整段前缀从头重算，缓存一次都命中不了。',
+      sum:'8 轮 × 4,200 tok × $2/M ≈ $0.0672；缓存命中 0%。'
+    },
+    tool:{
+      cells:['w','h','h','h','h','h','h','h'],
+      note:'作为 tool result：清单插在固定位置，前面 4,000 tok 命中，只有后面的 200 tok 重写。',
+      sum:'≈ $0.0188；命中约 95%。改清单仍会动前缀的后半段。'
+    },
+    tail:{
+      cells:['w','h','h','h','h','h','h','h'],
+      note:'追加在末尾：前面的前缀一动不动，只付新增的 200 tok；这是最省的一种放法。',
+      sum:'≈ $0.0112；命中约 97%。代价是清单越堆越长，模型要自己找最新版。'
+    }
+  };
+  window.setPlace=function(kind){
+    const p=PLACE[kind];
+    $('tgrid').innerHTML=p.cells.map(c=>'<div class="tc '+c+'">'+(c==='w'?'W':'H')+'<span class="tt">'+(c==='w'?'重写':'命中')+'</span></div>').join('');
+    $('placeNote').textContent=p.note;
+    $('placeSum').textContent=p.sum;
+    $('btnSys').classList.toggle('primary',kind==='sys');
+    $('btnTool').classList.toggle('primary',kind==='tool');
+    $('btnTail').classList.toggle('primary',kind==='tail');
+  };
+
+  const CAPS=[
+    ['harness 能校验结构','n','y','纯文本只能靠模型自觉'],
+    ['能强制唯一 in_progress','n','y','结构校验，但不知道你有没有真在做'],
+    ['每轮都要发全量','y','y','清单工具就是整张表替换'],
+    ['缓存友好','y','n','文本追加在末尾；工具结果会断前缀'],
+    ['状态可查询','n','y','harness 能读到最后一次清单']
+  ];
+  function renderCaps(mode){
+    $('caps').innerHTML='<tr><th>能力</th><th>纯文本</th><th>清单工具</th><th>差在哪</th></tr>'+
+      CAPS.map(r=>'<tr><td>'+r[0]+'</td><td class="'+r[1]+'">'+(r[1]==='y'?'✓':'✗')+'</td><td class="'+r[2]+'">'+(r[2]==='y'?'✓':'✗')+'</td><td style="color:var(--dim)">'+r[3]+'</td></tr>').join('');
+    $('capNote').textContent=mode==='text'
+      ?'纯文本也能写计划，但 harness 看不见结构；模型漏掉一项，没人会提醒它。'
+      :'清单工具多出来的不是“计划能力”，是 harness 能校验的状态机；代价是每轮一次全量 tool_call。';
+    $('caps').className='mode-'+mode;
+    $('btnTx').classList.toggle('primary',mode==='text');
+    $('btnTl').classList.toggle('primary',mode==='tool');
+  }
+  window.setCap=function(mode){ renderCaps(mode); };
+
+  const RULE={
+    ok:{items:[['读现有接口','completed'],['加分页','in_progress'],['写测试','pending']],ok:true},
+    bad:{items:[['读现有接口','in_progress'],['加分页','in_progress'],['写测试','pending']],ok:false}
+  };
+  window.setRule=function(kind){
+    const r=RULE[kind];
+    $('rule').textContent='todo_write({\n  todos: [\n'+r.items.map(x=>'    { content: "'+x[0]+'", status: "'+x[1]+'" }').join(',\n')+'\n  ]\n})';
+    $('ruleV').className='verdict '+(r.ok?'ok':'no');
+    $('ruleV').textContent=r.ok?'通过：只有 1 个 in_progress。':'拒绝：同时出现 2 个 in_progress。';
+    $('btnOk').classList.toggle('primary',kind==='ok');
+    $('btnBad').classList.toggle('primary',kind==='bad');
+  };
+
+  render(); setPlace('sys'); renderCaps('text'); setRule('ok');
+})();
+</script>
 <script src="../assets/book-data.js?v=20261207182219"></script>
 <script src="../assets/book-shell.js?v=20261207182219"></script>
 </body>

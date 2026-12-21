@@ -239,6 +239,114 @@
 </div>
 
 <div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t29" title="子代理">子代理</a> · <a href="Glossary.html#t33" title="回灌">回灌</a> · <a href="Glossary.html#t30" title="消息序列">消息序列</a></div>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const LBL={sys:'SYS',user:'USER',m:'AI',tool:'TOOL'};
+  const line=m=>'<div class="ln ln-'+m.r+'"><span class="bd">'+(LBL[m.r]||m.r)+'</span><span class="tx">'+esc(m.t)+'</span></div>';
+  const SYS={r:'sys',t:'你是编排 agent。子 agent 看不到这段历史。'};
+  const ASK={r:'user',t:'把 docs 里 12 个文件的「16 KB」统一改成「16KB」，再跑 check-links。'};
+  const HO='在 G:/Sumire/docs 下，把所有 .html 正文里的「16 KB」改成「16KB」；不动代码块；改完跑 python tools/check-links.py，回报改了哪些文件、结果。';
+  const P1=[SYS,ASK,{r:'m',t:'tool_call  spawn_agent({ message: "…" })'}];
+  const C1=[{r:'sys',t:'你是子 agent。你只能看到下面这条任务。'},{r:'user',t:HO}];
+  const C2=C1.concat([
+    {r:'m',t:'先 grep 24 个文件，12 个命中。'},
+    {r:'tool',t:'grep: 12 files'},
+    {r:'m',t:'改了 12 个文件，跑 check-links。'},
+    {r:'tool',t:'checked 912, missing 0'}
+  ]);
+  const STEPS=[
+    {p:[SYS,ASK],c:[],led:'父 2 条 / 子 0 条 · 还没派发'},
+    {p:P1,c:[],led:'父 3 条 / 子 0 条 · 宿主准备开一段新对话'},
+    {p:P1,c:C1,led:'父 3 条 / 子 2 条 · 子的上下文从零开始'},
+    {p:P1,c:C2,led:'父 3 条 / 子 6 条 · 这 4 条过程消息父看不到'},
+    {p:P1.concat([
+      {r:'tool',t:'改了 12 个文件；check-links 912 条，0 缺失。'},
+      {r:'m',t:'收到，改完了。'}
+    ]),c:C2,led:'父 5 条 / 子 6 条 · 子只回 1 条，过程全留在子会话'}
+  ];
+  let i=0;
+  function draw(){
+    const s=STEPS[i];
+    $('pmsgs').innerHTML=s.p.map(line).join('');
+    $('cmsgs').innerHTML=s.c.length?s.c.map(line).join(''):'<div class="empty">（空）子会话还没创建</div>';
+    $('ledger').textContent=s.led;
+    const b=$('btnStep');
+    const LABELS=['1 派发 →','2 子启动 →','3 子干活 →','4 子返回 →'];
+    b.textContent=i>=STEPS.length-1?'已完成 ✓':LABELS[i];
+    b.disabled=i>=STEPS.length-1;
+  }
+  window.nextStep=function(){ if(i<STEPS.length-1){i++;draw();} };
+  window.resetDemo=function(){ i=0; draw(); };
+
+  const FAN={
+    sync:{
+      rows:[
+        ['父',[[0,7,'w','等']]],
+        ['子 A',[[0,2,'r','1.2s']]],
+        ['子 B',[[3,4,'r','0.8s']]],
+        ['子 C',[[5,7,'r','1.0s']]]
+      ],
+      note:'父阻塞等三个子，总耗时 = 1.2 + 0.8 + 1.0 = 3.0s；每个子仍然是一次独立的 tool_call。'
+    },
+    async:{
+      rows:[
+        ['父',[[0,2,'w','并发']]],
+        ['子 A',[[0,2,'r','1.2s']]],
+        ['子 B',[[0,2,'r','0.8s']]],
+        ['子 C',[[0,2,'r','1.0s']]]
+      ],
+      note:'父一次发三个调用，宿主并发跑，总耗时 = 最慢的 1.2s。代价：回来顺序不确定，父要自己对齐结果。'
+    }
+  };
+  function lane(lb,blocks){
+    let h='<div class="lane"><span class="lb">'+esc(lb)+'</span><span class="blkq">';
+    for(let k=0;k<8;k++){
+      const b=blocks.find(x=>k>=x[0]&&k<=x[1]);
+      h+='<span class="blk2 '+(b?b[2]:'')+'">'+(b&&k===b[0]?esc(b[3]):'')+'</span>';
+    }
+    return h+'</span></div>';
+  }
+  window.setFanout=function(mode){
+    const f=FAN[mode];
+    $('lanes').innerHTML=f.rows.map(r=>lane(r[0],r[1])).join('');
+    $('fanNote').textContent=f.note;
+    $('btnSync').classList.toggle('primary',mode==='sync');
+    $('btnAsync').classList.toggle('primary',mode==='async');
+  };
+
+  const H={
+    bad:{
+      msg:'"帮我看看这个 bug"',
+      sees:'子只看到这 7 个字：没有仓库路径、没有现象、没有验收标准。',
+      back:'子回：「哪个 bug？能贴一下报错吗？」',
+      cls:'no',
+      note:'父以为子知道自己刚才在说什么；其实子连项目在哪都不知道。'
+    },
+    good:{
+      msg:'"settings.js:88 的保存按钮连点会发两次请求。加一个 pending 锁；验收：连点 5 次只发 1 次请求。"',
+      sees:'文件 + 行号 + 现象 + 约束 + 验收，全在这一段里。',
+      back:'子回：「已加 pending 锁，连点 5 次只发 1 次；单测通过。」',
+      cls:'ok',
+      note:'父不需要贴历史，子也不需要猜。handoff 写得好，子才可能一次做对。'
+    }
+  };
+  window.setHandoff=function(kind){
+    const h=H[kind];
+    $('hd').textContent='spawn_agent(message = '+h.msg+')';
+    $('hdSees').textContent='子看到：'+h.sees;
+    $('hdBack').textContent=h.back;
+    $('hdBack').className='verdict '+h.cls;
+    $('hdNote').textContent=h.note;
+    $('btnBad').classList.toggle('primary',kind==='bad');
+    $('btnGood').classList.toggle('primary',kind==='good');
+  };
+
+  $('ret').textContent='role: "tool"\ncontent: "已加 pending 锁，连点 5 次只发 1 次；单测通过。"';
+  draw(); setFanout('sync'); setHandoff('bad');
+})();
+</script>
 <script src="../assets/book-data.js?v=20261207182219"></script>
 <script src="../assets/book-shell.js?v=20261207182219"></script>
 </body>

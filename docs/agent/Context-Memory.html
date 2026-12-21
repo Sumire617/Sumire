@@ -11,6 +11,51 @@
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
 <script src="../assets/theme.js?v=20261207182219"></script>
 <link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+<style>
+  .cm-lab { border:1px solid var(--border); border-radius:9px; background:var(--panel2); padding:14px 16px; }
+  .cm-bar { position:relative; height:20px; border:1px solid var(--border); border-radius:10px; background:var(--panel); overflow:hidden; }
+  .cm-bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--tool),#58a6ff); transition:width .4s; }
+  .cm-bar.over i { background:linear-gradient(90deg,#d29922,var(--err)); }
+  .cm-bar b { position:absolute; top:-3px; bottom:-3px; left:80%; width:2px; background:var(--err); opacity:.8; }
+  .cm-nums { display:flex; flex-wrap:wrap; gap:6px 16px; margin:7px 0 10px; font-size:13.5px; color:var(--dim); }
+  .cm-nums b { color:var(--fg); font-weight:normal; font-variant-numeric:tabular-nums; }
+  .cm-state { margin-left:auto; }
+  .cm-state.ok { color:var(--tool); }
+  .cm-state.bad { color:var(--err); }
+  .cm-msgs { max-height:300px; overflow:auto; border:1px solid var(--border); border-radius:7px; background:var(--panel); padding:6px 8px; }
+  .cm-msg { display:flex; gap:9px; align-items:flex-start; padding:4px 5px; border-left:2px solid var(--border); font-size:13.5px; }
+  .cm-msg + .cm-msg { margin-top:2px; }
+  .cm-msg .r { flex:0 0 46px; color:var(--faint); font-size:12px; letter-spacing:.04em; }
+  .cm-msg .t { flex:1; min-width:0; color:var(--fg); overflow-wrap:anywhere; }
+  .cm-msg .k { flex:0 0 54px; text-align:right; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .cm-msg.sys { border-left-color:var(--dim); }
+  .cm-msg.user { border-left-color:var(--user); }
+  .cm-msg.assistant { border-left-color:var(--accent); }
+  .cm-msg.tool { border-left-color:var(--tool); }
+  .cm-msg.sum { border-left-color:var(--warn, #d29922); background:color-mix(in srgb, var(--warn, #d29922) 7%, transparent); }
+  .cm-msg .cm-cut { margin-left:6px; border:1px dashed var(--accent); background:none; color:var(--accent); border-radius:5px; padding:0 5px; font:inherit; font-size:12px; cursor:pointer; }
+  .cm-msg .cm-cut:hover { background:color-mix(in srgb,var(--accent) 12%, transparent); }
+  .cm-ctl { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .cm-btn { border:1px solid var(--border); border-radius:6px; background:color-mix(in srgb,var(--fg) 7%,var(--panel)); color:var(--fg); padding:6px 11px; font:inherit; font-size:14px; cursor:pointer; }
+  .cm-btn:hover { border-color:var(--dim); }
+  .cm-btn.primary { border-color:var(--accent); color:var(--accent); }
+  .cm-btn:disabled { opacity:.38; cursor:default; }
+  .cm-narr { margin-top:10px; border-left:3px solid var(--accent); background:var(--panel); border-radius:0 7px 7px 0; padding:8px 11px; font-size:14px; color:var(--dim); line-height:1.7; }
+  .cm-narr.bad { border-left-color:var(--err); }
+  .cm-narr.ok { border-left-color:var(--tool); }
+  .cm-sum { margin-top:10px; border:1px solid var(--border); border-radius:7px; background:var(--panel); padding:9px 11px; font-size:13.5px; }
+  .cm-sum .hd { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px; }
+  .cm-sum .hd span { color:var(--dim); }
+  .cm-sum .cm-btn { padding:2px 8px; font-size:12.5px; }
+  .cm-sum dl { display:grid; grid-template-columns:88px 1fr; gap:2px 10px; margin:0; }
+  .cm-sum dt { color:var(--faint); }
+  .cm-sum dd { margin:0; color:var(--fg); overflow-wrap:anywhere; }
+  .cm-sum.bad { border-color:var(--err); }
+  .cm-sum.bad p { margin:0; color:var(--err); }
+  .cm-gauge { display:flex; flex-wrap:wrap; gap:8px 20px; margin-top:10px; font-size:12.5px; color:var(--dim); }
+  .cm-gauge b { display:block; color:var(--fg); font-size:17px; font-weight:normal; font-variant-numeric:tabular-nums; }
+  @media (max-width:640px){ .cm-msg .k { flex-basis:44px; } .cm-msg .r { flex-basis:38px; } }
+</style>
 </head>
 <body>
 <main>
@@ -28,6 +73,45 @@
   <span class="node">上下文持续变长</span>
 </div>
 <p><b>缓存只降低重复前缀的价格，不增加窗口容量。</b>内容超过窗口，请求直接失败或被迫截断；缓存命中与否是第二层问题。</p>
+
+<div class="panel">
+  <h2>压缩现场 <span class="tag">12,000 token 窗口 · 80% 触发水位</span></h2>
+  <div class="cm-lab">
+    <div class="cm-bar" id="cmBar"><i id="cmFill"></i><b></b></div>
+    <div class="cm-nums">
+      <span>已用 <b id="cmUsed">8,900</b> / 12,000 token</span>
+      <span>水位 <b>9,600</b></span>
+      <span class="cm-state ok" id="cmState">74% · 还没到水位</span>
+    </div>
+
+    <div class="cm-msgs" id="cmMsgs"></div>
+
+    <div class="cm-ctl">
+      <button class="cm-btn primary" id="cmRun">▶ 再跑一轮（回灌 4,200）</button>
+      <button class="cm-btn" id="cmReset">↺ 重置</button>
+    </div>
+
+    <div class="cm-narr" id="cmNarr">先点「再跑一轮」，看它越过窗口之后怎么处理。</div>
+
+    <div class="cm-sum" id="cmSum" style="display:none">
+      <div class="hd">
+        <span>压缩摘要</span>
+        <button class="cm-btn" id="cmGood">好摘要</button>
+        <button class="cm-btn" id="cmBad">坏摘要</button>
+      </div>
+      <div id="cmSumBody"></div>
+    </div>
+
+    <div class="cm-gauge">
+      <span>压缩前<b id="cmBefore">8,900</b></span>
+      <span>压缩后<b id="cmAfter">—</b></span>
+      <span>保留消息<b id="cmKeep">—</b></span>
+      <span>缓存重建<b id="cmCache">0</b></span>
+    </div>
+    <div style="margin-top:8px;font-size:12.5px;color:var(--faint)">窗口、水位与 token 数是示意，规则与真实压缩器一致。</div>
+  </div>
+</div>
+
 <div class="subh">02 · 五种处理方式</div>
 <table>
   <tr><th>方式</th><th>做什么</th><th>代价</th><th>适合</th></tr>
@@ -118,6 +202,138 @@ if (tokens(messages) &gt; window * 0.8) {
 
 </main>
 <div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t02" title="片段">片段</a> · <a href="Glossary.html#t08" title="词元">词元</a> · <a href="Glossary.html#t11" title="前缀匹配">前缀匹配</a> · <a href="Glossary.html#t13" title="缓存写入 / 命中">缓存写入 / 命中</a> · <a href="Glossary.html#t15" title="压缩">压缩</a> · <a href="Glossary.html#t16" title="命中率">命中率</a> · <a href="Glossary.html#t20" title="工具调用">工具调用</a> · <a href="Glossary.html#t21" title="工具结果">工具结果</a> · <a href="Glossary.html#t32" title="待办清单">待办清单</a> · <a href="Glossary.html#t33" title="回灌">回灌</a> · <a href="Glossary.html#t35" title="压缩">压缩</a> · <a href="Glossary.html#t36" title="检查点">检查点</a> · <a href="Glossary.html#t37" title="检索增强">检索增强</a> · <a href="Glossary.html#t38" title="MCP">MCP</a> · <a href="Glossary.html#t40" title="trace / span">trace / span</a></div>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var WIN = 12000, MARK = 9600;
+
+  var BASE = [
+    { r:'system',    t:'你是 MySQL 教材的写作助手。', k:600 },
+    { r:'tools',     t:'tools: read_file / grep_files / write_file', k:1200 },
+    { r:'user',      t:'帮我把 t_rows 的页结构讲清楚', k:120 },
+    { r:'assistant', t:'我先看页头，再拆一条记录。', k:300 },
+    { r:'tool',      t:'ibd-dump 输出：页 5 的 38 字节头…', k:1500 },
+    { r:'assistant', t:'页头之后是 56 字节的 PAGE header。', k:380 },
+    { r:'user',      t:'再看看 t_deep 的叶页', k:90 },
+    { r:'assistant', t:'叶页之间有双向链表。', k:450 },
+    { r:'tool',      t:'ibd-tree 输出：1876 个叶页…', k:2600 },
+    { r:'assistant', t:'所以范围扫描只走叶页链。', k:560 },
+    { r:'user',      t:'把结论写成一页', k:100 },
+    { r:'assistant', t:'好，我按「页 → 记录 → 查找」来写。', k:1000 }
+  ];
+  var NEW = [
+    { r:'user',      t:'再补一个真实页的字节例子', k:80 },
+    { r:'tool',      t:'ibd-dump 输出：t_small 第 4 页全量…', k:4000 },
+    { r:'assistant', t:'收到，先对一下字段偏移。', k:120 }
+  ];
+
+  var stage = 0, cache = 0, sumMode = 'good';
+
+  function sum(a){ return a.reduce(function(x,m){ return x + m.k; }, 0); }
+  function all(){ return BASE.concat(stage > 0 ? NEW : []); }
+
+  function row(m, i, cut){
+    var btn = cut ? ' <button class="cm-cut" data-i="' + i + '">✂ 切这里</button>' : '';
+    return '<div class="cm-msg ' + m.r + '"><span class="r">' + m.r + '</span>' +
+      '<span class="t">' + m.t + btn + '</span><span class="k">' + m.k.toLocaleString('en-US') + '</span></div>';
+  }
+
+  function renderMsgs(){
+    var ms = all();
+    var html = '';
+    if(stage === 2){
+      html += row(ms[0], 0, false) + row(ms[1], 1, false);
+      html += '<div class="cm-msg sum"><span class="r">摘要</span>' +
+        '<span class="t">旧段 5,440 → 一条结构化摘要（目标 / 约束 / 决策 / 文件 / 错误 / 未完成）</span>' +
+        '<span class="k">480</span></div>';
+      for(var i = 9; i < ms.length; i++) html += row(ms[i], i, false);
+    } else {
+      var cuts = stage === 1 ? [3, 5, 8] : [];
+      for(var j = 0; j < ms.length; j++) html += row(ms[j], j, cuts.indexOf(j) >= 0);
+    }
+    $('cmMsgs').innerHTML = html;
+  }
+
+  function render(){
+    var used = stage === 2 ? 8140 : sum(all());
+    $('cmFill').style.width = Math.min(100, used / WIN * 100) + '%';
+    $('cmBar').classList.toggle('over', used > WIN);
+    $('cmUsed').textContent = used.toLocaleString('en-US');
+    $('cmBefore').textContent = stage === 2 ? '13,100' : used.toLocaleString('en-US');
+    $('cmAfter').textContent = stage === 2 ? '8,140' : '—';
+    $('cmKeep').textContent = stage === 2 ? '9 条' : '—';
+    $('cmCache').textContent = cache;
+    var st = $('cmState');
+    if(stage === 2){
+      st.className = 'cm-state ok'; st.textContent = '68% · 压缩完成，可以继续';
+    } else if(used > WIN){
+      st.className = 'cm-state bad'; st.textContent = '109% · 超过窗口，必须压缩';
+    } else {
+      st.className = 'cm-state ok'; st.textContent = '74% · 还没到水位';
+    }
+    $('cmRun').disabled = stage > 0;
+    $('cmSum').style.display = stage === 2 ? 'block' : 'none';
+    if(stage === 2) renderSum();
+    renderMsgs();
+  }
+
+  function narr(text, cls){
+    var n = $('cmNarr');
+    n.className = 'cm-narr' + (cls ? ' ' + cls : '');
+    n.innerHTML = text;
+  }
+
+  function renderSum(){
+    var body = $('cmSumBody'), box = $('cmSum');
+    box.classList.toggle('bad', sumMode === 'bad');
+    if(sumMode === 'bad'){
+      body.innerHTML = '<p>用户想要一个 MySQL 项目，已经做了很多工作，继续。</p>' +
+        '<p style="color:var(--dim);font-size:12.5px;margin-top:6px">没有路径、没有约束、没有未完成项 —— 压缩后只能重新猜。</p>';
+      return;
+    }
+    body.innerHTML = '<dl>' +
+      '<dt>目标</dt><dd>用真实 .ibd 讲清 InnoDB 页结构、B+ 树与二级索引</dd>' +
+      '<dt>约束</dt><dd>页面 12k 窗口；数字必须来自 t_small / t_rows / t_deep；不改数据文件结构</dd>' +
+      '<dt>已定决策</dt><dd>每章 5 节左右；先页条、再记录拆解、最后 next_record 链</dd>' +
+      '<dt>改过文件</dt><dd>docs/mysql/InnoDB-Storage.html、BPlus-Tree.html</dd>' +
+      '<dt>错误与修复</dt><dd>ibd-tree.py 的 level1 是对象不是数组；已建 page_no 映射</dd>' +
+      '<dt>未完成</dt><dd>第 03 章二级索引与回表</dd>' +
+    '</dl>';
+  }
+
+  $('cmRun').onclick = function(){
+    stage = 1;
+    narr('回灌一个 4,200 token 的工具结果，总量 <b>13,100</b>，超过 12,000 窗口。必须压缩，否则请求直接失败。先选切点：<b>不能拆开 tool_call 和 tool_result，也不能切在 turn 中间。</b>');
+    render();
+  };
+
+  $('cmMsgs').onclick = function(e){
+    var b = e.target.closest('.cm-cut');
+    if(!b || stage !== 1) return;
+    var i = +b.getAttribute('data-i');
+    if(i === 3){
+      narr('这里切开了 a1 的 tool_call 和紧随其后的 tool_result —— 模型会看到一次没有结果的调用。换个位置。', 'bad');
+    } else if(i === 5){
+      narr('边界合法（完整 turn），但只压掉 <b>2,300</b> token，压完还有 <b>11,280</b>，仍在水位之上。再往后切一段。', 'bad');
+    } else if(i === 8){
+      stage = 2; cache = 1;
+      narr('切在完整 tool 对之后：旧段 5,440 → 摘要 480，保留 system / tools / 最近 3 轮 / 当前结果。压缩后 <b>8,140（68%）</b>。前缀缓存会重建一次，这是必要成本。', 'ok');
+      render();
+    }
+  };
+
+  $('cmReset').onclick = function(){
+    stage = 0; cache = 0; sumMode = 'good';
+    narr('先点「再跑一轮」，看它越过窗口之后怎么处理。');
+    render();
+  };
+
+  $('cmGood').onclick = function(){ sumMode = 'good'; renderSum(); };
+  $('cmBad').onclick = function(){ sumMode = 'bad'; renderSum(); };
+
+  render();
+})();
+</script>
 <script src="../assets/book-data.js?v=20261207182219"></script>
 <script src="../assets/book-shell.js?v=20261207182219"></script>
 </div>

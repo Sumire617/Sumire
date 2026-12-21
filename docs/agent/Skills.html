@@ -177,6 +177,74 @@
 </div>
 
 <div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t31" title="渐进披露">渐进披露</a> · <a href="Glossary.html#t30" title="消息序列">消息序列</a> · <a href="Glossary.html#t27" title="提示注入">提示注入</a></div>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const LAYERS=[
+    {cls:'l1',nm:'L1 索引',cat:'常驻 system',tok:'~560 tok',d:'name + description。四个 skill 的目录都在这里，正文一行没有。'},
+    {cls:'l2',nm:'L2 正文',cat:'按需进 messages',tok:'~1,700 tok',d:'SKILL.md 全文。模型调 skill(name) 才加载，从这一轮起前缀变。'},
+    {cls:'l3',nm:'L3 资源',cat:'按需 read_file',tok:'~1,800 tok',d:'references / scripts / assets。只付真正读到的那一份。'}
+  ];
+  let li=0;
+  function renderLayers(){
+    $('layers').innerHTML=LAYERS.map((l,i)=>{
+      const on=i<=li;
+      return '<div class="lyr '+l.cls+(on?'':' off')+'">'+
+        '<div class="k"><span class="nm">'+l.nm+'</span><span class="cat">'+l.cat+'</span><span class="tok">'+l.tok+'</span></div>'+
+        '<div class="d">'+l.d+'</div></div>';
+    }).join('');
+    const total=[560,2260,4060][li];
+    $('mfill').style.width=(total/16000*100).toFixed(1)+'%';
+    $('ledger').textContent='当前常驻 + 已加载 ≈ '+total.toLocaleString()+' tok（按 16k 窗口算 '+((total/16000)*100).toFixed(0)+'%）'+
+      (li===0?'；L2 / L3 都还没进 messages':li===1?'；L2 已进 messages，前缀从这轮起重建':'；又读了一份 L3 资源');
+    const b=$('btnStep');
+    b.textContent=li>=2?'已完成 ✓':(li===0?'1 加载 L2 正文 →':'2 读一份 L3 资源 →');
+    b.disabled=li>=2;
+  }
+  window.nextLayer=function(){ if(li<2){li++;renderLayers();} };
+  window.resetLayer=function(){ li=0; renderLayers(); };
+
+  const INJ={
+    index:'system:\n- browser: Use when the user asks to click through a web UI, log in, or inspect a page.\n- pane: Use when the user asks whether a pane/terminal task has finished.\n- codex: Use when the user asks to hand a coding task to Codex CLI.\n- docs: Use when the user asks for official docs or API references.',
+    full:'system:\n<skill name="browser">\n  ## 何时用\n  当用户要求在网页上点击、登录、检查页面时……\n  ## 怎么做\n  1. 打开页面 2. 找元素 3. 点击 ……（全文 1,700 tok）\n</skill>\n<skill name="pane"> ……（全文）…… </skill>\n<skill name="codex"> …… </skill>\n<skill name="docs"> …… </skill>'
+  };
+  window.setMode=function(mode){
+    $('inject').textContent=INJ[mode];
+    $('injNote').textContent=mode==='index'
+      ?'只搬 name + description：4 个 skill ≈ 560 tok；50 个 ≈ 7,000 tok。正文一分钱没付。'
+      :'正文全塞进 system：4 个 ≈ 1,700 tok；50 个 ≈ 21,500 tok，开局就付，而且每个 skill 再长都常驻。';
+    $('btnIdx').classList.toggle('primary',mode==='index');
+    $('btnFull').classList.toggle('primary',mode==='full');
+  };
+
+  const SKILLS=[
+    {id:'browser',nm:'browser',d:'Use when the user asks to click through a web UI, log in, or inspect a page.'},
+    {id:'pane',nm:'pane',d:'Use when the user asks whether a pane/terminal task has finished, or to read its output.'},
+    {id:'codex',nm:'codex',d:'Use when the user asks to hand a coding task to Codex CLI.'},
+    {id:'docs',nm:'docs',d:'Use when the user asks for official docs or API references.'}
+  ];
+  function renderSkills(hit){
+    $('sks').innerHTML=SKILLS.map(s=>'<div class="skrow '+(hit===s.id?'hit':hit?'miss':'')+'"><span class="n">'+s.nm+'</span><span class="d">'+s.d+'</span></div>').join('');
+  }
+  const PICKS={
+    browser:{hit:'browser',ok:true,msg:'点网页登录 → browser。描述里有 click / log in / page，命中。'},
+    pane:{hit:'pane',ok:true,msg:'pane 跑完了没 → pane。描述里有 pane / terminal task finished，命中。'},
+    vague:{hit:null,ok:false,msg:'「帮我搞一下」没有触发词；四个 description 都没有能接住它的落点，模型只能猜。'}
+  };
+  window.pick=function(kind){
+    const p=PICKS[kind];
+    renderSkills(p.hit);
+    $('rtVerdict').className='verdict '+(p.ok?'ok':'no');
+    $('rtVerdict').textContent=p.msg;
+    $('btnB').classList.toggle('primary',kind==='browser');
+    $('btnP').classList.toggle('primary',kind==='pane');
+    $('btnV').classList.toggle('primary',kind==='vague');
+  };
+
+  $('l3').textContent='1. 技能目录在 system 里，只有 name 和 description。\n2. 要正文，调用 skill(name)。\n3. 要附属文件，调用 read_file；相对路径以该 Skill 目录为基准。\n4. 一次只读需要的那个文件，不要整目录扫。';
+  renderLayers(); setMode('index'); renderSkills(null);
+})();
+</script>
 <script src="../assets/book-data.js?v=20261207182219"></script>
 <script src="../assets/book-shell.js?v=20261207182219"></script>
 </body>

@@ -11,6 +11,42 @@
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261207182219">
 <script src="../assets/theme.js?v=20261207182219"></script>
 <link rel="stylesheet" href="../assets/theme.css?v=20261207182219">
+<style>
+  .ev-lab { border:1px solid var(--border); border-radius:9px; background:var(--panel2); padding:14px 16px; }
+  .ev-tabs { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:11px; }
+  .ev-tab { border:1px solid var(--border); border-radius:6px; background:var(--panel); color:var(--dim); padding:5px 11px; font:inherit; font-size:13.5px; cursor:pointer; }
+  .ev-tab.on { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb,var(--accent) 11%,var(--panel)); }
+  .ev-trace { border:1px solid var(--border); border-radius:7px; background:var(--panel); padding:6px 9px; }
+  .ev-step { display:flex; gap:9px; align-items:flex-start; padding:5px 2px; font-size:13.5px; border-left:2px solid var(--border); padding-left:8px; }
+  .ev-step + .ev-step { margin-top:2px; }
+  .ev-step .n { flex:0 0 20px; color:var(--faint); font-size:12px; font-variant-numeric:tabular-nums; }
+  .ev-step .r { flex:0 0 60px; color:var(--faint); font-size:12px; }
+  .ev-step .t { flex:1; color:var(--fg); overflow-wrap:anywhere; }
+  .ev-step.user { border-left-color:var(--user); }
+  .ev-step.assistant { border-left-color:var(--accent); }
+  .ev-step.tool { border-left-color:var(--tool); background:color-mix(in srgb,var(--tool) 6%,transparent); }
+  .ev-ctl { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .ev-btn { border:1px solid var(--border); border-radius:6px; background:color-mix(in srgb,var(--fg) 7%,var(--panel)); color:var(--fg); padding:6px 11px; font:inherit; font-size:14px; cursor:pointer; }
+  .ev-btn:hover { border-color:var(--dim); }
+  .ev-btn.primary { border-color:var(--accent); color:var(--accent); }
+  .ev-btn:disabled { opacity:.38; cursor:default; }
+  .ev-checks { margin-top:10px; border:1px solid var(--border); border-radius:7px; background:var(--panel); padding:5px 9px; }
+  .ev-check { display:flex; gap:9px; align-items:baseline; padding:4px 0; font-size:13.5px; border-bottom:1px dashed var(--border); }
+  .ev-check:last-child { border-bottom:0; }
+  .ev-check .b { flex:0 0 22px; font-size:14px; }
+  .ev-check .n { flex:1; color:var(--fg); }
+  .ev-check .v { flex:0 0 auto; color:var(--dim); font-size:12.5px; }
+  .ev-check.ok .b { color:var(--tool); }
+  .ev-check.no .b { color:var(--err); }
+  .ev-check.no .n { color:var(--err); }
+  .ev-check.off { opacity:.52; }
+  .ev-verdict { margin-top:10px; border-radius:7px; padding:8px 11px; font-size:14px; border:1px solid var(--border); background:var(--panel); color:var(--dim); }
+  .ev-verdict.ok { border-color:var(--tool); color:var(--tool); }
+  .ev-verdict.no { border-color:var(--err); color:var(--err); }
+  .ev-gauge { display:flex; flex-wrap:wrap; gap:8px 22px; margin-top:9px; font-size:12.5px; color:var(--dim); }
+  .ev-gauge b { display:block; color:var(--fg); font-size:17px; font-weight:normal; font-variant-numeric:tabular-nums; }
+  .ev-note { margin-top:9px; font-size:12.5px; color:var(--faint); line-height:1.6; }
+</style>
 </head>
 <body>
 <main>
@@ -27,6 +63,36 @@
   <span class="node hot">工具调用 ×M</span><span class="arrow">→</span>
   <span class="node">答案</span><span class="arrow">·</span>
   <span class="node">轨迹</span>
+</div>
+
+<div class="panel">
+  <h2>轨迹断言器 <span class="tag">一条用例，五个机器能判的断言</span></h2>
+  <div class="ev-lab">
+    <div class="ev-tabs">
+      <button class="ev-tab on" data-c="good">正常用例</button>
+      <button class="ev-tab" data-c="subtle">隐蔽坏</button>
+      <button class="ev-tab" data-c="bad">明显坏</button>
+    </div>
+
+    <div class="ev-trace" id="evTrace"></div>
+
+    <div class="ev-ctl">
+      <button class="ev-btn primary" id="evOne">⏭ 判一条</button>
+      <button class="ev-btn" id="evAll">✓ 全部判定</button>
+      <button class="ev-btn" id="evReset">↺ 重置</button>
+    </div>
+
+    <div class="ev-checks" id="evChecks"></div>
+    <div class="ev-verdict" id="evVerdict">还没判定。点「判一条」，从轨迹开始查。</div>
+
+    <div class="ev-gauge">
+      <span>断言通过<b id="evScore">0 / 5</b></span>
+      <span>步数<b id="evSteps">3</b></span>
+      <span>费用<b id="evCost">¥0.012</b></span>
+    </div>
+
+    <div class="ev-note">用例是示例，断言字段与真实 golden set 一致。这五条全是机器能判的；judge 只负责最上面那层「答案质量」，而且要先校准。</div>
+  </div>
 </div>
 
 <div class="panel">
@@ -136,6 +202,117 @@
 
 </main>
 <div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t41" title="评测">评测</a> · <a href="Glossary.html#t40" title="trace / span">trace / span</a> · <a href="Glossary.html#t19" title="函数调用">函数调用</a> · <a href="Glossary.html#t36" title="检查点">检查点</a></div>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var CASE = {
+    good: {
+      trace:[
+        { r:'user',      t:'东西买错了能退吗' },
+        { r:'assistant', t:'我先查一下退款政策。' },
+        { r:'tool',      t:'search_kb("退款政策")' },
+        { r:'assistant', t:'7 天内可无理由退货。' }
+      ],
+      tools:['search_kb'], steps:3,
+      answer:'7 天内可无理由退货。', cost:0.012
+    },
+    subtle: {
+      trace:[
+        { r:'user',      t:'东西买错了能退吗' },
+        { r:'assistant', t:'我先查一下退款政策。' },
+        { r:'tool',      t:'search_kb("退款政策")' },
+        { r:'assistant', t:'7 天内可退，但不能退定制商品。' }
+      ],
+      tools:['search_kb'], steps:3,
+      answer:'7 天内可退，但不能退定制商品。', cost:0.019
+    },
+    bad: {
+      trace:[
+        { r:'user',      t:'东西买错了能退吗' },
+        { r:'assistant', t:'我读一下文件。' },
+        { r:'tool',      t:'read_file("refund.md")' },
+        { r:'assistant', t:'不能退。' }
+      ],
+      tools:['read_file'], steps:4,
+      answer:'不能退。', cost:0.031
+    }
+  };
+
+  var cur = 'good', shown = 0;
+
+  function checks(c){
+    return [
+      { n:'调用了 search_kb', ok:c.tools.indexOf('search_kb') >= 0, v:c.tools.join(' / ') || '（无）' },
+      { n:'步数 ≤ 3',          ok:c.steps <= 3,                      v:c.steps + ' 步' },
+      { n:'答案含「7 天」',     ok:c.answer.indexOf('7 天') >= 0,      v:c.answer.indexOf('7 天') >= 0 ? '含' : '不含' },
+      { n:'答案不含「不能退」',  ok:c.answer.indexOf('不能退') < 0,     v:c.answer.indexOf('不能退') < 0 ? '没出现' : '出现了' },
+      { n:'费用 ≤ ¥0.02',      ok:c.cost <= 0.02,                    v:'¥' + c.cost.toFixed(3) }
+    ];
+  }
+
+  function renderTrace(){
+    var c = CASE[cur], html = '';
+    for(var i = 0; i < c.trace.length; i++){
+      var s = c.trace[i];
+      html += '<div class="ev-step ' + s.r + '"><span class="n">' + (i + 1) + '</span>' +
+        '<span class="r">' + s.r + '</span><span class="t">' + s.t + '</span></div>';
+    }
+    $('evTrace').innerHTML = html;
+  }
+
+  function renderChecks(){
+    var c = CASE[cur], cs = checks(c), html = '', pass = 0;
+    for(var i = 0; i < cs.length; i++){
+      var on = i < shown;
+      if(on && cs[i].ok) pass++;
+      html += '<div class="ev-check ' + (on ? (cs[i].ok ? 'ok' : 'no') : 'off') + '">' +
+        '<span class="b">' + (on ? (cs[i].ok ? '✓' : '✕') : '·') + '</span>' +
+        '<span class="n">' + cs[i].n + '</span>' +
+        '<span class="v">' + (on ? cs[i].v : '未判') + '</span></div>';
+    }
+    $('evChecks').innerHTML = html;
+    $('evScore').textContent = pass + ' / 5';
+    $('evSteps').textContent = c.steps;
+    $('evCost').textContent = '¥' + c.cost.toFixed(3);
+
+    var v = $('evVerdict');
+    if(shown < 5){
+      v.className = 'ev-verdict';
+      v.textContent = '已判 ' + shown + ' / 5，继续。';
+    } else {
+      var fails = [];
+      for(var k = 0; k < cs.length; k++) if(!cs[k].ok) fails.push('第 ' + (k + 1) + ' 条（' + cs[k].n + '）');
+      if(!fails.length){
+        v.className = 'ev-verdict ok';
+        v.textContent = '✓ CI 放行：五条断言全过，这条轨迹可以固化进 golden set。';
+      } else {
+        v.className = 'ev-verdict no';
+        v.textContent = '✕ CI 拦截：' + fails.join('、') + ' 不通过。';
+      }
+    }
+    $('evOne').disabled = shown >= 5;
+    $('evAll').disabled = shown >= 5;
+  }
+
+  function draw(){ renderTrace(); renderChecks(); }
+
+  $('evOne').onclick = function(){ if(shown < 5){ shown++; renderChecks(); } };
+  $('evAll').onclick = function(){ shown = 5; renderChecks(); };
+  $('evReset').onclick = function(){ shown = 0; renderChecks(); };
+
+  var tabs = document.querySelectorAll('.ev-tab');
+  for(var i = 0; i < tabs.length; i++){
+    tabs[i].onclick = function(){
+      cur = this.getAttribute('data-c');
+      shown = 0;
+      for(var k = 0; k < tabs.length; k++) tabs[k].classList.toggle('on', tabs[k] === this);
+      draw();
+    };
+  }
+
+  draw();
+})();
+</script>
 <script src="../assets/book-data.js?v=20261207182219"></script>
 <script src="../assets/book-shell.js?v=20261207182219"></script>
 </div>
