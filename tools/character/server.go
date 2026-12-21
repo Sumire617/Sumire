@@ -14,7 +14,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -52,9 +54,57 @@ func routes() http.Handler {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(appHTML)
 	})
+	mux.HandleFunc("/assets/", serveAsset)
 	mux.HandleFunc("/api/models", proxy)
 	mux.HandleFunc("/api/chat", proxy)
 	return mux
+}
+
+// 共享主题资产（docs/assets）由页面按 /assets/<name> 引用。go:embed 不能引用
+// 上级目录，所以运行时从可执行文件所在的 tools/character 向上两级找 docs/assets，
+// 保持 docs/assets 为唯一真源。
+var assetFiles = map[string]struct{ file, ctype string }{
+	"/assets/tokens.css":  {"tokens.css", "text/css; charset=utf-8"},
+	"/assets/theme.css":   {"theme.css", "text/css; charset=utf-8"},
+	"/assets/theme.js":    {"theme.js", "text/javascript; charset=utf-8"},
+	"/assets/favicon.svg": {"favicon.svg", "image/svg+xml"},
+}
+
+func assetDir() string {
+	candidates := []string{filepath.Join("..", "..", "docs", "assets")}
+	if exe, err := os.Executable(); err == nil {
+		candidates = append(
+			[]string{filepath.Join(filepath.Dir(exe), "..", "..", "docs", "assets")},
+			candidates...,
+		)
+	}
+	for _, d := range candidates {
+		if st, err := os.Stat(filepath.Join(d, "tokens.css")); err == nil && !st.IsDir() {
+			return d
+		}
+	}
+	return ""
+}
+
+func serveAsset(w http.ResponseWriter, r *http.Request) {
+	a, ok := assetFiles[r.URL.Path]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	dir := assetDir()
+	if dir == "" {
+		http.Error(w, "找不到 docs/assets（请在仓库内运行 character.exe）", http.StatusNotFound)
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(dir, a.file))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", a.ctype)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(data)
 }
 
 // proxy 把请求转发到 X-Upstream 指定的上游（缺省 defaultUpstream）。
