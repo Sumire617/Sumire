@@ -201,6 +201,30 @@ window.BOOK.mysql.stateKey = 'mysql-book-reading-state';
 window.BOOK.mysql.desc = '一次只讲一个知识点，每章都从真实 .ibd 字节出发 —— 表、段、区、页、行拆开看，不是背概念。';
 window.BOOK.mysql.extra = [];
 
+// 小片段 —— 每次只写一小段代码，亲手跑通一个机制。
+window.BOOK.snippets = {
+  key:'snippets', label:'SNIPPETS', nav:'小片段', title:'手写练习',
+  home:'snippets/index.html',
+  readKey:'snippets-read', stateKey:'snippets-reading-state',
+  desc:'每次只写一小段代码，亲手跑通一个机制 —— 几十行、无框架、能立刻看到对错。',
+  chapters:[
+    { no:'01', title:'手写 ReAct 循环', file:'snippets/React-Loop.html',
+      hub:{
+        lead:'不用框架，几十行 Python 写一个 <b>Thought → Action → Observation</b> 循环：模型说调什么工具，你就执行，把结果喂回去，直到它给出答案。',
+        kv:'while 循环 + 工具表 + 观察回填',
+        sections:[
+          '先写一个假的模型',
+          '从回复里解析 Action',
+          '执行工具、回填 Observation',
+          '什么时候停',
+          '换成真模型'
+        ]
+      } }
+  ],
+  extra:[]
+};
+window.BOOK.domains.push(window.BOOK.snippets);
+
 // 领域目录页自动进站点导航，再补上尾部的固定栏目。
 window.BOOK.domains.forEach(function (d) {
   if (d.home && d.nav) window.BOOK.siteNav.push({ label: d.nav, file: d.home });

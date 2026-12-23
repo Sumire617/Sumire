@@ -23,6 +23,7 @@
   function nowPath() { return decodeURIComponent(location.pathname).replace(/\\/g, '/').toLowerCase(); }
   function isFile(path, file) { return path.endsWith('/' + String(file).toLowerCase()); }
   function no2(no) { var s = String(no); return s.length > 1 ? s : s.padStart(2, '0'); }
+  function cn(n) { return ['零','一','两','三','四','五','六','七','八','九'][n] || String(n); }
 
   // 当前落在哪个领域、哪个章节
   function locate() {
@@ -66,6 +67,27 @@
   }
 
   /* ---------- 根扉页：多领域目录 ---------- */
+  // 接着读：优先上次读到的章节，其次第一篇没读的；都没有就返回 null
+  function nextRead() {
+    var last = null;
+    try { last = JSON.parse(localStorage.getItem('book-last') || 'null'); } catch (e) {}
+    if (last && last.file) {
+      for (var k = 0; k < DOMAINS.length; k++) {
+        var d = DOMAINS[k];
+        for (var i = 0; i < d.chapters.length; i++) {
+          if (d.chapters[i].file === last.file) return { d: d, c: d.chapters[i], last: true };
+        }
+      }
+    }
+    for (var k2 = 0; k2 < DOMAINS.length; k2++) {
+      var d2 = DOMAINS[k2];
+      for (var i2 = 0; i2 < d2.chapters.length; i2++) {
+        if (!done(d2, i2)) return { d: d2, c: d2.chapters[i2], last: false };
+      }
+    }
+    return null;
+  }
+
   function hub() {
     var host = document.getElementById('book-home');
     if (!host) return false;
@@ -89,6 +111,13 @@
         '<div class="dom-grid">' + (items || '<span class="dom-empty">暂无章节</span>') + '</div>' +
         (extra ? '<footer>' + extra + '</footer>' : '') + '</article>';
     }).join('');
+    var next = nextRead();
+    var nextHtml = next
+      ? '<a class="read-next" href="' + root + next.c.file + '">' +
+          '<span class="rn-k">' + (next.last ? '上次读到' : '接着读') + '</span>' +
+          '<span class="rn-t">' + esc(next.d.label) + ' · ' + esc(next.c.title) + '</span>' +
+          '<span class="rn-go">→</span></a>'
+      : '';
     host.className = 'agent-book-home';
     document.body.classList.add('agent-book-home-enabled');
     host.innerHTML =
@@ -102,9 +131,7 @@
         '<span class="position">已读 ' + readTotal + ' / ' + total + '</span></header>' +
       '<main class="book-reading-home">' +
         '<p class="eyebrow">READING · ' + DOMAINS.length + ' 个领域 · ' + total + ' 章</p>' +
-        '<h1>两篇书<br>一份进度</h1>' +
-        '<p class="lead">AGENT 篇：从模型怎么调工具，读到多 Agent 运行时怎么不炸。MYSQL 篇：从 InnoDB 的一个字节，读到事务与锁。' +
-          '分头读是两种知识，合起来是同一件事 —— 把看不见的地方看清楚。</p>' +
+        nextHtml +
         '<div class="read-progress"><i style="width:' + (total ? Math.round(readTotal / total * 100) : 0) + '%"></i></div>' +
         '<p class="read-count">已读 ' + readTotal + ' / ' + total + ' 章</p>' +
         '<section class="book-domains">' + cards + '</section>' +
@@ -192,6 +219,7 @@
     wireSidebar();
     if (isChapter) {
       markRead(d.readKey, loc.index + 1);
+      try { localStorage.setItem('book-last', JSON.stringify({ file: c.file })); } catch (e) {}
       restoreScroll(d, loc.index);
       document.addEventListener('keydown', function (e) {
         if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
