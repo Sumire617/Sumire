@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拾页 · txt 阅读器</title>
+<style>
+  :root {
+    --paper: #f4efe3;
+    --paper-edge: #ece4d2;
+    --ink: #2a2723;
+    --ink-soft: #6f675b;
+    --ink-faint: #a59a88;
+    --accent: #a23f2c;
+    --rule: rgba(60, 50, 35, .14);
+    --shadow: rgba(60, 45, 25, .10);
+    --font-kai: "KaiTi", "楷体", "Kaiti SC", "STKaiti", "Noto Serif CJK SC", "Songti SC", serif;
+    --font-song: "Songti SC", "STSong", "SimSun", "宋体", "Noto Serif CJK SC", serif;
+    --reading-font: var(--font-kai);
+    --fs: 19px;
+  }
+  html[data-look="night"] {
+    --paper: #16181b;
+    --paper-edge: #1c1f23;
+    --ink: #d9d3c6;
+    --ink-soft: #8e887c;
+    --ink-faint: #5d584f;
+    --accent: #d07a5f;
+    --rule: rgba(255, 255, 255, .09);
+    --shadow: rgba(0, 0, 0, .35);
+  }
+  html[data-look="plain"] {
+    --paper: #fbfaf6;
+    --paper-edge: #f3f1ea;
+    --ink: #232323;
+    --ink-soft: #77736b;
+    --ink-faint: #b2aca0;
+    --accent: #8a3c2e;
+    --rule: rgba(0, 0, 0, .10);
+    --shadow: rgba(0, 0, 0, .07);
+  }
+  html[data-font="song"] { --reading-font: var(--font-song); }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper-edge);
+    color: var(--ink);
+    font-family: var(--reading-font);
+    -webkit-font-smoothing: antialiased;
+    transition: background .35s ease, color .35s ease;
+  }
+  ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  [hidden] { display: none !important; }
+
+  .bar { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 30; background: transparent; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s linear; }
+
+  .top {
+    position: sticky; top: 0; z-index: 20;
+    background: color-mix(in srgb, var(--paper-edge) 86%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--rule);
+  }
+  .top-in {
+    max-width: 880px; margin: 0 auto; padding: 10px 20px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .brand { font-size: 15px; letter-spacing: .28em; color: var(--ink); white-space: nowrap; }
+  .brand em { font-style: normal; color: var(--accent); }
+  .chapters { display: flex; gap: 2px; margin-left: auto; flex-wrap: wrap; }
+  .chapters button {
+    font: inherit; font-size: 14px; letter-spacing: .08em;
+    background: none; border: 0; color: var(--ink-soft); cursor: pointer;
+    padding: 6px 9px; border-radius: 6px; transition: color .2s, background .2s;
+  }
+  .chapters button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .chapters button[aria-current="true"] { color: var(--accent); font-weight: 700; }
+  .chap-select {
+    margin-left: auto; font: inherit; font-size: 14px; letter-spacing: .04em;
+    color: var(--ink); background: var(--paper); border: 1px solid var(--rule);
+    border-radius: 8px; padding: 6px 26px 6px 10px; max-width: 220px; cursor: pointer;
+    appearance: none; -webkit-appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+    background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  }
+  .tools { display: flex; gap: 2px; border-left: 1px solid var(--rule); padding-left: 10px; }
+  .tools button {
+    font: inherit; font-size: 13px; line-height: 1;
+    background: none; border: 0; color: var(--ink-soft); cursor: pointer;
+    width: 34px; height: 34px; border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: color .2s, background .2s;
+  }
+  .tools button:hover { color: var(--accent); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .tools button.wide { width: auto; padding: 0 8px; font-size: 13px; letter-spacing: .06em; }
+  .tools button:focus-visible, .chapters button:focus-visible, .pager button:focus-visible,
+  .landing button:focus-visible, .drop:focus-visible, .pv-actions button:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+
+  .sheet {
+    max-width: 820px; margin: 34px auto 0; padding: 0 24px 40px;
+    animation: fadeUp .45s ease both;
+  }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .paper {
+    background: var(--paper);
+    box-shadow: 0 1px 2px var(--shadow), 0 12px 40px var(--shadow);
+    border-radius: 4px;
+    padding: clamp(34px, 7vw, 76px) clamp(22px, 8vw, 88px) clamp(40px, 6vw, 72px);
+    position: relative;
+  }
+  .paper::before {
+    content: ""; position: absolute; inset: 10px;
+    border: 1px solid var(--rule); pointer-events: none; border-radius: 2px;
+  }
+
+  /* landing */
+  .landing {
+    max-width: 680px; margin: 0 auto; padding: clamp(40px, 9vh, 110px) 24px 60px;
+    text-align: center; animation: fadeUp .5s ease both;
+  }
+  .landing .seal {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 46px; height: 46px; border: 1.5px solid var(--accent); color: var(--accent);
+    font-size: 16px; border-radius: 4px; transform: rotate(-2deg);
+    margin-bottom: 24px; opacity: .92;
+  }
+  .landing h1 {
+    font-size: clamp(28px, 5vw, 40px); font-weight: 400; letter-spacing: .14em;
+    margin: 0 0 14px; padding-left: .14em; color: var(--ink);
+  }
+  .landing .lead {
+    font-size: 15.5px; letter-spacing: .04em; color: var(--ink-soft); margin: 0 0 34px;
+    line-height: 1.9;
+  }
+  .drop {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    min-height: 190px; padding: 28px 22px; cursor: pointer;
+    background: var(--paper); border: 1.5px dashed color-mix(in srgb, var(--ink) 24%, transparent);
+    border-radius: 14px; box-shadow: 0 1px 2px var(--shadow), 0 10px 30px var(--shadow);
+    transition: border-color .2s, background .2s, transform .2s;
+  }
+  .drop:hover, .drop.over {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 5%, var(--paper));
+    transform: translateY(-1px);
+  }
+  .drop .drop-icon {
+    width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
+    font-size: 19px;
+  }
+  .drop .drop-main { font-size: 17px; letter-spacing: .08em; color: var(--ink); }
+  .drop .drop-sub { font-size: 13px; color: var(--ink-faint); letter-spacing: .04em; }
+  .landing .tiny { margin: 22px 0 0; font-size: 12.5px; color: var(--ink-faint); letter-spacing: .04em; }
+
+  /* preview */
+  .pv-paper { text-align: center; }
+  .pv-kicker { font-size: 12.5px; letter-spacing: .3em; color: var(--accent); padding-left: .3em; margin-bottom: 12px; }
+  .pv-title { font-size: clamp(24px, 4.5vw, 32px); font-weight: 400; letter-spacing: .12em; margin: 0 0 14px; }
+  .pv-stats { font-size: 13.5px; color: var(--ink-soft); letter-spacing: .04em; margin-bottom: 24px; }
+  .pv-stats i { font-style: normal; color: var(--ink-faint); margin: 0 6px; }
+  .pv-list {
+    list-style: none; margin: 0 auto 28px; padding: 0; max-width: 460px; text-align: left;
+    max-height: 240px; overflow-y: auto; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+  }
+  .pv-list li {
+    display: flex; align-items: baseline; gap: 10px; padding: 9px 4px;
+    border-bottom: 1px dashed var(--rule); font-size: 14.5px; color: var(--ink);
+  }
+  .pv-list li:last-child { border-bottom: 0; }
+  .pv-list .pv-no { color: var(--accent); font-size: 12.5px; letter-spacing: .08em; white-space: nowrap; }
+  .pv-list .pv-nm { flex: 1; }
+  .pv-list .pv-ct { font-size: 12px; color: var(--ink-faint); white-space: nowrap; }
+  .pv-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .pv-actions button {
+    font: inherit; font-size: 15px; letter-spacing: .1em; padding: 10px 26px;
+    border-radius: 999px; cursor: pointer; transition: all .2s;
+  }
+  .pv-actions .primary { background: var(--accent); color: var(--paper); border: 1px solid var(--accent); }
+  .pv-actions .primary:hover { filter: brightness(1.08); }
+  .pv-actions .ghost { background: none; color: var(--ink-soft); border: 1px solid var(--rule); }
+  .pv-actions .ghost:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+
+  /* reader */
+  .cover { text-align: center; padding: 12vh 0 6vh; }
+  .cover .seal {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 46px; height: 46px; border: 1.5px solid var(--accent); color: var(--accent);
+    font-size: 15px; border-radius: 4px; letter-spacing: 0; transform: rotate(-2deg);
+    margin-bottom: 26px; opacity: .92;
+  }
+  .cover h1 {
+    font-size: clamp(38px, 8vw, 58px); font-weight: 400; letter-spacing: .22em;
+    margin: 0 0 18px; padding-left: .22em; color: var(--ink);
+  }
+  .cover .by { font-size: 15px; letter-spacing: .3em; color: var(--ink-soft); padding-left: .3em; }
+  .cover .rule { width: 46px; height: 1px; background: var(--accent); margin: 30px auto 26px; opacity: .7; }
+  .cover p { max-width: 28em; margin: 0 auto 14px; font-size: 16px; line-height: 2; color: var(--ink-soft); text-indent: 0; }
+  .cover .toc { margin-top: 34px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+  .cover .toc a {
+    color: var(--ink-soft); text-decoration: none; font-size: 14px; letter-spacing: .1em;
+    border: 1px solid var(--rule); border-radius: 999px; padding: 6px 14px; transition: all .2s;
+  }
+  .cover .toc a:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+
+  .chap-head { text-align: center; margin: 0 0 clamp(30px, 6vw, 52px); }
+  .chap-head .no {
+    font-size: 14px; letter-spacing: .34em; color: var(--accent); padding-left: .34em; display: block; margin-bottom: 10px;
+  }
+  .chap-head .no:empty { display: none; }
+  .chap-head h2 {
+    font-size: clamp(25px, 4.5vw, 32px); font-weight: 400; letter-spacing: .16em;
+    margin: 0; padding-left: .16em; line-height: 1.5;
+  }
+  .chap-head .orn { margin: 20px auto 0; width: 120px; height: 1px; background: var(--rule); position: relative; }
+  .chap-head .orn::after {
+    content: "◆"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%);
+    font-size: 8px; color: var(--accent); background: var(--paper); padding: 0 8px;
+  }
+
+  #text p {
+    font-size: var(--fs); line-height: 2.05; text-indent: 2em; margin: 0 0 1.05em;
+    color: var(--ink); word-break: break-word; text-align: justify;
+  }
+  #text p:first-of-type::first-letter { font-size: 1.12em; color: var(--accent); }
+
+  .chap-end {
+    text-align: center; margin-top: clamp(34px, 6vw, 56px); padding-top: 22px;
+    border-top: 1px solid var(--rule); color: var(--ink-faint); font-size: 13px; letter-spacing: .3em;
+  }
+  .pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 26px; }
+  .pager button {
+    font: inherit; font-size: 14.5px; letter-spacing: .06em; color: var(--ink-soft);
+    background: var(--paper); border: 1px solid var(--rule); border-radius: 999px;
+    padding: 9px 18px; cursor: pointer; transition: all .2s;
+    box-shadow: 0 1px 2px var(--shadow);
+  }
+  .pager button:hover:not(:disabled) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .pager button:disabled { opacity: .32; cursor: default; }
+  .pager .hint { flex: 1; text-align: center; font-size: 12.5px; color: var(--ink-faint); letter-spacing: .1em; }
+
+  @media (max-width: 720px) {
+    .top-in { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
+    .brand { font-size: 13px; letter-spacing: .2em; }
+    .chapters { order: 3; width: 100%; margin-left: 0; justify-content: space-between; border-top: 1px solid var(--rule); padding-top: 4px; }
+    .chapters button { padding: 6px 4px; font-size: 13.5px; letter-spacing: .04em; }
+    .chap-select { order: 2; margin-left: auto; max-width: 170px; font-size: 13px; }
+    .tools { margin-left: auto; border-left: 0; padding-left: 0; }
+    .sheet { margin-top: 16px; padding: 0 10px 30px; }
+    .paper { padding: 34px 22px 40px; }
+    .paper::before { inset: 6px; }
+    .cover { padding: 6vh 0 4vh; }
+    .pager .hint { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="bar" aria-hidden="true"><i id="prog"></i></div>
+
+<header class="top" id="topbar" hidden>
+  <div class="top-in">
+    <div class="brand" id="brand">拾页<em>阅读器</em></div>
+    <nav class="chapters" id="tabs" aria-label="目录"></nav>
+    <select class="chap-select" id="chapSel" aria-label="选择章节" hidden></select>
+    <div class="tools" aria-label="阅读设置">
+      <button id="fontBtn" title="切换楷体 / 宋体" aria-label="切换字体">楷</button>
+      <button id="minusBtn" title="字号变小" aria-label="字号变小">A−</button>
+      <button id="plusBtn" title="字号变大" aria-label="字号变大">A+</button>
+      <button id="lookBtn" title="切换纸色" aria-label="切换背景">◐</button>
+      <button id="changeBtn" class="wide" title="换一本书" aria-label="换一本书">换书</button>
+    </div>
+  </div>
+</header>
+
+<!-- 1. 选择文件 -->
+<section id="landing" class="landing">
+  <div class="seal">读</div>
+  <h1>把一本书拖进来</h1>
+  <p class="lead">纯本地 txt 阅读器 · UTF-8 / GBK 自动识别 · 书不会上传</p>
+  <label class="drop" id="drop" tabindex="0">
+    <input type="file" id="file" accept=".txt,text/plain" hidden>
+    <span class="drop-icon" aria-hidden="true">＋</span>
+    <span class="drop-main">选择 .txt 文件</span>
+    <span class="drop-sub">或者把 txt 拖到这里</span>
+  </label>
+  <p class="tiny">上次读的书会留在这台电脑上，下次打开直接接着读</p>
+</section>
+
+<!-- 2. 识别预览 -->
+<section id="preview" class="sheet" hidden>
+  <div class="paper pv-paper">
+    <div class="pv-kicker">已识别</div>
+    <h2 class="pv-title" id="pvTitle"></h2>
+    <div class="pv-stats" id="pvStats"></div>
+    <ol class="pv-list" id="pvList"></ol>
+    <div class="pv-actions">
+      <button class="primary" id="startBtn">开始阅读</button>
+      <button class="ghost" id="reselectBtn">换一本</button>
+    </div>
+  </div>
+</section>
+
+<!-- 3. 阅读 -->
+<main class="sheet" id="sheet" hidden>
+  <div class="paper">
+    <section id="reader">
+      <header class="chap-head">
+        <span class="no" id="chapNo"></span>
+        <h2 id="chapName"></h2>
+        <div class="orn"></div>
+      </header>
+      <div id="text"></div>
+      <div class="chap-end" id="chapEnd">— 完 —</div>
+    </section>
+  </div>
+  <div class="pager" id="pager">
+    <button id="prevBtn">← 上一章</button>
+    <span class="hint" id="hint"></span>
+    <button id="nextBtn">下一章 →</button>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const PKEY = 'shiyue-prefs';
+  const RKEY = 'shiyue-progress';
+  const BKEY = 'shiyue-last-book';
+  const MAX_CACHE = 1800000; // 超过 ~1.8M 字符就不缓存正文，避免撑爆 localStorage
+
+  const LOOKS = ['', 'night', 'plain'];
+  const LOOK_NAMES = { '': '纸色', night: '夜色', plain: '素白' };
+  const SIZES = [17, 19, 21, 23];
+  const $ = (id) => document.getElementById(id);
+
+  let prefs = loadJSON(PKEY, { look: '', font: 'kai', size: 19 });
+  let progress = loadJSON(RKEY, {});
+  let book = null;      // { key, title, enc, mode, chapters:[{no,name,paras}] }
+  let chapIdx = 0;
+  let saveTimer = 0;
+
+  function loadJSON(k, def) {
+    try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; }
+    catch (e) { return def; }
+  }
+  function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+  /* ---------- 偏好 ---------- */
+  function applyPrefs() {
+    document.documentElement.dataset.look = prefs.look || '';
+    document.documentElement.dataset.font = prefs.font === 'song' ? 'song' : 'kai';
+    document.documentElement.style.setProperty('--fs', (prefs.size || 19) + 'px');
+    $('fontBtn').textContent = prefs.font === 'song' ? '宋' : '楷';
+    $('lookBtn').title = '当前：' + (LOOK_NAMES[prefs.look] || LOOK_NAMES['']) + '（点击切换）';
+  }
+  function cycleLook() { prefs.look = LOOKS[(LOOKS.indexOf(prefs.look || '') + 1) % LOOKS.length]; saveJSON(PKEY, prefs); applyPrefs(); }
+  function toggleFont() { prefs.font = prefs.font === 'song' ? 'kai' : 'song'; saveJSON(PKEY, prefs); applyPrefs(); }
+  function bumpSize(d) {
+    const i = SIZES.indexOf(prefs.size);
+    const cur = i < 0 ? 1 : i;
+    prefs.size = SIZES[Math.min(SIZES.length - 1, Math.max(0, cur + d))];
+    saveJSON(PKEY, prefs); applyPrefs();
+  }
+
+  /* ---------- 解码 ---------- */
+  function decodeBuffer(buf) {
+    const bytes = new Uint8Array(buf);
+    if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) {
+      return { text: new TextDecoder('utf-16le').decode(bytes), enc: 'UTF-16 LE' };
+    }
+    if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) {
+      return { text: new TextDecoder('utf-16be').decode(bytes), enc: 'UTF-16 BE' };
+    }
+    let bom = false;
+    if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) bom = true;
+    try {
+      return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), enc: bom ? 'UTF-8 BOM' : 'UTF-8' };
+    } catch (e) {
+      try { return { text: new TextDecoder('gb18030').decode(bytes), enc: 'GBK / GB18030' }; }
+      catch (e2) { return { text: new TextDecoder('utf-8').decode(bytes), enc: 'UTF-8（有无法识别的字节）' }; }
+    }
+  }
+
+  /* ---------- 解析 ---------- */
+  function chapterTitleOf(line) {
+    const s = line.trim();
+    if (!s || s.length > 46) return null;
+    let m;
+    if ((m = s.match(/^={2,}\s*(.+?)\s*={2,}$/))) return m[1].trim();
+    if (/^#{1,3}\s+\S/.test(s)) return s.replace(/^#+\s+/, '');
+    if (/^第[0-9零〇一二两三四五六七八九十百千万]+[章回卷节篇部集](?:[\s　:：·.、_—\-].*)?$/.test(s)) return s;
+    if (/^卷[0-9零〇一二两三四五六七八九十百千]+(?:[\s　:：·.、_—\-].*)?$/.test(s)) return s;
+    if (/^(?:序|序言|自序|前言|引子|楔子|尾声|后记|跋|番外)(?:[\s　:：].*)?$/.test(s)) return s;
+    if (/^(?:chapter|part)\s+[0-9ivxlcdm]+(?:\b.*)?$/i.test(s)) return s;
+    return null;
+  }
+  function splitTitle(t) {
+    const m = t.match(/^((?:第[0-9零〇一二两三四五六七八九十百千万]+[章回卷节篇部集])|卷[0-9零〇一二两三四五六七八九十百千]+)\s*[　:：·.、_—\-]?\s*(.+)$/);
+    if (m) return { no: m[1], name: m[2].trim() };
+    const e = t.match(/^((?:chapter|part)\s+[0-9ivxlcdm]+)\b[\s:.\-—]*(.*)$/i);
+    if (e) return { no: e[1], name: e[2].trim() || t };
+    return { no: '', name: t };
+  }
+  function cleanLine(s) { return s.replace(/[\uFEFF\u200b]/g, '').trim(); }
+
+  function parseText(rawText, filename) {
+    const text = rawText.replace(/\r\n?/g, '\n').replace(/\uFEFF/g, '');
+    const lines = text.split('\n');
+    const blocks = []; // { title or null, lines: [] }
+    let cur = { title: null, lines: [] };
+    for (const line of lines) {
+      const t = chapterTitleOf(line);
+      if (t) {
+        if (cur.title !== null || cur.lines.some(l => cleanLine(l))) blocks.push(cur);
+        cur = { title: t, lines: [] };
+      } else {
+        cur.lines.push(line);
+      }
+    }
+    if (cur.title !== null || cur.lines.some(l => cleanLine(l))) blocks.push(cur);
+
+    const hasBlank = /\S[ \t　]*\n[ \t　]*\n\S/.test(text);
+    const mode = hasBlank ? 'blank' : 'line';
+    const isCJK = /[\u4e00-\u9fff]/.test(text);
+
+    function toParas(ls) {
+      const out = [];
+      if (mode === 'blank') {
+        let buf = [];
+        const flush = () => {
+          const raw = buf.map(cleanLine).filter(Boolean);
+          if (raw.length) out.push(raw.join(isCJK ? '' : ' '));
+          buf = [];
+        };
+        for (const l of ls) { if (!cleanLine(l)) flush(); else buf.push(l); }
+        flush();
+        return out;
+      }
+      for (const l of ls) { const s = cleanLine(l); if (s) out.push(s); }
+      return out;
+    }
+
+    const chapters = [];
+    for (const b of blocks) {
+      const paras = toParas(b.lines);
+      if (b.title === null && paras.length === 0) continue;
+      let tt;
+      if (b.title !== null) tt = splitTitle(b.title);
+      else tt = blocks.length > 1 ? { no: '', name: '卷首' } : { no: '', name: '全文' };
+      chapters.push({ no: tt.no, name: tt.name, paras });
+    }
+    if (chapters.length === 0) chapters.push({ no: '', name: '全文', paras: [] });
+
+    const title = (filename || '未命名').replace(/\.[^.]+$/, '') || '未命名';
+    const chars = chapters.reduce((n, c) => n + c.paras.reduce((m, p) => m + p.length, 0), 0);
+    return { title, mode, chapters, chars };
+  }
+
+  function parseBuffer(buf, filename, size) {
+    const dec = decodeBuffer(buf);
+    const p = parseText(dec.text, filename);
+    p.enc = dec.enc;
+    p.key = filename + '|' + size;
+    return p;
+  }
+
+  /* ---------- 视图切换 ---------- */
+  function show(view) {
+    $('landing').hidden = view !== 'landing';
+    $('preview').hidden = view !== 'preview';
+    $('sheet').hidden = view !== 'reader';
+    $('topbar').hidden = view !== 'reader';
+    $('prog').style.width = view === 'reader' ? $('prog').style.width : '0';
+    document.body.dataset.view = view;
+  }
+
+  function openLanding() {
+    $('file').value = '';
+    show('landing');
+    window.scrollTo(0, 0);
+    $('drop').classList.remove('over');
+  }
+
+  /* ---------- 文件接入 ---------- */
+  let pending = null; // 解析好、等确认的书
+
+  function handleFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        pending = parseBuffer(reader.result, file.name, file.size);
+        renderPreview(pending);
+        show('preview');
+        window.scrollTo(0, 0);
+      } catch (e) {
+        alert('这本书读不出来：' + e.message);
+      }
+    };
+    reader.onerror = () => alert('读取文件失败，再试一次？');
+    reader.readAsArrayBuffer(file);
+  }
+
+  function renderPreview(p) {
+    $('pvTitle').textContent = p.title;
+    $('pvStats').innerHTML =
+      p.chars.toLocaleString() + ' 字<i>·</i>' + p.chapters.length + ' 章<i>·</i>' +
+      (p.mode === 'blank' ? '空行分段' : '按行分段') + '<i>·</i>' + p.enc;
+    const list = $('pvList');
+    list.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    const showN = Math.min(p.chapters.length, 60);
+    for (let i = 0; i < showN; i++) {
+      const c = p.chapters[i];
+      const li = document.createElement('li');
+      const no = document.createElement('span'); no.className = 'pv-no'; no.textContent = c.no || String(i + 1).padStart(2, '0');
+      const nm = document.createElement('span'); nm.className = 'pv-nm'; nm.textContent = c.name;
+      const ct = document.createElement('span'); ct.className = 'pv-ct'; ct.textContent = c.paras.length + ' 段';
+      li.append(no, nm, ct);
+      frag.appendChild(li);
+    }
+    if (p.chapters.length > showN) {
+      const li = document.createElement('li');
+      li.textContent = '…… 还有 ' + (p.chapters.length - showN) + ' 章';
+      li.style.color = 'var(--ink-faint)';
+      frag.appendChild(li);
+    }
+    list.appendChild(frag);
+  }
+
+  function startReading(p) {
+    book = p;
+    chapIdx = 0;
+    $('brand').innerHTML = '';
+    const em = document.createElement('em');
+    em.textContent = p.title;
+    $('brand').appendChild(em);
+    $('brand').title = p.title + ' · ' + p.chars.toLocaleString() + ' 字';
+
+    buildChapterNav();
+    show('reader');
+
+    const prog = progress[p.key] || {};
+    const resumeChap = Math.min(p.chapters.length - 1, Math.max(0, prog.chap || 0));
+    openChap(resumeChap, { instant: true, ratio: resumeChap === (prog.chap || 0) ? prog.ratio : null });
+
+    if (JSON.stringify(p).length < MAX_CACHE) saveJSON(BKEY, p);
+    else { try { localStorage.removeItem(BKEY); } catch (e) {} }
+  }
+
+  /* ---------- 章节目录 ---------- */
+  function buildChapterNav() {
+    const tabs = $('tabs'), sel = $('chapSel');
+    tabs.innerHTML = ''; sel.innerHTML = '';
+    const few = book.chapters.length <= 6;
+    tabs.hidden = !few;
+    sel.hidden = few;
+    book.chapters.forEach((c, i) => {
+      const shortName = c.name.length <= 4 ? c.name : String(i + 1).padStart(2, '0');
+      const label = c.no || shortName;
+      if (few) {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.title = c.name;
+        b.onclick = () => openChap(i);
+        tabs.appendChild(b);
+      } else {
+        const o = document.createElement('option');
+        o.value = String(i);
+        o.textContent = (c.no ? c.no + ' ' : '') + c.name;
+        sel.appendChild(o);
+      }
+    });
+    sel.onchange = () => openChap(Number(sel.value));
+  }
+
+  function openChap(i, opts) {
+    opts = opts || {};
+    if (!book || i < 0 || i >= book.chapters.length) return;
+    if (!opts.keepScroll) saveScrollPos();
+    const c = book.chapters[i];
+    chapIdx = i;
+
+    $('chapNo').textContent = c.no || '';
+    $('chapName').textContent = c.name;
+
+    const wrap = $('text');
+    wrap.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    c.paras.forEach(p => {
+      const el = document.createElement('p');
+      el.textContent = p;
+      frag.appendChild(el);
+    });
+    wrap.appendChild(frag);
+    if (!c.paras.length) {
+      const el = document.createElement('p');
+      el.textContent = '（这一章没有正文）';
+      el.style.color = 'var(--ink-faint)';
+      wrap.appendChild(el);
+    }
+
+    $('chapEnd').textContent = '— ' + (c.no ? c.no + ' · ' : '') + '完 —';
+    [...$('tabs').children].forEach((b, idx) => b.setAttribute('aria-current', idx === i ? 'true' : 'false'));
+    if (!$('chapSel').hidden) $('chapSel').value = String(i);
+
+    $('prevBtn').disabled = i === 0;
+    $('nextBtn').disabled = i === book.chapters.length - 1;
+    $('prevBtn').onclick = () => openChap(i - 1);
+    $('nextBtn').onclick = () => openChap(i + 1);
+    $('hint').textContent = (c.no ? c.no + ' · ' : '') + (i + 1) + ' / ' + book.chapters.length;
+
+    const sheet = document.querySelector('main.sheet');
+    sheet.style.animation = 'none';
+    void sheet.offsetWidth;
+    sheet.style.animation = '';
+
+    if (!opts.keepScroll) {
+      if (typeof opts.ratio === 'number' && !opts.instant) {
+        requestAnimationFrame(() => {
+          window.scrollTo(0, 0);
+          progress[book.key] = { chap: i, ratio: 0 }; saveJSON(RKEY, progress);
+        });
+      } else if (opts.instant) {
+        window.scrollTo(0, 0);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      if (opts.instant) {
+        const target = typeof opts.ratio === 'number' ? opts.ratio : 0;
+        if (target > 0) {
+          requestAnimationFrame(() => {
+            const h = document.documentElement;
+            const max = h.scrollHeight - h.clientHeight;
+            window.scrollTo(0, Math.round(max * target));
+            updateProgress();
+          });
+        } else {
+          progress[book.key] = { chap: i, ratio: 0 }; saveJSON(RKEY, progress);
+        }
+      }
+    } else {
+      progress[book.key] = { chap: i, ratio: 0 }; saveJSON(RKEY, progress);
+    }
+    updateProgress();
+  }
+
+  /* ---------- 进度 ---------- */
+  function scrollRatio() {
+    const h = document.documentElement;
+    const max = h.scrollHeight - h.clientHeight;
+    return max > 0 ? Math.min(1, Math.max(0, h.scrollTop / max)) : 0;
+  }
+  function updateProgress() {
+    if (!book || $('sheet').hidden) return;
+    $('prog').style.width = (scrollRatio() * 100).toFixed(1) + '%';
+  }
+  function saveScrollPos() {
+    if (!book || $('sheet').hidden) return;
+    progress[book.key] = { chap: chapIdx, ratio: Number(scrollRatio().toFixed(4)) };
+    saveJSON(RKEY, progress);
+  }
+  function scheduleSave() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveScrollPos, 400);
+  }
+
+  /* ---------- 恢复上次的书 ---------- */
+  function restoreLast() {
+    const last = loadJSON(BKEY, null);
+    if (last && last.chapters && last.chapters.length) {
+      startReading(last);
+      return true;
+    }
+    return false;
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  $('file').addEventListener('change', (e) => handleFile(e.target.files && e.target.files[0]));
+  $('drop').addEventListener('click', (e) => { if (e.target.id !== 'file') $('file').click(); });
+  $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+  ['dragenter', 'dragover'].forEach(ev => $('drop').addEventListener(ev, (e) => { e.preventDefault(); $('drop').classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => $('drop').addEventListener(ev, (e) => { e.preventDefault(); $('drop').classList.remove('over'); }));
+  $('drop').addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+  // 拖到页面任何地方都收下
+  window.addEventListener('dragover', (e) => { if (!$('landing').hidden) e.preventDefault(); });
+  window.addEventListener('drop', (e) => {
+    if (!$('landing').hidden) {
+      e.preventDefault();
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) handleFile(f);
+    }
+  });
+
+  $('startBtn').onclick = () => { if (pending) { saveScrollPos(); startReading(pending); pending = null; } };
+  $('reselectBtn').onclick = openLanding;
+  $('changeBtn').onclick = () => { saveScrollPos(); openLanding(); };
+  $('lookBtn').onclick = cycleLook;
+  $('fontBtn').onclick = toggleFont;
+  $('minusBtn').onclick = () => bumpSize(-1);
+  $('plusBtn').onclick = () => bumpSize(1);
+  window.addEventListener('scroll', () => { updateProgress(); scheduleSave(); }, { passive: true });
+  window.addEventListener('resize', () => { updateProgress(); scheduleSave(); });
+  window.addEventListener('beforeunload', saveScrollPos);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveScrollPos(); });
+
+  /* ---------- 启动 ---------- */
+  applyPrefs();
+  if (!restoreLast()) openLanding();
+
+  // 调试 / 测试钩子
+  window.Shiyue = { parseText, parseBuffer, decodeBuffer, splitTitle, openBook: startReading, get book() { return book; } };
+})();
+</script>
+</body>
+</html>
