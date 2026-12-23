@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手写 ReAct 循环 · 几十行 Python 跑通一个 Agent</title>
+<link rel="stylesheet" href="../assets/tokens.css?v=20261222220907">
+<link rel="stylesheet" href="../assets/site.css?v=20261222220907">
+<link rel="stylesheet" href="../assets/taste.css?v=20261222220907">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261222220907">
+<script src="../assets/theme.js?v=20261222220907"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20261222220907">
+<style>
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--fg);font-family:var(--sans);
+       padding:26px 26px 60px;line-height:1.72;font-size:16px}
+  .wrap{max-width:920px;margin:0 auto}
+  h1{font-size:25px;line-height:1.35;margin:0 0 6px}
+  h2{font-size:19px;margin:36px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+  h2 .num{color:var(--accent);margin-right:10px;font-family:var(--mono);font-size:15px}
+  p{margin:8px 0}
+  .sub{color:var(--dim);font-size:16px;margin:6px 0 16px}
+  .dim{color:var(--dim)} .ok{color:var(--ok)} .warn{color:var(--warn)} .err{color:var(--err)}
+  .blue{color:var(--blue)} .cyan{color:var(--cyan)} .green{color:var(--green)} .orange{color:var(--accent)}
+  code{background:var(--code-bg);border:1px solid var(--border);border-radius:4px;padding:0 5px;font-size:14.5px;font-family:var(--mono)}
+  pre{background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:12px 14px;
+      overflow-x:auto;font-size:14px;line-height:1.6;font-family:var(--mono);color:var(--fg)}
+  pre .c{color:var(--dim)}
+  pre .k{color:var(--accent)}
+  pre .s{color:var(--green)}
+  pre .f{color:var(--cyan)}
+
+  .goal{background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--accent);
+        border-radius:0 8px 8px 0;padding:14px 18px;margin:14px 0 22px}
+  .goal .q{color:var(--accent);font-size:12.5px;letter-spacing:.08em;margin-bottom:6px}
+  .goal p{margin:4px 0}
+  .goal b{color:var(--fg)}
+
+  .flow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0;font-family:var(--mono);font-size:13.5px}
+  .flow span{border:1px solid var(--border);border-radius:7px;padding:6px 12px;background:var(--panel)}
+  .flow span.hot{border-color:var(--accent);color:var(--accent)}
+  .flow i{color:var(--faint);font-style:normal}
+
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0}
+  .step{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:11px 14px}
+  .step b{display:block;font-size:14.5px;margin-bottom:3px}
+  .step b em{font-style:normal;color:var(--accent);font-family:var(--mono);margin-right:6px}
+  .step p{color:var(--dim);font-size:13px;margin:0;line-height:1.65}
+
+  .todo{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin:14px 0}
+  .todo label{display:flex;gap:9px;align-items:flex-start;padding:5px 0;cursor:pointer;font-size:14.5px}
+  .todo input{margin-top:5px;accent-color:var(--accent)}
+  .todo label.done span{color:var(--dim);text-decoration:line-through}
+
+  .hint{background:color-mix(in srgb,var(--warn) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--warn) 35%,var(--border));
+        border-radius:7px;padding:10px 14px;margin:12px 0;font-size:14.5px}
+  .hint b{color:var(--warn)}
+
+  .stub{border:1.5px dashed var(--border);border-radius:8px;padding:16px 18px;margin:14px 0;color:var(--dim);font-size:14.5px}
+  .stub b{color:var(--fg)}
+
+  .nextup{margin-top:36px;padding-top:14px;border-top:1px solid var(--border);color:var(--dim);font-size:14.5px}
+  .nextup a{color:var(--link);text-decoration:none}
+  .nextup a:hover{text-decoration:underline}
+  @media(max-width:640px){body{padding:20px 16px 56px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>🔁 手写 ReAct 循环</h1>
+<p class="sub">不用框架，几十行 Python 写一个 <b>Thought → Action → Observation</b> 循环：模型说调什么工具，你就执行，把结果喂回去，直到它给出答案。</p>
+
+<div class="goal">
+  <div class="q">这一关要跑通什么</div>
+  <p>给一个问题和 2–3 个工具（比如 <code>read_file</code>、<code>write_file</code>、<code>bash</code>），模型自己决定调哪个、调几次，最后说出答案。</p>
+  <p>先对着<b>假模型</b>把循环跑通 —— 不花一分钱、不配 key、错在哪一眼看见；跑通了再把「调模型」换成真的。</p>
+</div>
+
+<div class="flow">
+  <span>用户问题</span><i>→</i>
+  <span class="hot">while 还有步数</span><i>→</i>
+  <span>模型回复</span><i>→</i>
+  <span>解析 Action</span><i>→</i>
+  <span>执行工具</span><i>→</i>
+  <span>回填 Observation</span><i>↺</i>
+</div>
+
+<h2><span class="num">01</span>先看骨架</h2>
+<p class="dim">别急着写全。先把下面这十几行抄进 <code>react.py</code>，让它能跑起来。</p>
+<pre><span class="c"># react.py —— 手写 ReAct，无框架</span>
+messages = [
+    {<span class="s">"role"</span>: <span class="s">"system"</span>, <span class="s">"content"</span>: <span class="s">"你是助手，可以调用工具……"</span>},
+    {<span class="s">"role"</span>: <span class="s">"user"</span>,   <span class="s">"content"</span>: question},
+]
+
+<span class="k">while</span> steps &lt; MAX_STEPS:
+    reply = <span class="f">call_model</span>(messages)        <span class="c"># ① 先可以是个假函数</span>
+    <span class="f">print</span>(reply.thought, reply.action)   <span class="c"># ② 看清它想干嘛</span>
+
+    <span class="k">if</span> reply.is_final:                  <span class="c"># ③ 是最终答案就停</span>
+        <span class="k">break</span>
+
+    obs = <span class="f">run_tool</span>(reply.action)        <span class="c"># ④ 真去执行</span>
+    messages.append({<span class="s">"role"</span>: <span class="s">"tool"</span>, <span class="s">"content"</span>: obs})  <span class="c"># ⑤ 喂回去</span>
+    steps += <span class="s">1</span>
+</pre>
+
+<h2><span class="num">02</span>拆成五小步</h2>
+<div class="steps">
+  <div class="step"><b><em>①</em>假模型</b><p>先写一个函数，返回固定的 <code>Thought / Action</code> 字符串。循环马上能跑。</p></div>
+  <div class="step"><b><em>②</em>解析 Action</b><p>从模型回复里抠出工具名和参数。用正则或字符串切都行，能解析就算过。</p></div>
+  <div class="step"><b><em>③</em>工具表</b><p>一个 dict：名字 → 函数。<code>run_tool</code> 查表执行，未知工具就返回一句报错。</p></div>
+  <div class="step"><b><em>④</em>回填观察</b><p>把工具输出塞回 <code>messages</code>。这一步让模型「看见」自己刚才干了什么。</p></div>
+  <div class="step"><b><em>⑤</em>收尾</b><p>最终答案就 <code>break</code>；步数用完也停，并打印「步数耗尽」。</p></div>
+</div>
+
+<div class="hint"><b>先别接真模型。</b> 假模型能让你一分钟内看见「循环走对了没」；一旦接上真模型，解析失败和循环写错会混在一起，很难分清。</div>
+
+<h2><span class="num">03</span>检查清单</h2>
+<div class="todo" id="todo">
+  <label><input type="checkbox"><span>写了个假模型，循环能跑完一轮</span></label>
+  <label><input type="checkbox"><span>能从回复里解析出 Action（工具名 + 参数）</span></label>
+  <label><input type="checkbox"><span>工具表里有至少 2 个工具，未知工具不崩</span></label>
+  <label><input type="checkbox"><span>Observation 真的被塞回了 messages</span></label>
+  <label><input type="checkbox"><span>最终答案能让循环停下，步数上限也能停</span></label>
+  <label><input type="checkbox"><span>把假模型换成真模型，同一个循环照常跑</span></label>
+</div>
+
+<h2><span class="num">04</span>写完之后</h2>
+<div class="stub">
+  <p><b>代码放哪：</b><code>tools/react-mini/react.py</code>（单文件，标准库就行）。</p>
+  <p style="margin-top:6px"><b>运行：</b><code>python react.py</code>，看它一轮轮打印 Thought / Action / Observation。</p>
+  <p style="margin-top:6px">这一段还没有成品代码 —— 等你亲手写完，再回来把这页补全。</p>
+</div>
+
+<div class="nextup">
+  这是小片段栏目的第一个片段。<a href="../index.html">← 回全部领域</a> ｜ <a href="index.html">回小片段目录</a>
+</div>
+
+</div>
+
+<script src="../assets/book-data.js?v=20261222220907"></script>
+<script src="../assets/book-shell.js?v=20261222220907"></script>
+<script>
+(function () {
+  'use strict';
+  var boxes = document.querySelectorAll('#todo input');
+  boxes.forEach(function (b) {
+    b.addEventListener('change', function () {
+      b.closest('label').classList.toggle('done', b.checked);
+    });
+  });
+})();
+</script>
+</body>
+</html>
