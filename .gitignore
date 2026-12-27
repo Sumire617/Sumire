@@ -32,3 +32,6 @@ Thumbs.db
 # ---- 数据库实验环境（sqlforge）----
 # 本机 MySQL/Redis 实例的数据目录、日志、binlog、dump 文件：机器态，不入库
 sqlforge/.runtime/
+
+# github项目
+github/
