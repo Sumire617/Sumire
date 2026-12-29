@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图解 Spring 容器、IoC 与依赖注入 · Java 后端</title>
+<link rel="icon" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/agent-book.css">
+<script src="../assets/theme.js"></script>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/book-data.js?v=20261229"></script>
+<script src="../assets/book-shell.js"></script>
+<style>
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.75 system-ui,'Microsoft YaHei',sans-serif }
+main { max-width:960px; margin:auto; padding:clamp(24px,5vw,64px) clamp(16px,4vw,42px) }
+h1,h2,p { margin:0 0 16px }
+h1 { font-size:clamp(28px,4vw,44px); line-height:1.3 }
+h2 { font-size:22px }
+a { color:var(--link); text-underline-offset:4px }
+small { color:var(--dim) }
+strong { color:var(--cyan) }
+section { margin:32px 0 }
+.demo { border:1px solid var(--border); border-radius:16px; background:var(--panel); padding:clamp(14px,3vw,28px) }
+.options { display:flex; flex-wrap:wrap; gap:8px }
+.options button { font:inherit; font-size:14px; cursor:pointer; background:transparent; color:var(--fg); border:1px solid var(--border); padding:7px 13px; border-radius:8px; transition:transform .2s }
+.options button:hover { transform:translateY(-2px) }
+.options button[aria-pressed=true] { color:var(--cyan); border-color:currentColor; background:color-mix(in srgb,currentColor 9%,transparent) }
+.flow { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:14px; margin:26px 0 }
+.flow div { text-align:center; background:var(--bg); padding:15px 4px; border-radius:10px; border:1px solid var(--border) }
+.flow b,.flow small { display:block }
+.flow b { font-size:clamp(16px,2vw,22px) }
+.flow i { text-align:center; color:var(--accent); font:normal 14px/1.5 system-ui }
+.flow i::after { content:'⟶'; display:block; font-size:28px; line-height:1 }
+.flow .source { border-color:var(--cyan); grid-row:1/3; grid-column:1 }
+.flow .source b { color:var(--cyan) }
+.flow em { font-style:normal; color:var(--cyan); font-weight:bold }
+#result { margin:0 }
+pre { background:var(--bg); padding:16px; border-left:3px solid var(--accent); overflow:auto; font:15px/1.7 var(--font-mono); margin:18px 0 0 }
+code { font-family:var(--font-mono) }
+summary { cursor:pointer; color:var(--link) }
+details { margin-top:16px }
+dt { font-weight:bold; color:var(--cyan) }
+dd { margin:0 0 14px }
+footer { border-top:1px solid var(--border); padding-top:18px; font-size:14px }
+@media(max-width:620px){
+  .flow { grid-template-columns:1fr 1fr; gap:10px }
+  .flow .source { grid-row:1; grid-column:1/3 }
+  .flow i { grid-row:2 }
+  .flow i::after { content:'↓'; font-size:20px }
+  .flow small { font-size:12px; overflow-wrap:anywhere }
+}
+@media(prefers-reduced-motion:no-preference){
+  .flow div { animation:appear .35s ease-out both }
+  .flow div:last-child { animation-delay:.13s }
+  @keyframes appear { from { opacity:0; transform:translateY(5px) } }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>订单服务，谁来创建？</h1>
+<p>下单和查单都要用 <strong>OrderService</strong>。交给 Spring 后，两个入口只要在构造器里写明需要它，容器就会把准备好的对象传进来。</p>
+<section class="demo" aria-label="订单服务对象示意图">
+<div class="options" role="group" aria-label="切换创建方式">
+  <button aria-pressed="false" data-mode="manual">各自 new</button>
+  <button aria-pressed="true" data-mode="single">Spring 默认单例</button>
+  <button aria-pressed="false" data-mode="proto">Spring 多例</button>
+</div>
+<div class="flow">
+  <div class="source"><small id="owner">Spring 容器 · 单例登记表</small><b id="objects">orderService → #1</b><small id="count">创建 1 个服务对象</small></div>
+  <i>注入</i><div><small>CreateController</small><b>下单使用 <em>#1</em></b></div>
+  <i>注入</i><div><small>QueryController</small><b>查单使用 <em id="second">#1</em></b></div>
+</div>
+<p id="result" aria-live="polite">两个入口都拿到 <strong>#1</strong>。同一容器里，同一个单例 Bean 定义对应一个共享实例。</p>
+<details><summary>查看对应的 Java 写法</summary><pre><code id="sample"></code></pre></details>
+</section>
+<section>
+<h2>Spring 如何管理对象</h2>
+<dl>
+<dt>名字能找到对象</dt>
+<dd>把单例登记表想成一张 Map。左边是名字 <code>orderService</code>，右边是对象引用 <code>#1</code>。Spring 管理的对象叫 Bean。这个比喻解释了如何取回对象，容器还负责创建、装配和管理它的生命周期。</dd>
+<dt>控制反转（IoC）看谁负责创建</dt>
+<dd>扫描到 <code>@Service</code> 后，Spring 注册服务的创建信息。容器可以通过反射调用构造器。原先在两个入口里写的创建逻辑，现在由容器负责。</dd>
+<dt>依赖注入（DI）看对象怎么到手</dt>
+<dd>下单入口的构造器声明需要一个 <code>OrderService</code>。本例只有一个匹配该类型的 Bean，Spring 就把它作为参数传入。只有一个构造器时，通常可省略 <code>@Autowired</code>。</dd>
+<dt>作用域决定能否复用</dt>
+<dd>切到「Spring 多例」，两个入口仍由容器注入服务，编号却不同。多例会在每次向容器获取时创建新实例。入口创建完后，反复调用它的方法会继续使用已注入的那个对象。</dd>
+</dl>
+<p>Spring Boot 帮你启动并配置应用，Spring 的 IoC 容器负责管理 Bean。</p>
+</section>
+<footer>
+Spring 官方文档　<a href="https://docs.spring.io/spring-framework/reference/core/beans/introduction.html">IoC 容器</a> · <a href="https://docs.spring.io/spring-framework/reference/core/beans/annotation-config/autowired.html">构造器注入</a> · <a href="https://docs.spring.io/spring-framework/reference/core/beans/factory-scopes.html">Bean 作用域</a>
+</footer>
+</main>
+<script>
+const modes = {
+  manual: {
+    owner: '两个入口各自创建', objects: 'new × 2', action: '自建',
+    result: '下单自己创建 #1，查单自己创建 #2。两个入口都要知道怎样构造订单服务。'
+  },
+  single: {
+    owner: 'Spring 容器 · 单例登记表', objects: 'orderService → #1', action: '注入',
+    result: '两个入口都拿到 #1。同一容器里，同一个单例 Bean 定义对应一个共享实例。'
+  },
+  proto: {
+    owner: 'Spring 容器 · 每次获取时创建', objects: '#1 和 #2', action: '注入',
+    result: '容器为下单创建 #1，为查单创建 #2。创建者仍是 Spring，变化的是对象的复用规则。'
+  }
+};
+function example(mode) {
+  if (mode === 'manual') return `class OrderService {}
+
+class CreateController {
+    private final OrderService service = new OrderService();
+}
+
+class QueryController {
+    private final OrderService service = new OrderService();
+}`;
+  const scope = mode === 'proto' ? '@Scope("prototype")\n' : '';
+  return `@Service
+${scope}class OrderService {}
+
+@RestController
+class CreateController {
+    private final OrderService service;
+
+    CreateController(OrderService service) {
+        this.service = service;
+    }
+}
+
+@RestController
+class QueryController {
+    private final OrderService service;
+
+    QueryController(OrderService service) {
+        this.service = service;
+    }
+}`;
+}
+const options = document.querySelectorAll('[data-mode]');
+function selectMode(mode) {
+  const view = modes[mode];
+  const shared = mode === 'single';
+  options.forEach(button => button.setAttribute('aria-pressed', button.dataset.mode === mode));
+  document.querySelectorAll('.flow i').forEach(arrow => arrow.textContent = view.action);
+  document.getElementById('owner').textContent = view.owner;
+  document.getElementById('objects').textContent = view.objects;
+  document.getElementById('count').textContent = shared ? '创建 1 个服务对象' : '创建 2 个服务对象';
+  document.getElementById('second').textContent = shared ? '#1' : '#2';
+  document.getElementById('sample').textContent = example(mode);
+  document.getElementById('result').textContent = view.result;
+}
+options.forEach(button => button.addEventListener('click', () => selectMode(button.dataset.mode)));
+selectMode('single');
+</script>
+</body>
+</html>

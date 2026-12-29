@@ -225,6 +225,16 @@ window.BOOK.snippets = {
 };
 window.BOOK.domains.push(window.BOOK.snippets);
 
+window.BOOK.domains.push({
+  key:'java', label:'JAVA', nav:'Java 后端', title:'Java 后端',
+  home:'java/index.html', readKey:'java-read', stateKey:'java-reading-state',
+  desc:'从下单、查单这些具体场景，理解 Spring 怎样创建和管理对象。',
+  chapters:[
+    { no:'01', title:'图解 Spring 容器、IoC 与依赖注入', file:'java/Spring-IoC.html' }
+  ],
+  extra:[]
+});
+
 // 领域目录页自动进站点导航，再补上尾部的固定栏目。
 window.BOOK.domains.forEach(function (d) {
   if (d.home && d.nav) window.BOOK.siteNav.push({ label: d.nav, file: d.home });
