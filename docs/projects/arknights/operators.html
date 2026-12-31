@@ -4,46 +4,43 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>卫戍协议·规程｜干员图鉴</title>
-<link rel="icon" href="data:,">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css">
+<meta name="theme-color" content="#141820">
+<link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+<link rel="stylesheet" href="assets/style.css?v=20261231-guide">
+<script defer src="assets/guide.js?v=20261231-guide"></script>
 </head>
 <body>
-<nav class="topnav">
-  <div class="brand"><span class="sys">S.W.E.E.P. // STRONGHOLD</span><b>卫戍协议·规程</b></div>
-  <ol>
-    <li><a href="index.html">模式与玩法</a></li>
-    <li><a href="pacts.html">盟约发育</a></li>
-    <li><a href="comp.html">阵容配置</a></li>
-    <li><a class="active" href="operators.html">干员图鉴</a></li>
-    <li><a href="strategies.html">策略一览</a></li>
-    <li><a href="bosses.html">假想敌</a></li>
-  </ol>
-</nav>
-
-<div class="wrap">
-
-<header class="hero">
-  <div class="sysline">OPERATOR DATABASE // 干员数据库</div>
-  <h1>干员图鉴：盟约归属与特质</h1>
-  <p class="lede">按核心盟约分组，附盟约以徽章标注。特质分<b>初始 / 精锐</b>两档（精锐 = 三合一后）。数据源 PRTS 干员数据库 + 2026-12-02「调整 1.0.1」（2026-12-03 核对）。点下面的小徽章可以只看带该盟约的干员。</p>
+<a class="skip-guide" href="#main">跳到正文</a>
+<header class="topnav">
+  <div class="nav-inner">
+    <a class="brand" href="index.html"><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10l-7 5-7-5z"/><path d="M8.5 11h7m-3.5-3.5v7"/></svg><b>卫戍协议<span>·规程</span></b></a>
+    <button class="nav-toggle" type="button" aria-controls="guide-nav" aria-expanded="false" hidden><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>导航</span></button>
+    <nav id="guide-nav" aria-label="攻略站导航"><ul>
+      <li><a href="index.html">玩法</a></li>
+      <li><a href="pacts.html">盟约发育</a></li>
+      <li><a href="comp.html">阵容配置</a></li>
+      <li><a aria-current="page" href="operators.html">干员图鉴</a></li>
+      <li><a href="strategies.html">策略</a></li>
+      <li><a href="bosses.html">假想敌</a></li>
+    </ul></nav>
+    <a class="site-return" href="../index.html" aria-label="返回独立项目" title="返回独立项目"><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H6m5-5-5 5 5 5"/></svg><span>项目</span></a>
+  </div>
 </header>
 
-<div class="filters" id="filters">
-  <input type="search" id="q" placeholder="搜索干员名…" aria-label="搜索干员">
-  <span class="modeseg" id="modeseg" title="勾选多个盟约时的匹配方式：任一=并集，同时=交集">
-    <button type="button" class="fchip on" data-m="or">任一</button>
-    <button type="button" class="fchip" data-m="and">同时</button>
-  </span>
-  <span id="chips"></span>
-  <span class="flabel">触发</span><span id="tchips"></span>
-</div>
+<main class="wrap catalog" id="main" tabindex="-1">
 
-<div id="noneMsg" style="display:none;padding:12px 14px;border:1px dashed var(--line);color:var(--ink-faint);font-size:13.5px;margin:14px 0">没有干员同时具备所选的全部盟约——切回「任一」可看并集。</div>
+<header class="hero">
+    <h1>干员图鉴</h1>
+  <p class="lede">按名字、等阶、盟约和特质查找 144 名干员。点盟约徽章看发育思路，点「去配阵」可在配置器中找到该干员。</p>
+</header>
+
+<div class="filter-panel" id="filters" aria-label="干员筛选"></div>
+<div class="result-bar"><span id="catalog-count" role="status">144 名干员</span><span>特质含初始与精锐数值</span></div>
+<div class="guide-empty" id="catalog-empty" hidden><strong>没有匹配的干员</strong><p></p><button class="guide-action" type="button">清除筛选</button></div>
 
 <div id="oplist">
 
-  <div class="opgroup" data-g="炎"><h3>炎<span class="en">买卖 / 元素爆发双引擎</span></h3>
+  <div class="opgroup" data-g="炎"><h3>炎<span class="en">买卖 / 元素爆发双引擎</span><span class="group-count"></span></h3>
     <div class="op" data-p="炎 坚守" data-n="拜松"><div class="nm">拜松</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">获得时</span> 炎/坚守 +2（精锐 +4）</div></div>
     <div class="op" data-p="炎 精准" data-n="截云"><div class="nm">截云</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">精准</span></div><div class="trait"><span class="tag">获得时</span> 获得 = 当前调度中心等级的炎层（精锐 = 等级两倍）</div></div>
     <div class="op" data-p="炎 聚合" data-n="风絮"><div class="nm">风絮</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">聚合</span></div><div class="trait"><span class="tag">休整期结束时</span> 本回合每获得 1 名干员，炎/聚合 +2（上限 16）<br>精锐 +4（上限 32）</div></div>
@@ -56,7 +53,7 @@
     <div class="op" data-p="炎 奥术" data-n="夕"><div class="nm">夕</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">炎</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">休整期结束时</span> 本回合每获得 1 名干员，炎/奥术 +2（上限 24）<br>精锐 +4（上限 48）</div></div>
   </div>
 
-  <div class="opgroup" data-g="萨尔贡"><h3>萨尔贡<span class="en">开技能循环流</span></h3>
+  <div class="opgroup" data-g="萨尔贡"><h3>萨尔贡<span class="en">开技能循环流</span><span class="group-count"></span></h3>
     <div class="op" data-p="萨尔贡 独行" data-n="艾丝黛尔"><div class="nm">艾丝黛尔</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">萨尔贡</span><span class="chip">独行</span></div><div class="trait"><span class="tag">战斗中</span> 每次开技能，萨尔贡 +3（上限 3）<br>精锐 +6（上限 6）</div></div>
     <div class="op" data-p="萨尔贡 坚守" data-n="泡泡"><div class="nm">泡泡</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">萨尔贡</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">战斗中</span> 每次开技能，萨/坚守 +5（上限 5）<br>精锐 +10（上限 10）</div></div>
     <div class="op" data-p="萨尔贡 聚合" data-n="莎草"><div class="nm">莎草</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">萨尔贡</span><span class="chip">聚合</span></div><div class="trait"><span class="tag">战斗中</span> 每次开技能，给身前 1 格干员回复 2 技力（精锐 4）——引擎的充电宝</div></div>
@@ -69,7 +66,7 @@
     <div class="op" data-p="萨尔贡" data-n="真言"><div class="nm">真言</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">萨尔贡</span></div><div class="trait"><span class="tag">战斗中</span> 萨尔贡每叠 5 层，攻击力 +1%（精锐 +2%）</div></div>
   </div>
 
-  <div class="opgroup" data-g="维多利亚"><h3>维多利亚<span class="en">装备体系，休整期叠层</span></h3>
+  <div class="opgroup" data-g="维多利亚"><h3>维多利亚<span class="en">装备体系，休整期叠层</span><span class="group-count"></span></h3>
     <div class="op" data-p="维多利亚" data-n="慕斯"><div class="nm">慕斯</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">维多利亚</span></div><div class="trait"><span class="tag">休整期结束时</span> 维多利亚 +3（精锐 +6）</div></div>
     <div class="op" data-p="维多利亚 奥术" data-n="Miss.Christine"><div class="nm">Miss.Christine</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">维多利亚</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">休整期结束时</span> 维/奥术 +3（精锐 +6）</div></div>
     <div class="op" data-p="维多利亚 谢拉格" data-n="哈洛德"><div class="nm">哈洛德</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">维多利亚</span><span class="chip hot">谢拉格</span></div><div class="trait"><span class="tag">获得时</span> 自身所属盟约 +4（精锐 +8，无需激活）<br><span class="tag">战斗中</span> 维/谢每叠 5 层，攻击力 +1%（精锐 +2%）</div></div>
@@ -81,7 +78,7 @@
     <div class="op" data-p="维多利亚" data-n="酒神"><div class="nm">酒神</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">维多利亚</span></div><div class="trait"><span class="tag">进入休整期时</span> 获得随机装备 ×1（不高于当前商店等级）（精锐 ×2）</div></div>
   </div>
 
-  <div class="opgroup" data-g="谢拉格"><h3>谢拉格<span class="en">冻结控制，战斗叠层</span></h3>
+  <div class="opgroup" data-g="谢拉格"><h3>谢拉格<span class="en">冻结控制，战斗叠层</span><span class="group-count"></span></h3>
     <div class="op" data-p="谢拉格 坚守" data-n="角峰"><div class="nm">角峰</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">谢拉格</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">获得时</span> 谢拉格 +1（每次触发后升级，至多 8 层）</div></div>
     <div class="op" data-p="谢拉格 精准" data-n="雪猎"><div class="nm">雪猎</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">谢拉格</span><span class="chip">精准</span></div><div class="trait"><span class="tag">获得时</span> 谢/精准 +4（精锐 +8）——投资人 ×3 下一次买入最多 24 层</div></div>
     <div class="op" data-p="谢拉格" data-n="极光"><div class="nm">极光</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">谢拉格</span></div><div class="trait"><span class="tag">战斗中</span> 对每名敌人首次造成伤害时，使其寒冷 4 秒（精锐 8 秒）</div></div>
@@ -93,7 +90,7 @@
     <div class="op" data-p="卡西米尔 谢拉格 莱塔尼亚" data-n="锏"><div class="nm">锏</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip hot">谢拉格</span><span class="chip hot">莱塔尼亚</span></div><div class="trait"><span class="tag">获得时</span> 自身所属盟约 +8（精锐 +16，无需激活）<br><span class="tag">部署时</span> 已激活盟约 +8（精锐 +16，每场至多 24/48）</div></div>
   </div>
 
-  <div class="opgroup" data-g="阿戈尔"><h3>阿戈尔<span class="en">吞噬 + 部署叠层</span></h3>
+  <div class="opgroup" data-g="阿戈尔"><h3>阿戈尔<span class="en">吞噬 + 部署叠层</span><span class="group-count"></span></h3>
     <div class="op" data-p="阿戈尔 不屈" data-n="幽灵鲨"><div class="nm">幽灵鲨</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">阿戈尔</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 阿戈尔 +1（上限 1）<br>精锐 +2（上限 2）</div></div>
     <div class="op" data-p="阿戈尔 助力" data-n="安哲拉"><div class="nm">安哲拉</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">阿戈尔</span><span class="chip">助力</span></div><div class="trait"><span class="tag">战斗中</span> 每击倒 1 名敌人或我方干员，阿/助力 +3（上限 9）<br>精锐 +6（上限 18）</div></div>
     <div class="op" data-p="阿戈尔 坚守" data-n="深巡"><div class="nm">深巡</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">阿戈尔</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 阿每叠 20 层：自身及周围 4 格攻速 +1，持续 30 秒（精锐改为每 10 层）</div></div>
@@ -106,7 +103,7 @@
     <div class="op" data-p="阿戈尔" data-n="克莱门莎"><div class="nm">克莱门莎</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">阿戈尔</span></div><div class="trait"><span class="tag">战斗开始时</span> 阿每叠 20 层：全场敌人侵蚀损伤冷却恢复 +1%（精锐每 10 层）</div></div>
   </div>
 
-  <div class="opgroup" data-g="叙拉古"><h3>叙拉古<span class="en">击杀 / 刷新混合叠层</span></h3>
+  <div class="opgroup" data-g="叙拉古"><h3>叙拉古<span class="en">击杀 / 刷新混合叠层</span><span class="group-count"></span></h3>
     <div class="op" data-p="叙拉古 独行" data-n="拉普兰德"><div class="nm">拉普兰德</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">叙拉古</span><span class="chip">独行</span></div><div class="trait"><span class="tag">获得时</span> 叙拉古 +3（精锐 +6）</div></div>
     <div class="op" data-p="莱塔尼亚 叙拉古 奇迹" data-n="复奏"><div class="nm">复奏</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip hot">叙拉古</span><span class="chip">奇迹</span></div><div class="trait"><span class="tag">刷新时</span> 本回合首次主动刷新：莱/叙 +3，整备区也生效（精锐 +6）</div></div>
     <div class="op" data-p="叙拉古" data-n="奥斯塔"><div class="nm">奥斯塔</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">叙拉古</span></div><div class="trait"><span class="tag">获得时</span> 免费刷新 ×1；触发 2 次后升级，至多 3 次</div></div>
@@ -119,7 +116,7 @@
     <div class="op" data-p="叙拉古 奥术" data-n="荒芜拉普兰德"><div class="nm">荒芜拉普兰德</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">叙拉古</span><span class="chip">奥术</span></div><div class="trait"><span class="tag">战斗中</span> 每击倒 1 名敌人，叙拉古 +2（上限 20）<br><b>精锐时全体叙干员都获得此特质</b>（每击倒 +4，上限 40）</div></div>
   </div>
 
-  <div class="opgroup" data-g="卡西米尔"><h3>卡西米尔<span class="en">部署 / 送死循环叠层</span></h3>
+  <div class="opgroup" data-g="卡西米尔"><h3>卡西米尔<span class="en">部署 / 送死循环叠层</span><span class="group-count"></span></h3>
     <div class="op" data-p="卡西米尔 助力" data-n="野鬃"><div class="nm">野鬃</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip">助力</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 卡西米尔 +1（每回合上限 2）<br>精锐 +2（上限 4）</div></div>
     <div class="op" data-p="卡西米尔 不屈" data-n="砾"><div class="nm">砾</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 卡/不屈 +2（每场上限 12）<br>精锐 +4（上限 24）</div></div>
     <div class="op" data-p="卡西米尔 突袭" data-n="瑕光"><div class="nm">瑕光</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip">突袭</span></div><div class="trait"><span class="tag">战斗中</span> 部署时 自身已激活盟约 +3（每场上限 9）<br>精锐 +6（上限 18）</div></div>
@@ -131,7 +128,7 @@
     <div class="op" data-p="卡西米尔 突袭" data-n="耀骑士临光"><div class="nm">耀骑士临光</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">卡西米尔</span><span class="chip">突袭</span></div><div class="trait"><span class="tag">战斗中</span> 被击倒时召唤整备区最右侧卡/突袭干员，双方 +6（每人每回合上限 12）<br>精锐 +12（上限 24）</div></div>
   </div>
 
-  <div class="opgroup" data-g="乌萨斯"><h3>乌萨斯<span class="en">击杀临时层，转化是命脉</span></h3>
+  <div class="opgroup" data-g="乌萨斯"><h3>乌萨斯<span class="en">击杀临时层，转化是命脉</span><span class="group-count"></span></h3>
     <div class="op" data-p="乌萨斯 不屈" data-n="折桠"><div class="nm">折桠</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">不屈</span></div><div class="trait"><span class="tag">进入休整期时</span> 转化 2 层乌临时层为固定层（精锐 4 层）</div></div>
     <div class="op" data-p="乌萨斯" data-n="烈夏"><div class="nm">烈夏</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">乌萨斯</span></div><div class="trait"><span class="tag">战斗开始时</span> 乌临时层 +4（精锐 +8）</div></div>
     <div class="op" data-p="乌萨斯 奥术" data-n="真理"><div class="nm">真理</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">奥术</span></div><div class="trait">购买价格固定为 1——乌萨斯版存钱罐</div></div>
@@ -144,7 +141,7 @@
     <div class="op" data-p="乌萨斯 奥术 协防干员" data-n="塔露拉"><div class="nm">塔露拉</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">乌萨斯</span><span class="chip">奥术</span><span class="chip">协防干员</span></div><div class="trait"><span class="tag">战斗中</span> 乌盟约强化：击倒临时层 4→6 层（6 乌时 6→8 层）<br>精锐 6→8 层（6 乌 8→10 层）</div></div>
   </div>
 
-  <div class="opgroup" data-g="伊比利亚"><h3>伊比利亚<span class="en">售价叠层流</span></h3>
+  <div class="opgroup" data-g="伊比利亚"><h3>伊比利亚<span class="en">售价叠层流</span><span class="group-count"></span></h3>
     <div class="op" data-p="伊比利亚" data-n="深靛"><div class="nm">深靛</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">伊比利亚</span></div><div class="trait"><span class="tag">休整期结束时</span> 伊比利亚 +3（精锐 +6）</div></div>
     <div class="op" data-p="伊比利亚" data-n="蓝毒"><div class="nm">蓝毒</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">伊比利亚</span></div><div class="trait"><span class="tag">战斗中</span> 伊每叠 2 层，攻击力 +1%（精锐每 1 层 +1%）</div></div>
     <div class="op" data-p="伊比利亚 聚合" data-n="瑰盐"><div class="nm">瑰盐</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">伊比利亚</span><span class="chip">聚合</span></div><div class="trait"><span class="tag">战斗中</span> 伊每叠 3 层，攻击力 +1%（精锐 +2%）</div></div>
@@ -157,7 +154,7 @@
     <div class="op" data-p="伊比利亚 迅捷" data-n="引星棘刺"><div class="nm">引星棘刺</div><div class="tier">Ⅵ</div><div class="pacts"><span class="chip hot">伊比利亚</span><span class="chip">迅捷</span></div><div class="trait"><span class="tag">休整期结束时</span> 伊/迅捷 +16（精锐 +32）</div></div>
   </div>
 
-  <div class="opgroup" data-g="莱塔尼亚"><h3>莱塔尼亚<span class="en">击杀召唤滚场面</span></h3>
+  <div class="opgroup" data-g="莱塔尼亚"><h3>莱塔尼亚<span class="en">击杀召唤滚场面</span><span class="group-count"></span></h3>
     <div class="op" data-p="莱塔尼亚 独行" data-n="地灵"><div class="nm">地灵</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip">独行</span></div><div class="trait"><span class="tag">战斗中</span> 范围内每有敌人被击倒，莱塔尼亚 +2（每回合上限 4）<br>精锐 +4（上限 8）</div></div>
     <div class="op" data-p="莱塔尼亚 精准" data-n="折光"><div class="nm">折光</div><div class="tier">Ⅱ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip">精准</span></div><div class="trait"><span class="tag">休整期结束时</span> 莱塔尼亚 +4（精锐 +8）</div></div>
     <div class="op" data-p="莱塔尼亚 坚守" data-n="车尔尼"><div class="nm">车尔尼</div><div class="tier">Ⅲ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip">坚守</span></div><div class="trait"><span class="tag">获得时</span> 获得「莱塔尼亚小鼓」×1（精锐 ×2）</div></div>
@@ -166,7 +163,7 @@
     <div class="op" data-p="莱塔尼亚 聚合 远见" data-n="纯烬艾雅法拉"><div class="nm">纯烬艾雅法拉</div><div class="tier">Ⅴ</div><div class="pacts"><span class="chip hot">莱塔尼亚</span><span class="chip">聚合</span><span class="chip">远见</span></div><div class="trait"><span class="tag">战斗中</span> 范围内每有敌人被击倒，莱/聚合 +2（每场上限 20）<br>精锐 +4（上限 40）</div></div>
   </div>
 
-  <div class="opgroup" data-g="附盟约专属"><h3>附盟约专属<span class="en">没有核心盟约的干员——凑小羁绊 / 通用件</span></h3>
+  <div class="opgroup" data-g="附盟约专属"><h3>附盟约专属<span class="en">没有核心盟约的干员——凑小羁绊 / 通用件</span><span class="group-count"></span></h3>
     <div class="op" data-p="协防干员" data-n="镜匠"><div class="nm">镜匠</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">协防干员</span></div><div class="trait"><span class="tag">休整期结束时</span> 已激活的附加盟约 +1；精锐时在整备区也生效</div></div>
     <div class="op" data-p="精准" data-n="灰喉"><div class="nm">灰喉</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">精准</span></div><div class="trait"><span class="tag">获得时</span> 精准 +2（精锐 +4）</div></div>
     <div class="op" data-p="迅捷 灵巧" data-n="陨星"><div class="nm">陨星</div><div class="tier">Ⅰ</div><div class="pacts"><span class="chip">迅捷</span><span class="chip">灵巧</span></div><div class="trait"><span class="tag">战斗中</span> 每次开技能，迅捷/灵巧 +1（每回合上限 2）<br>精锐 +2（上限 4）</div></div>
@@ -223,112 +220,11 @@
 </div>
 
 <footer>特质数据源：PRTS 盟约记录「干员数据库」+ 2026-12-02「调整 1.0.1」（2026-12-03 核对）。「精锐」= 三个同名初始干员合成后的状态。矩 / 乌有已暂离，新增镜匠 / 截云 / 诗怀雅。数值随平衡补丁变动，以游戏内为准。</footer>
-</div>
+</main>
 
-<script>
-  // 盟约筛选（多选 OR）+ 名称搜索
-  (function(){
-    var pacts = ["炎","萨尔贡","维多利亚","谢拉格","阿戈尔","叙拉古","卡西米尔","乌萨斯","伊比利亚","莱塔尼亚","精准","迅捷","灵巧","奇迹","远见","投资人","突袭","不屈","坚守","助力","协防干员","聚合","奥术","调和","独行"];
-    var chipsBox = document.getElementById('chips');
-    var selected = new Set();
-    pacts.forEach(function(p){
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'fchip'; b.textContent = p;
-      b.addEventListener('click', function(){
-        if(selected.has(p)){ selected.delete(p); b.classList.remove('on'); }
-        else { selected.add(p); b.classList.add('on'); }
-        apply();
-      });
-      chipsBox.appendChild(b);
-    });
-    var q = document.getElementById('q');
-    q.addEventListener('input', apply);
-
-    /* 触发时机归类 + 筛选章 */
-    var TRIGS = ['获得时','休整期','战斗','刷新','售出','特殊','常驻'];
-    function trigBucket(t){
-      t = (t || '').trim();
-      if(!t) return '常驻';
-      if(t.indexOf('获得时') === 0) return '获得时';
-      if(t.indexOf('休整期') !== -1) return '休整期';
-      if(t.indexOf('战斗') === 0) return '战斗';
-      if(t.indexOf('刷新') === 0) return '刷新';
-      if(t.indexOf('售出') === 0) return '售出';
-      if(t.indexOf('特异化') === 0) return '特殊';
-      return '常驻';
-    }
-    document.querySelectorAll('.op').forEach(function(op){
-      var tag = op.querySelector('.trait .tag');
-      op.dataset.tr = trigBucket(tag ? tag.textContent : '');
-    });
-    var tsel = [];
-    var tchipsBox = document.getElementById('tchips');
-    TRIGS.forEach(function(t){
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'fchip'; b.textContent = t;
-      b.addEventListener('click', function(){
-        var i = tsel.indexOf(t);
-        if(i === -1){ tsel.push(t); b.classList.add('on'); }
-        else { tsel.splice(i,1); b.classList.remove('on'); }
-        apply();
-      });
-      tchipsBox.appendChild(b);
-    });
-
-    var fmode = 'or';
-    try{ if(localStorage.getItem('sg_fmode') === 'and') fmode = 'and'; }catch(e){}
-    var seg = document.getElementById('modeseg');
-    if(seg){
-      seg.addEventListener('click', function(ev){
-        var b = ev.target.closest('button[data-m]');
-        if(!b) return;
-        fmode = b.dataset.m;
-        seg.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x.dataset.m === fmode); });
-        try{ localStorage.setItem('sg_fmode', fmode); }catch(e){}
-        apply();
-      });
-      seg.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x.dataset.m === fmode); });
-    }
-
-    function apply(){
-      var kw = q.value.trim().toLowerCase();
-      var groups = document.querySelectorAll('.opgroup');
-      var sel = Array.from(selected);
-      var total = 0;
-      groups.forEach(function(g){
-        var visible = 0;
-        g.querySelectorAll('.op').forEach(function(op){
-          var tags = (op.dataset.p || '').split(' ').filter(Boolean);
-          var okP;
-          if(sel.length === 0) okP = true;
-          else if(fmode === 'and') okP = sel.every(function(s){ return tags.indexOf(s) !== -1; });
-          else okP = tags.some(function(t){ return sel.indexOf(t) !== -1; });
-          var okT = tsel.length === 0 || tsel.indexOf(op.dataset.tr) !== -1;
-          var okQ = !kw || (op.dataset.n || '').toLowerCase().indexOf(kw) !== -1;
-          var show = okP && okQ && okT;
-          op.style.display = show ? '' : 'none';
-          if(show) visible++;
-        });
-        g.style.display = visible ? '' : 'none';
-        total += visible;
-      });
-      var msg = document.getElementById('noneMsg');
-      if(msg) msg.style.display = (total === 0 && (sel.length > 0 || tsel.length > 0)) ? '' : 'none';
-    }
-  })();
-
-  /* 干员头像 */
-  document.querySelectorAll('.op .nm').forEach(function(nm){
-    var op = nm.closest('.op'); var n = op.dataset.n || '';
-    var w = document.createElement('span');
-    w.className = 'av sm'; w.dataset.ch = n.charAt(0);
-    var img = document.createElement('img');
-    img.loading = 'lazy'; img.alt = n;
-    img.src = 'assets/img/avatar/' + encodeURIComponent(n) + '.png';
-    img.addEventListener('error', function(){ img.remove(); });
-    w.appendChild(img);
-    nm.insertBefore(w, nm.firstChild);
-  });
-</script>
+<script defer src="assets/data.js?v=20261231-guide"></script>
+<script defer src="assets/rules.js?v=20261231-guide"></script>
+<script defer src="assets/filters.js?v=20261231-guide"></script>
+<script defer src="assets/catalog.js?v=20261231-guide"></script>
 </body>
 </html>

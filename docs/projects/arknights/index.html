@@ -4,51 +4,61 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>卫戍协议·规程｜模式与玩法</title>
-<link rel="icon" href="data:,">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css">
+<meta name="theme-color" content="#141820">
+<link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+<link rel="stylesheet" href="assets/style.css?v=20261231-guide">
+<script defer src="assets/guide.js?v=20261231-guide"></script>
 </head>
 <body>
-<nav class="topnav">
-  <div class="brand"><span class="sys">S.W.E.E.P. // STRONGHOLD</span><b>卫戍协议·规程</b></div>
-  <ol>
-    <li><a class="active" href="index.html">模式与玩法</a></li>
-    <li><a href="pacts.html">盟约发育</a></li>
-    <li><a href="comp.html">阵容配置</a></li>
-    <li><a href="operators.html">干员图鉴</a></li>
-    <li><a href="strategies.html">策略一览</a></li>
-    <li><a href="bosses.html">假想敌</a></li>
-  </ol>
-</nav>
-
-<div class="wrap">
-
-<header class="hero">
-  <div class="sysline">STRONGHOLD PROTOCOL // 规程赛季常驻</div>
-  <h1>卫戍协议：模式与玩法</h1>
-  <p class="lede">塔防 × 自走棋：每回合休整期买干员、买装备、升本，然后自动战斗。胜负手不在干员练度，而在 <b>盟约叠层速度</b> 与 <b>升本节奏</b>——前期卖血发育是机制设计，中后期难度陡增，最后一个回合杀 Boss。</p>
-  <div class="loop">
-    <div class="stage"><div class="t">休整期</div><div class="d">招募 / 三合一 / 装备 / 升本</div></div>
-    <div class="chev">&gt;&gt;</div>
-    <div class="stage"><div class="t">作战期</div><div class="d">全自动战斗</div></div>
-    <div class="chev">&gt;&gt;</div>
-    <div class="stage"><div class="t">联防期</div><div class="d">联机接盘残敌，不叠层</div></div>
-    <div class="chev">&gt;&gt;</div>
-    <div class="stage"><div class="t">领袖轮</div><div class="d">第 14 回合（标准第 9 回合）</div></div>
+<a class="skip-guide" href="#main">跳到正文</a>
+<header class="topnav">
+  <div class="nav-inner">
+    <a class="brand" href="index.html"><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10l-7 5-7-5z"/><path d="M8.5 11h7m-3.5-3.5v7"/></svg><b>卫戍协议<span>·规程</span></b></a>
+    <button class="nav-toggle" type="button" aria-controls="guide-nav" aria-expanded="false" hidden><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>导航</span></button>
+    <nav id="guide-nav" aria-label="攻略站导航"><ul>
+      <li><a aria-current="page" href="index.html">玩法</a></li>
+      <li><a href="pacts.html">盟约发育</a></li>
+      <li><a href="comp.html">阵容配置</a></li>
+      <li><a href="operators.html">干员图鉴</a></li>
+      <li><a href="strategies.html">策略</a></li>
+      <li><a href="bosses.html">假想敌</a></li>
+    </ul></nav>
+    <a class="site-return" href="../index.html" aria-label="返回独立项目" title="返回独立项目"><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H6m5-5-5 5 5 5"/></svg><span>项目</span></a>
   </div>
-  <div class="herometa">
+</header>
+
+<main class="wrap brief" id="main" tabindex="-1">
+
+<header class="hero brief-hero">
+  <div><h1>卫戍协议<span>·规程</span></h1>
+  <p class="lede">塔防 × 自走棋：每回合休整期买干员、买装备、升本，然后自动战斗。前期用生命换发育，中后期靠<b>盟约叠层</b>和<b>升本节奏</b>打过领袖轮。</p>
+  <div class="brief-actions"><a class="guide-action primary" href="comp.html">打开阵容配置器 <svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5"/></svg></a><a href="#s2">查看发育框架</a></div></div>
+  <svg class="brief-plot" viewBox="0 0 470 263" focusable="false" aria-hidden="true">
+  <defs><pattern id="brief-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0v24" fill="none" stroke="currentColor" stroke-opacity=".22"/></pattern></defs>
+  <path d="M25 21h420v219H25z" fill="url(#brief-grid)" stroke="currentColor" stroke-opacity=".35"/>
+  <path d="M25 42V21h21m378 0h21v21M25 219v21h21m378 0h21v-21" fill="none" stroke="currentColor"/>
+  <path d="M55 163h72l38-38h67l38 38h56l54-54h36M55 195h110l39-39m31-73 29-29h66l23 23h63M86 140l37-37h59" stroke="currentColor" stroke-opacity=".5" fill="none" stroke-dasharray="3 5"/>
+  <path class="plot-route" d="M73 176h55l49-49h64l51-51h52l26 26h38" fill="none" stroke-width="2"/>
+  <g class="plot-route" fill="var(--panel)" stroke-width="2"><circle cx="73" cy="176" r="5"/><circle cx="177" cy="127" r="5"/><circle cx="292" cy="76" r="5"/><circle cx="408" cy="102" r="7"/><circle cx="408" cy="102" r="15" fill="none" stroke-opacity=".35"/></g>
+  <g fill="currentColor" font-family="ui-monospace, monospace" font-size="11" letter-spacing="2"><text x="55" y="53">FIELD GUIDE</text><text x="417" y="212" text-anchor="end">STRONGHOLD PROTOCOL</text></g>
+  <g class="plot-labels" font-family="system-ui, sans-serif" font-size="13" font-weight="650"><text x="57" y="204">休整</text><text x="160" y="108">作战</text><text x="275" y="58">联防</text><text x="381" y="137">领袖轮</text></g>
+</svg>
+</header>
+<nav class="brief-paths" aria-label="攻略速查"><a href="pacts.html"><span><b>选盟约</b><small>查核心叠层卡和发育路线</small></span><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5"/></svg></a><a href="operators.html"><span><b>查干员</b><small>按等阶、盟约和触发时机筛选</small></span><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5"/></svg></a><a href="strategies.html"><span><b>挑策略</b><small>查开局分队效果与解锁条件</small></span><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5"/></svg></a><a href="bosses.html"><span><b>备战领袖</b><small>查领袖和特训敌人对策</small></span><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5"/></svg></a></nav>
+<ol class="round-flow" aria-label="对局流程"><li><span class="round-num">01</span><div><b>休整期</b><small>招募、装备、升本</small></div></li><li><span class="round-num">02</span><div><b>作战期</b><small>自动战斗</small></div></li><li><span class="round-num">03</span><div><b>联防期</b><small>联机接盘残敌</small></div></li><li><span class="round-num">04</span><div><b>领袖轮</b><small>标准第 9 回合，其他难度最晚第 14 回合</small></div></li></ol>
+<div class="herometa">
     <span>数据源 <b>PRTS 盟约记录「干员数据库」</b></span>
     <span>核对日期 <b>2026-12-03</b></span><span>补丁 <b>调整 1.0.1（12-02）</b></span>
     <span class="warn">平衡补丁后以游戏内数值为准</span>
   </div>
-</header>
+<nav class="guide-outline" aria-label="本页目录"><a href="#s1">模式机制</a><a href="#s2">发育框架</a><a href="#s21">利息流</a><a href="#s3">上手要领</a><a href="#s10">参考来源</a></nav>
 
 <section id="s1">
   <div class="sechead"><span class="no">01</span><h2>模式机制速览</h2></div>
   <p class="sub">规程常驻赛季的规则底座</p>
   <ul class="plain">
-    <li><b>流程</b>：休整期（招募 / 三同名合成精锐 / 装备 / 升本）→ 作战期（全自动）→ 联防期（联机，失败者的残敌由成功者接盘，联防期不叠层）。</li>
-    <li><b>调度中心（商店）1~6 阶</b>：等级决定刷出干员的等阶；三个同名初始干员自动晋升 1 名精锐干员（等阶 +1，且临时刷新 3 名高一阶免费干员三选一——白嫖商店刷新的来源）。</li>
+    <li><b>流程</b>：休整期（招募 / 合成精锐 / 装备 / 升本）→ 作战期（全自动）→ 联防期（联机，失败者的残敌由成功者接盘，联防期不叠层）。</li>
+    <li><b>调度中心（商店）1~6 阶</b>：等级决定刷出干员的等阶；通常三个同名初始干员自动晋升 1 名精锐干员（等阶 +1，且临时刷新 3 名高一阶免费干员三选一——白嫖商店刷新的来源）。<a href="operators.html?op=%E6%98%9F%E6%9E%81">星极</a>两张即可合成精锐。</li>
     <li><b>自选干员</b>：第Ⅴ、Ⅵ阶各有 6 个自选槽位，开局各选 0~2 名、合计至多 4 名六星/五星；自选干员没有特质，其所属核心盟约被 ban 时不能选。</li>
     <li><b>助战</b>：缺口干员可用同名助战补位，上限 30 名；不补位的由系统原型干员顶替。</li>
     <li><b>核心盟约（激活需 3 人）</b>：炎 / 萨尔贡 / 维多利亚 / 谢拉格 / 阿戈尔 / 叙拉古 / 卡西米尔 / 乌萨斯 / 伊比利亚 / 莱塔尼亚（规程现役十盟约；<a href="pacts.html#latelan">拉特兰</a>本季不在池）。</li>
@@ -146,9 +156,9 @@
     <li>巴哈姆特「盟约上下差异整理&相关细节」（各阵营深度思路；干员名单为盟约赛季，已按规程名单校订）</li>
     <li>2026-11-08 常驻化更新说明（自选干员 / 赛季制 / 合成装备 / 新盟约）</li>
   </ul>
-  <footer>本站为社区攻略整理，数值随平衡补丁变动，以游戏内为准。框架与思路比数值更耐用。<br>G:\Sumire\vibecoding\projects\arknights ｜ 初版 2026-11-15 ｜ 更新 2026-12-03（调整 1.0.1）</footer>
+  <footer>本站为社区攻略整理，数值随平衡补丁变动，以游戏内为准。框架与思路比数值更耐用。<br>初版 2026-11-15 · 资料更新 2026-12-03（调整 1.0.1）</footer>
 </section>
 
-</div>
+</main>
 </body>
 </html>

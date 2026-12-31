@@ -4,43 +4,51 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>卫戍协议·规程｜假想敌</title>
-<link rel="icon" href="data:,">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css">
+<meta name="theme-color" content="#141820">
+<link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+<link rel="stylesheet" href="assets/style.css?v=20261231-guide">
+<script defer src="assets/guide.js?v=20261231-guide"></script>
 </head>
 <body>
-<nav class="topnav">
-  <div class="brand"><span class="sys">S.W.E.E.P. // STRONGHOLD</span><b>卫戍协议·规程</b></div>
-  <ol>
-    <li><a href="index.html">模式与玩法</a></li>
-    <li><a href="pacts.html">盟约发育</a></li>
-    <li><a href="comp.html">阵容配置</a></li>
-    <li><a href="operators.html">干员图鉴</a></li>
-    <li><a href="strategies.html">策略一览</a></li>
-    <li><a class="active" href="bosses.html">假想敌</a></li>
-  </ol>
-</nav>
+<a class="skip-guide" href="#main">跳到正文</a>
+<header class="topnav">
+  <div class="nav-inner">
+    <a class="brand" href="index.html"><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10l-7 5-7-5z"/><path d="M8.5 11h7m-3.5-3.5v7"/></svg><b>卫戍协议<span>·规程</span></b></a>
+    <button class="nav-toggle" type="button" aria-controls="guide-nav" aria-expanded="false" hidden><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>导航</span></button>
+    <nav id="guide-nav" aria-label="攻略站导航"><ul>
+      <li><a href="index.html">玩法</a></li>
+      <li><a href="pacts.html">盟约发育</a></li>
+      <li><a href="comp.html">阵容配置</a></li>
+      <li><a href="operators.html">干员图鉴</a></li>
+      <li><a href="strategies.html">策略</a></li>
+      <li><a aria-current="page" href="bosses.html">假想敌</a></li>
+    </ul></nav>
+    <a class="site-return" href="../index.html" aria-label="返回独立项目" title="返回独立项目"><svg class="guide-icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H6m5-5-5 5 5 5"/></svg><span>项目</span></a>
+  </div>
+</header>
 
-<div class="wrap">
+<main class="wrap" id="main" tabindex="-1">
 
 <header class="hero">
-  <div class="sysline">HOSTILE INTEL // 敌方资料</div>
-  <h1>假想敌：领袖与特训敌人</h1>
+    <h1>假想敌：领袖与特训敌人</h1>
   <p class="lede">每局作战前会公布<b>最终领袖</b>和本次的<b>特训敌人组合</b>（按行为特征分九类，每个波次只出现一类）。领袖血量随难度和规程等级（1~20）增长——以盐风主教昆图斯为例：标准 31.4 万 / 险境 104.9 万 / 绝境 262.2 万 / 终极 437 万。</p>
 </header>
+<nav class="guide-outline" aria-label="本页目录"><a href="#b1">领袖</a><a href="#b2">特训敌人</a><a href="#b3">悬赏</a></nav>
+
 
 <section id="b1">
   <div class="sechead"><span class="no">01</span><h2>领袖一览（规程赛季轮换池）</h2></div>
   <p class="sub">共 10 名；达成特定条件可在最终攻势后进入「隐秘核心回合」挑战隐藏 Boss（失败不影响结算）</p>
-  <div class="boss"><div class="nm">盐风主教昆图斯</div><div class="meta"><span class="chip">领袖</span><span>标准 314,640 / 险境 1,048,800 / 绝境 2,622,000 / 终极 4,370,000</span></div><p>海嗣系主教，召唤体与治疗机制为主；高血量考验总伤——总伤不足时选真伤/破甲体系。</p></div>
-  <div class="boss"><div class="nm">阿利斯泰尔，帝国余晖</div><div class="meta"><span class="chip">领袖</span></div><p class="dim">机制细节待补充——以 PRTS 各敌人页面为准。</p></div>
-  <div class="boss"><div class="nm">「萨米的意志」</div><div class="meta"><span class="chip">领袖</span></div><p class="dim">机制细节待补充——以 PRTS 各敌人页面为准。</p></div>
-  <div class="boss"><div class="nm">矩兽</div><div class="meta"><span class="chip">领袖</span></div><p class="dim">机制细节待补充——以 PRTS 各敌人页面为准。</p></div>
-  <div class="boss"><div class="nm">假想敌：胄</div><div class="meta"><span class="chip">领袖</span><span class="chip">隐秘核心双数值</span></div><p>模拟造物系列；终极模拟下本体 3,940,000，隐秘核心另有 6,840,000 数值档。机制细节以 PRTS 页面为准。</p></div>
-  <div class="boss"><div class="nm">假想敌：铳 / 假想敌：管</div><div class="meta"><span class="chip">领袖</span></div><p class="dim">机制细节待补充——以 PRTS 各敌人页面为准。</p></div>
-  <div class="boss"><div class="nm">假想敌：械</div><div class="meta"><span class="chip">领袖</span><span>SP28</span></div><p>机械类造物；频次型机制，多段攻击/攻速体系处理。</p></div>
-  <div class="boss"><div class="nm">假想敌：茧</div><div class="meta"><span class="chip">领袖</span><span>SP29</span></div><p>寄生类造物；持续伤害与召唤机制，注意清理衍生单位。</p></div>
-  <div class="boss"><div class="nm">假想敌：鳍</div><div class="meta"><span class="chip">领袖</span><span>SP31</span></div><p>海嗣类造物；<b>阿戈尔盟约特攻</b>——吃人体系打这货最舒服。</p></div>
+  <nav class="boss-index" aria-label="领袖速查"><a href="#leader-1">盐风主教昆图斯</a><a href="#leader-2">阿利斯泰尔，帝国余晖</a><a href="#leader-3">「萨米的意志」</a><a href="#leader-4">矩兽</a><a href="#leader-5">假想敌：胄</a><a href="#leader-6">假想敌：铳 / 假想敌：管</a><a href="#leader-7">假想敌：械</a><a href="#leader-8">假想敌：茧</a><a href="#leader-9">假想敌：鳍</a></nav>
+  <article class="boss" id="leader-1"><h3 class="nm">盐风主教昆图斯</h3><div class="meta"><span class="chip">领袖</span><span>标准 314,640 / 险境 1,048,800 / 绝境 2,622,000 / 终极 4,370,000</span></div><p>海嗣系主教，召唤体与治疗机制为主；高血量考验总伤——总伤不足时选真伤/破甲体系。</p></article>
+  <article class="boss" id="leader-2"><h3 class="nm">阿利斯泰尔，帝国余晖</h3><div class="meta"><span class="chip">领袖</span></div><p class="dim">机制细节待核对。<a href="https://prts.wiki/w/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%C2%B7%E8%A7%84%E7%A8%8B/PRTS%E7%9B%9F%E7%BA%A6%E8%AE%B0%E5%BD%95" target="_blank" rel="noopener">查看 PRTS 盟约记录 ↗</a></p></article>
+  <article class="boss" id="leader-3"><h3 class="nm">「萨米的意志」</h3><div class="meta"><span class="chip">领袖</span></div><p class="dim">机制细节待核对。<a href="https://prts.wiki/w/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%C2%B7%E8%A7%84%E7%A8%8B/PRTS%E7%9B%9F%E7%BA%A6%E8%AE%B0%E5%BD%95" target="_blank" rel="noopener">查看 PRTS 盟约记录 ↗</a></p></article>
+  <article class="boss" id="leader-4"><h3 class="nm">矩兽</h3><div class="meta"><span class="chip">领袖</span></div><p class="dim">机制细节待核对。<a href="https://prts.wiki/w/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%C2%B7%E8%A7%84%E7%A8%8B/PRTS%E7%9B%9F%E7%BA%A6%E8%AE%B0%E5%BD%95" target="_blank" rel="noopener">查看 PRTS 盟约记录 ↗</a></p></article>
+  <article class="boss" id="leader-5"><h3 class="nm">假想敌：胄</h3><div class="meta"><span class="chip">领袖</span><span class="chip">隐秘核心双数值</span></div><p>模拟造物系列；终极模拟下本体 3,940,000，隐秘核心另有 6,840,000 数值档。机制细节以 PRTS 页面为准。</p></article>
+  <article class="boss" id="leader-6"><h3 class="nm">假想敌：铳 / 假想敌：管</h3><div class="meta"><span class="chip">领袖</span></div><p class="dim">机制细节待核对。<a href="https://prts.wiki/w/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%C2%B7%E8%A7%84%E7%A8%8B/PRTS%E7%9B%9F%E7%BA%A6%E8%AE%B0%E5%BD%95" target="_blank" rel="noopener">查看 PRTS 盟约记录 ↗</a></p></article>
+  <article class="boss" id="leader-7"><h3 class="nm">假想敌：械</h3><div class="meta"><span class="chip">领袖</span><span>SP28</span></div><p>机械类造物；频次型机制，多段攻击/攻速体系处理。</p></article>
+  <article class="boss" id="leader-8"><h3 class="nm">假想敌：茧</h3><div class="meta"><span class="chip">领袖</span><span>SP29</span></div><p>寄生类造物；持续伤害与召唤机制，注意清理衍生单位。</p></article>
+  <article class="boss" id="leader-9"><h3 class="nm">假想敌：鳍</h3><div class="meta"><span class="chip">领袖</span><span>SP31</span></div><p>海嗣类造物；<b>阿戈尔盟约特攻</b>——吃人体系打这货最舒服。</p></article>
   <div class="callout"><b>领袖战通用要点</b>：领袖轮<b>无法叠层</b>——层数要在前面 13 回合堆完；计时结束后战斗继续，但每超时 1 秒扣 1 目标生命（多人时剩余生命合并）；联机时右侧场地的方向类效果会左右镜像；人形双领袖各走一边时，把阵线缩在蓝门口集中输出；隐秘核心回合的输赢不影响最终结算，纯刷成就。<br><b>12-02 调整 1.0.1</b>：敌人不再获得攻击速度与移动速度加成；「一个小节」「一个乐部」自身生命流失 10%/s → 15%/s；移除「左手」泰特斯·白杨；部分领袖属性调整、移动路径改为优先走地图下方，部分地图出现权重调整。<br>具体机制细节以游戏内及 <a href="https://prts.wiki/w/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%C2%B7%E8%A7%84%E7%A8%8B/PRTS%E7%9B%9F%E7%BA%A6%E8%AE%B0%E5%BD%95" target="_blank" rel="noopener">PRTS 各敌人页面</a>为准。</div>
 </section>
 
@@ -70,21 +78,8 @@
 </section>
 
 <footer>敌方分类与领袖名单数据源：PRTS 盟约记录「敌方资料」+ 2026-12-02「调整 1.0.1」（2026-12-03 核对）；领袖具体机制请以游戏内及 PRTS 各敌人页面为准。对策建议为社区实战经验（NGA/巴哈，已按规程环境校订）。</footer>
-</div>
+</main>
 
-<script>
-  document.querySelectorAll('.boss').forEach(function(b){
-    var nmEl = b.querySelector('.nm');
-    var name = nmEl.textContent.trim().split(' / ')[0].trim();
-    var w = document.createElement('span');
-    w.className = 'av'; w.dataset.ch = name.charAt(0);
-    var img = document.createElement('img');
-    img.loading = 'lazy'; img.alt = name;
-    img.src = 'assets/img/boss/' + encodeURIComponent(name) + '.png';
-    img.addEventListener('error', function(){ img.remove(); });
-    w.appendChild(img);
-    nmEl.insertBefore(w, nmEl.firstChild);
-  });
-</script>
+
 </body>
 </html>
