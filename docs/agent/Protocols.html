@@ -69,7 +69,8 @@ RUN_FINISHED       结束</code></pre>
 <p>这套事件流的难点不在传输（SSE 就够），在于<b>状态同步</b>：用户刷新页面之后，界面怎么从「跑到第 7 步」恢复。所以快照事件是必须的，光有增量事件不够。</p>
 <p>「流式切行」那页讲的 SSE 分片拼接，在这里是底层基础 —— 事件流的每一帧都要先过那道切行逻辑。</p>
 
-<div class="subh">04 · 三者边界：别混用</div>
+<div class="subh">04 · MCP、A2A 与 AG-UI 各管什么</div>
+<p>如果当下的任务是接入一个工具，可以直接看 <a href="MCP.html">E2 · MCP 与工具协议</a>的发现和调用流程。</p>
 <table>
   <tr><th>你想做的事</th><th>该用</th><th>用错的后果</th></tr>
   <tr><td>让模型读一个数据库</td><td>MCP</td><td>用 A2A 会多一层无意义的状态机</td></tr>
@@ -125,8 +126,8 @@ RUN_FINISHED       结束</code></pre>
 
 </main>
 <div class="gloss-terms" data-gloss-injected style="margin:26px 0 8px;padding-top:12px;border-top:1px dashed var(--border, #30363d);font-size:12.5px;color:var(--dim, #8b949e)">本章术语　<a href="Glossary.html#t38" title="MCP">MCP</a> · <a href="Glossary.html#t39" title="JSON-RPC">JSON-RPC</a> · <a href="Glossary.html#t44" title="交接">交接</a> · <a href="Glossary.html#t28" title="信任边界">信任边界</a> · <a href="Glossary.html#t19" title="函数调用">函数调用</a></div>
-<script src="../assets/book-data.js?v=20261222220907"></script>
-<script src="../assets/book-shell.js?v=20261222220907"></script>
+<script src="../assets/book-data.js?v=20261231-ui"></script>
+<script src="../assets/book-shell.js?v=20261231-ui"></script>
 </div>
 </body>
 </html>

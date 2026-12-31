@@ -135,7 +135,7 @@ for (attempt = 0; attempt &lt; max; attempt++) {
   <tr><td>任务完成率 / 人工接管率</td><td>产品级质量，不只看单次请求</td></tr>
 </table>
 <div class="subh">06 · 评测：把行为变成回归</div>
-<p>Agent 评测不是“问几个问题看回答好不好”。要把任务、工具环境、验收条件固定下来，才能比较改动前后。</p>
+<p>这里列出上线前的最低验收要求。如何挑选用例、写轨迹断言并接入 CI，可以接着读 <a href="Evaluation.html">E10 · 评测</a>。</p>
 <ul>
   <li><b>任务集</b>：成功路径、边界、失败路径、权限拒绝、长上下文、工具坏掉。</li>
   <li><b>断言</b>：最终状态（文件内容、数据库、HTTP 状态）+ 过程约束（是否越权、是否重试、调用次数）。</li>
@@ -238,8 +238,8 @@ for (attempt = 0; attempt &lt; max; attempt++) {
   draw();
 })();
 </script>
-<script src="../assets/book-data.js?v=20261222220907"></script>
-<script src="../assets/book-shell.js?v=20261222220907"></script>
+<script src="../assets/book-data.js?v=20261231-ui"></script>
+<script src="../assets/book-shell.js?v=20261231-ui"></script>
 </div>
 </body>
 </html>

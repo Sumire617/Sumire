@@ -160,16 +160,11 @@ window.BOOK = {
           ]
         } }
     ],
-    roadmap:[
-      { no:'02', title:'B+ 树索引：结构、分裂与合并', why:'页满了怎么办？为什么叶子页比内部页胖？' },
-      { no:'03', title:'二级索引：两棵树，两趟路', why:'覆盖索引、索引下推到底省了什么' },
-      { no:'04', title:'事务：undo log 与 MVCC', why:'快照是怎么来的，为什么长事务会拖住空间' },
-      { no:'05', title:'redo log 与崩溃恢复', why:'WAL、两阶段提交、recovery 做了什么' },
-      { no:'06', title:'锁：行锁、间隙锁与 next-key', why:'为什么加个索引锁的范围就变了' },
-      { no:'07', title:'Buffer Pool：512 MB 里装了什么', why:'LRU 链表、冷热分离、脏页刷盘' },
-      { no:'08', title:'大字段：一行塞不下 16 KB', why:'VARCHAR 存不下了字节去哪了' },
-      { no:'09', title:'优化器与索引选择', why:'它凭什么选了你以为不该选的索引' },
-      { no:'10', title:'分区表', why:'分区是文件级还是逻辑级' }
+    readingPaths:[
+      { title:'拆开一条记录', chapters:['01', '08'] },
+      { title:'跟一条查询走', chapters:['02', '03', '09', '10'] },
+      { title:'看懂并发读写', chapters:['04', '06'] },
+      { title:'追踪写入与恢复', chapters:['05', '07'] }
     ]
   },
   siteNav: [
@@ -182,12 +177,13 @@ window.BOOK = {
 // chapters 里带 no 的是正文章节；extra 是附属页面（不进编号、不计进度）。
 window.BOOK.domains = [
   {
-    key:'agent', label:'AGENT', nav:'工程篇', title:'历史 × 工程', primary:true,
-    home:'agent/index.html',
+    key:'agent', label:'AGENT', nav:'Agent', title:'机制与工程', primary:true,
+    home:'agent/index.html', start:'agent/Agent-Loop.html',
     readKey:'agent-book-read', stateKey:'agent-book-reading-state',
-    desc:'从「模型怎么表达要调工具」一路读到「多 Agent 运行时怎么不炸」。机制篇 + 工程篇 + 发展史与术语表。',
+    desc:'从一次模型请求和工具调用入门，再读如何管理上下文、恢复长任务和评测运行结果。',
+    groups:{ h:'发展史', core:'机制篇', ext:'工程篇' },
     chapters: window.BOOK.chapters.filter(function (c) { return !c.ancillary; }),
-    extra:[{ label:'术语表', file:'agent/Glossary.html' }, { label:'工程篇目录', file:'agent/index.html' }]
+    extra:[{ label:'术语表', file:'agent/Glossary.html' }]
   },
   window.BOOK.mysql
 ];
@@ -198,7 +194,7 @@ window.BOOK.mysql.title = window.BOOK.mysql.subtitle || 'InnoDB 存储引擎';
 window.BOOK.mysql.home = 'mysql/index.html';
 window.BOOK.mysql.readKey = 'mysql-book-read';
 window.BOOK.mysql.stateKey = 'mysql-book-reading-state';
-window.BOOK.mysql.desc = '一次只讲一个知识点，每章都从真实 .ibd 字节出发 —— 表、段、区、页、行拆开看，不是背概念。';
+window.BOOK.mysql.desc = '用真实 .ibd 文件和 SQL 查询，理解 InnoDB 的数据页、索引、事务、锁和崩溃恢复。';
 window.BOOK.mysql.extra = [];
 
 // 小片段 —— 每次只写一小段代码，亲手跑通一个机制。
@@ -226,7 +222,7 @@ window.BOOK.snippets = {
 window.BOOK.domains.push(window.BOOK.snippets);
 
 window.BOOK.domains.push({
-  key:'java', label:'JAVA', nav:'Java 后端', title:'Java 后端',
+  key:'java', label:'JAVA', nav:'Java 后端', title:'Spring 容器与对象',
   home:'java/index.html', readKey:'java-read', stateKey:'java-reading-state',
   desc:'从下单、查单这些具体场景，理解 Spring 怎样创建和管理对象。',
   chapters:[

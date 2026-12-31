@@ -9,105 +9,48 @@
 <link rel="stylesheet" href="../assets/taste.css?v=20261222220907">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg?v=20261222220907">
 <script src="../assets/theme.js?v=20261222220907"></script>
-<script src="../assets/book-data.js?v=20261222220907"></script>
-<script src="../assets/book-shell.js?v=20261222220907"></script>
+<script src="../assets/book-data.js?v=20261231-ui"></script>
+<script src="../assets/book-shell.js?v=20261231-ui"></script>
 <link rel="stylesheet" href="../assets/theme.css?v=20261222220907">
-<style>
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body {
-    background:
-      radial-gradient(760px 440px at 84% -10%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 60%),
-      radial-gradient(680px 420px at 6% 6%, color-mix(in srgb, var(--cyan) 6%, transparent), transparent 60%),
-      var(--bg);
-    color:var(--fg);
-    font-family:var(--sans);
-    font-size:15px;
-    line-height:1.65;
-    padding:26px 22px 50px;
-  }
-  a { color:var(--link); text-decoration:none; }
-  a:hover { text-decoration:underline; }
-  .wrap { max-width:1180px; margin:0 auto; }
-  .kicker { font-family:var(--mono); font-size:10.5px; letter-spacing:.17em; color:var(--accent); margin-bottom:8px; }
-  h1 { font-size:clamp(26px,4.4vw,40px); line-height:1.2; letter-spacing:-.02em; font-weight:900; margin-bottom:10px; }
-  h1 span { color:var(--accent); }
-  .lead { color:var(--dim); font-size:13.5px; line-height:1.8; max-width:760px; }
-  .lead b { color:var(--fg); font-weight:600; }
-  .lead code { background:var(--code-bg); border:1px solid var(--border); border-radius:4px; padding:1px 5px; font-size:.9em; color:var(--code-fg); }
-
-  .stats { display:flex; gap:8px; flex-wrap:wrap; margin:18px 0 26px; }
-  .stat { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:7px 13px; }
-  .stat b { font-family:var(--mono); font-size:16px; color:var(--accent); }
-  .stat span { color:var(--faint); font-size:10.5px; margin-left:6px; }
-
-  .cols { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
-  .panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; }
-  .col-main { flex:1 1 560px; min-width:0; }
-  .col-side { flex:0 1 380px; min-width:300px; }
-  .p-head { padding:11px 14px 9px; border-bottom:1px solid var(--border); color:var(--faint); font-size:10.5px; letter-spacing:.1em; display:flex; justify-content:space-between; }
-  .p-head b { color:var(--fg); font-weight:600; letter-spacing:0; font-size:12.5px; }
-
-  .chap { display:flex; gap:12px; padding:14px; border-bottom:1px solid var(--border); text-decoration:none; color:var(--fg); align-items:flex-start; }
-  .chap:last-child { border-bottom:0; }
-  .chap:hover { background:color-mix(in srgb, var(--accent) 6%, transparent); text-decoration:none; }
-  .chap .no { flex:0 0 34px; font-family:var(--mono); font-size:17px; font-weight:700; color:var(--accent); line-height:1.2; }
-  .chap .body { flex:1; min-width:0; }
-  .chap .ttl { display:block; font-size:15px; font-weight:600; margin-bottom:3px; }
-  .chap .body p { color:var(--dim); font-size:12.5px; line-height:1.7; }
-  .chap .body p b { color:var(--fg); font-weight:600; }
-  .chap .body .kv { display:inline-block; margin-top:6px; font-family:var(--mono); font-size:10.5px; color:var(--cyan); border:1px solid var(--border); border-radius:999px; padding:1px 9px; }
-  .chap .go { flex:0 0 auto; color:var(--faint); font-size:13px; align-self:center; }
-  .chap:hover .go { color:var(--accent); }
-  .sec-list { margin-top:9px; display:flex; flex-wrap:wrap; gap:5px; }
-  .sec-list span { font-size:11px; color:var(--faint); border:1px solid var(--border); border-radius:999px; padding:1px 8px; }
-
-  .lab { padding:13px 15px; }
-  .lab h3 { font-size:12.5px; margin-bottom:6px; color:var(--fg); }
-  .lab p { color:var(--dim); font-size:12px; line-height:1.75; }
-  .lab code { background:var(--code-bg); border:1px solid var(--border); border-radius:4px; padding:1px 5px; font-size:11.5px; color:var(--code-fg); }
-  .jump { display:flex; flex-wrap:wrap; gap:6px; margin-top:16px; }
-  .jump a { font-size:12px; color:var(--dim); border:1px solid var(--border); border-radius:999px; padding:3px 11px; }
-  .jump a:hover { color:var(--accent); border-color:var(--accent); text-decoration:none; }
-  @media (max-width:900px) { .cols { flex-direction:column; } .col-side { min-width:0; width:100%; } }
-</style>
+<link rel="stylesheet" href="../assets/agent-book.css?v=20261231-ui">
 </head>
-<body>
+<body class="book-directory book-standard-directory snippet-directory">
 <main class="wrap">
 
-  <p class="kicker">LAB · 小片段 · 手写练习</p>
-  <h1>每次只写<br><span>一小段代码</span></h1>
+  <header class="directory-intro">
+  <p class="kicker">小片段 · 手写练习</p>
+  <h1>每次只写一小段代码</h1>
   <p class="lead">
     不是读完一章，是<b>亲手跑通一个机制</b>。
     每个片段只有几十行，不用框架、不抄整段，写错立刻能看见 ——
     小到一晚上能写完，真到合上电脑它还留在你手里。
   </p>
 
-  <div class="stats" id="stats"></div>
+  <div class="stats" id="stats" aria-label="内容统计"></div>
+  </header>
 
   <div class="cols">
     <div class="col-main">
       <section class="panel">
-        <div class="p-head"><b>片段列表</b><span id="chCount"></span></div>
+        <div class="p-head"><h2>片段列表</h2><span id="chCount"></span></div>
         <div id="chapters"></div>
       </section>
     </div>
 
     <div class="col-side">
       <section class="panel lab">
-        <h3>怎么用这一栏</h3>
+        <h2>怎么用这一栏</h2>
         <p>这里只放「一小段就能讲完」的东西：几十行、单文件、跑起来能看见结果。长机制还是回 AGENT / MySQL 篇。</p>
-        <p style="margin-top:8px">写法固定：先写最小的假数据让它跑通，再一步步换成真的。每个片段页有目标、骨架、检查清单，代码由你亲手写。</p>
-        <p style="margin-top:8px">代码放在 <code>tools/&lt;名字&gt;/</code> 里，页面只放讲解和检查项 —— 跑一遍、改一点、看对错。</p>
+        <p>写法固定：先写最小的假数据让它跑通，再一步步换成真的。每个片段页有目标、骨架、检查清单，代码由你亲手写。</p>
+        <p>代码放在 <code>tools/&lt;名字&gt;/</code> 里，页面只放讲解和检查项 —— 跑一遍、改一点、看对错。</p>
       </section>
     </div>
   </div>
 
-  <div class="jump">
-    <a href="../index.html">← 全部领域</a>
-    <a href="../agent/index.html">工程篇</a>
-    <a href="../mysql/index.html">MySQL</a>
-    <a href="React-Loop.html">01 · 手写 ReAct 循环</a>
-  </div>
+  <nav class="directory-links directory-links--related" aria-label="相关栏目">
+    <a href="../agent/index.html">Agent 机制与工程 ↗</a>
+    <a href="../mysql/index.html">MySQL ↗</a>
+  </nav>
 
 </main>
 
@@ -139,7 +82,7 @@
       '<p>' + (h.lead || '') + '</p>' +
       (h.kv ? '<span class="kv">' + esc(h.kv) + '</span>' : '') +
       '<span class="sec-list">' + secs + '</span>' +
-      '</div><span class="go">→</span></a>';
+      '</div><span class="go" aria-hidden="true">→</span></a>';
   }).join('') || '<div class="chap"><span class="body">还没有片段。</span></div>';
 })();
 </script>

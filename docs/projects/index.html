@@ -17,7 +17,7 @@
   .nav a:hover { color:var(--link); }
   h1 { font-size:24px; margin-bottom:6px; }
   .sub { color:var(--dim); font-size:16.5px; margin-bottom:18px; max-width:860px; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:12px; max-width:1100px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr)); gap:12px; max-width:1100px; }
   .card {
     display:flex; flex-direction:column; gap:8px;
     background:var(--panel); border:1px solid var(--border);
@@ -41,7 +41,7 @@
 <body>
 
 <div data-chrome="site-head"></div>
-<script src="../assets/book-data.js?v=20261222220907"></script>
+<script src="../assets/book-data.js?v=20261231-ui"></script>
 <script src="../assets/chrome.js"></script>
 
 <h1>项目</h1>
