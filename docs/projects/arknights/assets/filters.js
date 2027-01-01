@@ -12,7 +12,7 @@ const GuideFilter = (() => {
     return button;
   };
 
-  function mount(host, onChange) {
+  function mount(host, onChange, {dialog} = {}) {
     const params = new URLSearchParams(location.search);
     const chosen = (param, valid, transform = (v) => v) =>
       new Set(params.getAll(param).map(transform).filter((v) => valid.includes(v)));
@@ -53,10 +53,23 @@ const GuideFilter = (() => {
     const counter = host.querySelector(".filter-count");
     const controls = [];
     input.value = state.q;
-    if (state.pacts.size || state.triggers.size) details.open = true;
+    const more = details.querySelector(".filter-more");
+    let advanced;
+    if (dialog) {
+      advanced = makeButton("高级筛选", "guide-action filter-advanced");
+      advanced.setAttribute("aria-haspopup", "dialog");
+      advanced.setAttribute("aria-controls", dialog.id);
+      advanced.append(" ", counter);
+      advanced.addEventListener("click", () => dialog.showModal());
+      host.querySelector(".filter-tier").append(advanced);
+      dialog.querySelector(".dialog-filters").append(more);
+      details.remove();
+    } else if (state.pacts.size || state.triggers.size) {
+      details.open = true;
+    }
 
     function addOptions(container, key, options) {
-      const box = host.querySelector('[data-options="' + container + '"]');
+      const box = (container === 'tiers' ? host : more).querySelector('[data-options="' + container + '"]');
       options.forEach((opt) => {
         const {value, label} = typeof opt === "string" ? {value: opt, label: opt} : opt;
         const b = makeButton(label, "fchip");
@@ -105,7 +118,8 @@ const GuideFilter = (() => {
         b.setAttribute("aria-pressed", String(active));
       });
       const extraCount = state.pacts.size + state.triggers.size;
-      counter.textContent = extraCount ? "已选 " + extraCount : "";
+      counter.textContent = extraCount ? "· " + extraCount : "";
+      advanced?.classList.toggle("has-filters", extraCount > 0);
       reset.setAttribute("aria-disabled", String(!(state.q || state.tiers.size || extraCount)));
       if (write) updateAddress();
       onChange(createMatcher(state), state);

@@ -89,6 +89,78 @@ try {
   }
   console.log('Verified the project entrance and six guide pages at seven viewport widths.');
 
+  const paneIds=['pool','lineup','pact'];
+  const paneOffsets=()=>get('['+paneIds.map(id=>$ ('#'+id+'-scroll')+'.scrollTop').join(',')+']');
+  const topOf=selector=>get($ (selector)+'.getBoundingClientRect().top');
+  const fullyInView=selector=>get('(()=>{const box='+$ (selector)+'.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight+1})()');
+  for(const [width,height] of [[1440,900],[1024,640],[861,640],[860,640],[390,844],[320,568],[740,360]]){
+    await viewport(width,height);
+    await go(guide+'comp.html');
+    assert.equal(await shown('.build-switch'),width<=860);
+    assert.equal(await shown('#lineup-panel'),width>860);
+    assert.equal(await shown('#pact-panel'),width>860);
+    assert.ok(await get('document.documentElement.scrollHeight<=innerHeight+1'),width+'×'+height+' fits the screen');
+    assert.ok(await get($ ('#pool-scroll')+'.clientHeight>=100'),width+'×'+height+' leaves room for the list');
+    for(const selector of ['.buildbar','#filters','#pool-scroll']) assert.ok(await fullyInView(selector),selector);
+  }
+
+  const fillLineup=()=>get('localStorage.setItem("sg_comp_v1", JSON.stringify(OPS.slice(0,30).map((op,i)=>({n:op.n,cnt:1,field:i<20}))));true');
+  const wheel=async(selector,deltaY)=>{
+    const {x,y}=await get('(()=>{const box='+$ (selector)+'.getBoundingClientRect();return {x:Math.round(box.left+box.width/2),y:Math.round(box.top+box.height/2)}})()');
+    await cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x,y,deltaX:0,deltaY});
+  };
+  await fillLineup();
+  await viewport(1024,640);
+  await go(guide+'comp.html');
+  const searchTop=await topOf(search), barTop=await topOf('.buildbar');
+  for(const [index,id] of paneIds.entries()){
+    const before=await paneOffsets();
+    await wheel('#'+id+'-scroll',210);
+    await eventually(async()=>(await paneOffsets())[index]>before[index],id+' responds to wheel');
+    (await paneOffsets()).forEach((top,i)=>{if(i!==index)assert.equal(top,before[i]);});
+  }
+  assert.equal(await topOf(search),searchTop);
+  assert.equal(await topOf('.buildbar'),barTop);
+  assert.equal(await get('window.scrollY'),0);
+
+  await viewport(390,640);
+  await go(guide+'comp.html');
+  const poolHeight=await get($ ('#pool-scroll')+'.clientHeight');
+  await focus('.filter-advanced');
+  await key('Enter','Enter',13);
+  assert.equal(await shown('#filterDialog'),true);
+  await click('#filterDialog button[data-value="谢拉格"]');
+  assert.ok(await count(poolRows)>0 && await count(poolRows)<144);
+  assert.equal(await get($ ('#pool-scroll')+'.clientHeight'),poolHeight);
+  await key('Escape','Escape',27);
+  assert.equal(await shown('#filterDialog'),false);
+  assert.equal(await get('document.activeElement.classList.contains("filter-advanced")'),true);
+  await click('.filter-reset');
+  assert.equal(await count(poolRows),144);
+  await get($ ('#pool-scroll')+'.scrollTop=395;true');
+  const [poolTop]=await paneOffsets();
+  assert.ok(poolTop>0);
+  await focus('#pool-tab');
+  await key('ArrowRight','ArrowRight',39);
+  assert.equal(await get('document.activeElement.id'),'lineup-tab');
+  assert.equal(await attribute('#lineup-tab','aria-selected'),'true');
+  await key('End','End',35);
+  assert.equal(await get('document.activeElement.id'),'pact-tab');
+  await key('Home','Home',36);
+  assert.equal(await get('document.activeElement.id'),'pool-tab');
+  assert.equal((await paneOffsets())[0],poolTop);
+  await key('ArrowRight','ArrowRight',39);
+  const firstOp=await get($ ('.slot')+'.dataset.op');
+  await adjust(firstOp,'inc');
+  assert.equal(await get('document.activeElement.dataset.act'),'inc');
+  await adjust(firstOp,'field');
+  assert.equal(await get('document.activeElement.dataset.act'),'field');
+  assert.equal(await get('document.activeElement.textContent'),'派上场');
+  assert.ok(await get('(()=>{const box=document.activeElement.getBoundingClientRect(), pane='+$ ('#lineup-scroll')+'.getBoundingClientRect();return box.top>=pane.top && box.bottom<=pane.bottom})()'));
+  assert.equal(await get('window.scrollY'),0);
+  await get('localStorage.removeItem("sg_comp_v1");true');
+  console.log('Verified one-screen layout, independent wheel scrolling, filter modal, narrow-screen tabs and editing focus.');
+
   await viewport(390);
   await go(guide+'index.html');
   assert.equal(await shown('#guide-nav'),false);
@@ -166,6 +238,7 @@ try {
   await click('.build-switch [data-target=lineup-panel]');
   await adjust('拜松','inc');
   await adjust('拜松','inc');
+  await click('#pact-tab');
   assert.ok((await content('#pstats')).includes('绝技激活'));
   await click('#pstats a[href="pacts.html#minor-%E7%BB%9D%E6%8A%80"]');
   await check('document.querySelector(":target")?.id','minor-绝技');
@@ -199,21 +272,28 @@ try {
   await click('#clearBtn');
   assert.equal(await content('#cntField'),'0');
   assert.equal((await saves()).length,1);
+  await click('#savesBtn');
+  assert.equal(await shown('#savesDialog'),true);
   await click('#saves [data-act=load]');
+  assert.equal(await shown('#savesDialog'),false);
   assert.equal(await content('#cntField'),'2');
   await adjust('拜松','del');
   assert.equal(await content('#cntField'),'1');
   await get('window.confirm=()=>false;true');
+  await click('#savesBtn');
   await click('#saves [data-act=replace]');
   assert.equal((await saves())[0].data.length,2);
   await get('window.confirm=()=>true;true');
   await click('#saves [data-act=replace]');
   assert.equal((await saves())[0].data.length,1);
+  await click('#savesDialog [data-close]');
   await click('#saveBtn');
   await input('#saveDialog input','谢拉格速查');
   await get('document.getElementById("saveForm").requestSubmit();true');
   assert.equal((await saves()).length,1);
+  await click('#savesBtn');
   await click('#saves [data-act=del]');
+  await click('#savesDialog [data-close]');
   assert.deepEqual(await saves(),[]);
 
   await get('Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async (text)=>{window.copiedText=text}}});true');

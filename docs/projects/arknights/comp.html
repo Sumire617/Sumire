@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <title>卫戍协议·规程｜阵容配置器</title>
 <meta name="theme-color" content="#141820">
 <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
 <link rel="stylesheet" href="assets/style.css?v=20261231-guide">
 <script defer src="assets/guide.js?v=20261231-guide"></script>
-<link rel="stylesheet" href="assets/builder.css?v=20261231-guide">
+<link rel="stylesheet" href="assets/builder.css?v=20261231-workbench">
 </head>
 <body>
 <a class="skip-guide" href="#main">跳到正文</a>
@@ -29,71 +29,96 @@
 </header>
 
 <main class="wrap workbench" id="main" tabindex="-1">
-  <header class="hero work-hero">
-    <div><h1>阵容配置</h1>
-    <p class="lede">加入干员后，切换上场或整备，查看盟约变化。</p></div>
-    <details class="rule-help">
-      <summary>计算规则</summary>
-      <ul>
-        <li>核心盟约按上场人数计算，3 人激活，6 人质变。调和在场时，激活人数加 1。</li>
-        <li>远见、奇迹、投资人也计入整备区干员。独行只在有 1 名对应干员上场时激活。</li>
-        <li>绝技按上场的精锐人数计算。通常同名 3 张合成精锐，星极只需要 2 张。</li>
-        <li>初始有 8 个部署位。配置器允许先排好更多干员，并提示检查轮换。</li>
-      </ul>
-    </details>
+  <header class="work-header">
+    <div>
+      <h1>阵容配置</h1>
+      <p class="work-intro">加入干员，调整上场与整备，查看盟约变化。</p>
+    </div>
+    <button class="guide-action work-help" id="rulesBtn" type="button" aria-haspopup="dialog" hidden>计算规则</button>
   </header>
 
   <noscript><div class="callout">配置器需要 JavaScript。可以先去<a href="operators.html">干员图鉴</a>查询。</div></noscript>
   <div id="app" hidden>
     <div class="buildbar">
-      <div class="build-totals"><span><b id="cntField">0</b><small>上场</small></span><span><b id="cntBench">0</b><small>整备</small></span><span><b id="cntEng">0</b><small>叠层引擎</small></span></div>
+      <div class="build-totals" aria-label="阵容人数">
+        <span>上场 <b id="cntField">0</b><small class="field-limit"> / 8</small></span>
+        <span>整备 <b id="cntBench">0</b></span>
+        <span>叠层引擎 <b id="cntEng">0</b></span>
+      </div>
       <div class="build-tools">
-        <button class="guide-action" id="saveBtn" type="button">保存配置</button>
+        <button class="guide-action" id="saveBtn" type="button" aria-haspopup="dialog">保存配置</button>
         <button class="guide-action" id="copyBtn" type="button">复制阵容</button>
+        <button class="guide-action" id="savesBtn" type="button" aria-haspopup="dialog">本机存档</button>
         <button class="guide-action quiet" id="clearBtn" type="button">清空</button>
       </div>
     </div>
     <div class="build-feedback"><span id="draftState"></span><span id="buildMessage" role="status"></span></div>
 
-    <details class="savewrap" id="savePanel">
-      <summary>本机存档 <span id="saveCount"></span></summary>
-      <div class="saves" id="saves"></div>
-    </details>
-
-    <nav class="build-switch" aria-label="配置器面板" hidden>
-      <button type="button" data-target="pool-panel" aria-controls="pool-panel" aria-pressed="true">干员池</button>
-      <button type="button" data-target="lineup-panel" aria-controls="lineup-panel" aria-pressed="false">阵容 <span id="mobileCount">0</span></button>
-    </nav>
+    <div class="build-switch" role="tablist" aria-label="配置器面板" hidden>
+      <button id="pool-tab" type="button" role="tab" data-target="pool-panel" aria-controls="pool-panel" aria-selected="true">干员池</button>
+      <button id="lineup-tab" type="button" role="tab" data-target="lineup-panel" aria-controls="lineup-panel" aria-selected="false" tabindex="-1">阵容 <span id="mobileCount">0</span></button>
+      <button id="pact-tab" type="button" role="tab" data-target="pact-panel" aria-controls="pact-panel" aria-selected="false" tabindex="-1">盟约 <span id="mobileActive">0</span></button>
+    </div>
 
     <div class="build">
-      <div class="lineup-col" id="lineup-panel">
-        <section class="work-panel lineup" aria-labelledby="lineup-title">
-          <div class="panel-heading"><h2 id="lineup-title">我的阵容</h2><span id="slotCount"></span></div>
+      <section class="work-panel pool-panel" id="pool-panel" aria-labelledby="pool-title">
+        <div class="panel-heading"><h2 id="pool-title">干员池</h2><span>加入后默认上场</span></div>
+        <div class="filter-panel" id="filters" aria-label="干员筛选"></div>
+        <div class="result-bar"><span id="pool-count" role="status"></span><a href="operators.html">完整图鉴 ↗</a></div>
+        <div class="pane-scroll" id="pool-scroll" role="region" aria-label="干员列表" tabindex="0">
+          <div class="guide-empty" id="pool-empty" hidden><strong>没有匹配的干员</strong><p></p><button class="guide-action" type="button">清除筛选</button></div>
+          <div id="pool"></div>
+        </div>
+      </section>
+
+      <section class="work-panel lineup" id="lineup-panel" aria-labelledby="lineup-title">
+        <div class="panel-heading"><h2 id="lineup-title">我的阵容</h2><span id="slotCount"></span></div>
+        <div class="pane-scroll" id="lineup-scroll" role="region" aria-label="阵容列表" tabindex="0">
           <div class="guide-empty" id="lineup-empty">
             <strong>阵容还是空的</strong><p>在干员池中加入干员，开始搭配盟约。</p>
             <button class="guide-action" type="button">前往干员池</button>
           </div>
           <div id="slots"></div>
-        </section>
-        <section class="work-panel pact-panel" aria-labelledby="pact-title">
-          <div class="panel-heading"><h2 id="pact-title">盟约状态</h2><span id="activeCount"></span></div>
+        </div>
+      </section>
+
+      <section class="work-panel pact-panel" id="pact-panel" aria-labelledby="pact-title">
+        <div class="panel-heading"><h2 id="pact-title">盟约状态</h2><span id="activeCount"></span></div>
+        <div class="pane-scroll" id="pact-scroll" role="region" aria-label="盟约列表" tabindex="0">
           <ul class="build-warnings" id="warnbox" hidden></ul>
           <div id="pstats"></div>
           <details id="unrepresented" class="pact-extra">
             <summary>未加入的盟约 <span></span></summary>
             <div id="unrepresented-list"></div>
           </details>
-        </section>
-      </div>
-
-      <section class="work-panel pool-panel" id="pool-panel" aria-labelledby="pool-title">
-        <div class="panel-heading"><h2 id="pool-title">干员池</h2><span>加入后默认上场</span></div>
-        <div class="filter-panel" id="filters" aria-label="干员筛选"></div>
-        <div class="result-bar"><span id="pool-count" role="status"></span><a href="operators.html">完整干员图鉴 ↗</a></div>
-        <div class="guide-empty" id="pool-empty" hidden><strong>没有匹配的干员</strong><p></p><button class="guide-action" type="button">清除筛选</button></div>
-        <div id="pool"></div>
+        </div>
       </section>
     </div>
+
+    <dialog class="build-dialog" id="rulesDialog" aria-labelledby="rules-title">
+      <h2 id="rules-title">计算规则</h2>
+      <ul class="build-rules">
+        <li>核心盟约按上场人数计算，3 人激活，6 人质变。调和在场时，激活人数加 1。</li>
+        <li>远见、奇迹、投资人也计入整备区干员。独行只在有 1 名对应干员上场时激活。</li>
+        <li>绝技按上场的精锐人数计算。通常同名 3 张合成精锐，星极只需要 2 张。</li>
+        <li>初始有 8 个部署位。配置器允许先排好更多干员，并提示检查轮换。</li>
+      </ul>
+      <p>规则与数值依据 PRTS 干员数据库和 2026-12-02「调整 1.0.1」。</p>
+      <div class="dialog-tools"><button class="guide-action" type="button" data-close>关闭</button></div>
+    </dialog>
+    <dialog class="build-dialog" id="filterDialog" aria-labelledby="filter-title">
+      <h2 id="filter-title">盟约与触发时机</h2>
+      <p>选择后立即更新干员池。</p>
+      <div class="filter-panel dialog-filters" id="advancedFilters"></div>
+      <div class="dialog-tools"><button class="guide-action primary" type="button" data-close>完成筛选</button></div>
+    </dialog>
+    <dialog class="build-dialog" id="savesDialog" aria-labelledby="saves-title">
+      <h2 id="saves-title">本机存档 <span id="saveCount"></span></h2>
+      <p>存档保存在当前浏览器，换设备、换站点或清除网站数据后可能无法访问。</p>
+      <div class="saves" id="saves"></div>
+      <p class="dialog-error" id="savesMessage" role="status" hidden></p>
+      <div class="dialog-tools"><button class="guide-action" type="button" data-close>关闭</button></div>
+    </dialog>
 
     <dialog class="build-dialog" id="saveDialog" aria-labelledby="save-title">
       <form id="saveForm">
@@ -112,11 +137,10 @@
     </dialog>
   </div>
 
-  <footer>存档保存在当前浏览器，换设备、换站点或清除网站数据后可能无法访问。规则与数值依据 PRTS 干员数据库和 2026-12-02「调整 1.0.1」。</footer>
 </main>
 <script defer src="assets/data.js?v=20261231-guide"></script>
 <script defer src="assets/rules.js?v=20261231-guide"></script>
-<script defer src="assets/filters.js?v=20261231-guide"></script>
-<script defer src="assets/builder.js?v=20261231-guide"></script>
+<script defer src="assets/filters.js?v=20261231-workbench"></script>
+<script defer src="assets/builder.js?v=20261231-workbench"></script>
 </body>
 </html>

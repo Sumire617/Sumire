@@ -53,34 +53,70 @@
     $("buildMessage").textContent = text;
   }
 
-  function setPanel(id, focus = false) {
+  const panels = new Map([...switcher.querySelectorAll("[role=tab]")].map((tab) => {
+    const panel = $(tab.dataset.target);
+    return [panel.id, {panel, tab, scroll: panel.querySelector(".pane-scroll"), top: 0}];
+  }));
+  function setPanel(id) {
     activePanel = id;
-    $("pool-panel").hidden = mobile.matches && id !== "pool-panel";
-    $("lineup-panel").hidden = mobile.matches && id !== "lineup-panel";
     switcher.hidden = !mobile.matches;
-    for (const b of switcher.querySelectorAll("button")) {
-      b.setAttribute("aria-pressed", String(b.dataset.target === id));
-    }
-    if (focus) {
-      if (mobile.matches) switcher.scrollIntoView({block: "start"});
-      else filters.input.focus();
+    for (const [name, item] of panels) {
+      const {panel, tab, scroll} = item;
+      const selected = name === id;
+      const hide = mobile.matches && !selected;
+      if (hide && !panel.hidden) item.top = scroll.scrollTop;
+      const reveal = !hide && panel.hidden;
+      panel.hidden = hide;
+      if (reveal) scroll.scrollTop = item.top;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      if (mobile.matches) {
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", tab.id);
+      } else {
+        panel.removeAttribute("role");
+        panel.setAttribute("aria-labelledby", panel.querySelector("h2").id);
+      }
     }
   }
 
   mobile.addEventListener("change", () => {
-    const previouslyFocused = document.activeElement;
-    const focusedPanel = previouslyFocused.closest("#lineup-panel, #pool-panel");
+    const focused = document.activeElement;
+    const focusedPanel = focused.closest(".build > .work-panel");
     setPanel(focusedPanel?.id || activePanel);
-    if (!mobile.matches && switcher.contains(previouslyFocused)) filters.input.focus();
+    if (!mobile.matches && switcher.contains(focused)) panels.get(activePanel).scroll.focus({preventScroll: true});
   });
   switcher.addEventListener("click", (event) => {
-    const b = event.target.closest("button[data-target]");
-    if (b) setPanel(b.dataset.target, true);
+    const tab = event.target.closest("button[data-target]");
+    if (tab) {
+      setPanel(tab.dataset.target);
+      tab.focus({preventScroll: true});
+    }
+  });
+  switcher.addEventListener("keydown", (event) => {
+    const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    const ids = [...panels.keys()];
+    const index = ids.indexOf(activePanel);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? ids.length - 1
+      : (index + ids.length + (event.key === "ArrowRight" ? 1 : -1)) % ids.length;
+    event.preventDefault();
+    setPanel(ids[next]);
+    panels.get(activePanel).tab.focus({preventScroll: true});
   });
   $("lineup-empty").querySelector("button").addEventListener("click", () => {
-    setPanel("pool-panel", true);
-    if (mobile.matches) switcher.querySelector('[data-target="pool-panel"]').focus({preventScroll: true});
+    setPanel("pool-panel");
+    if (mobile.matches) panels.get("pool-panel").tab.focus({preventScroll: true});
+    else filters.input.focus({preventScroll: true});
   });
+
+  function revealIn(scroller, target) {
+    const frame = scroller.getBoundingClientRect();
+    const box = target.getBoundingClientRect();
+    const padding = 6;
+    if (box.top < frame.top + padding) scroller.scrollTop += box.top - frame.top - padding;
+    else if (box.bottom > frame.bottom - padding) scroller.scrollTop += box.bottom - frame.bottom + padding;
+  }
 
   function snapshot() {
     return [...lineup].map(([n, {cnt, field}]) => ({n, cnt, field}));
@@ -132,7 +168,9 @@
       add.classList.add("pool-add");
       const trait = node("p", op.tr, "op-trait");
       const details = node("div", "", "pool-copy");
-      details.append(operatorHead(op), badges, trait);
+      const identity = node("div", "", "op-ident");
+      identity.append(operatorHead(op), badges);
+      details.append(identity, trait);
       row.append(details, add);
       section.append(row);
       const card = {op, row, add};
@@ -174,10 +212,11 @@
       section.hidden = !shown;
       count += shown;
     }
+    $("pool-scroll").scrollTop = 0;
     $("pool-count").textContent = count + " / " + OPS.length + " 名干员";
     $("pool-empty").hidden = !!count;
     $("pool-empty").querySelector("p").textContent = count ? "" : GuideFilter.emptyText(filterState);
-  });
+  }, {dialog: $("filterDialog")});
   $("pool-empty").querySelector("button").addEventListener("click", () => filters.clear(true));
 
   function slotCard(n) {
@@ -218,13 +257,16 @@
     catalog.setAttribute("aria-label", "在图鉴查看" + n);
     const info = node("div", "", "slot-info");
     info.append(details, catalog);
-    card.append(head, badges, tools, info);
+    const identity = node("div", "", "op-ident");
+    identity.append(head, badges);
+    card.append(identity, tools, info);
     return card;
   }
 
   function renderLineup(restore) {
     const {all, field, bench} = evaluated;
     $("cntField").textContent = field.length;
+    $("cntField").classList.toggle("over-limit", field.length > 8);
     $("cntBench").textContent = bench.length;
     $("cntEng").textContent = all.filter((n) => ENGINE.has(n)).length;
     $("slotCount").textContent = all.length ? all.length + " 名干员" : "";
@@ -248,9 +290,11 @@
     const noLineup = !all.length;
     for (const id of ["saveBtn", "clearBtn", "copyBtn"]) $(id).disabled = noLineup;
     if (restore) {
-      const next = visibleCards.get(restore.n)?.querySelector('[data-act="' + restore.act + '"]');
-      if (next) next.focus({preventScroll: restore.act !== "field"});
-      else (slots.querySelector('[data-act="field"]') || $("lineup-empty").querySelector("button")).focus();
+      const next = visibleCards.get(restore.n)?.querySelector('[data-act="' + restore.act + '"]')
+        || [...visibleCards.values()][Math.min(restore.index, all.length - 1)]?.querySelector('[data-act="field"]')
+        || $("lineup-empty").querySelector("button");
+      next.focus({preventScroll: true});
+      revealIn($("lineup-scroll"), next);
     }
   }
 
@@ -258,6 +302,7 @@
     const b = event.target.closest("button[data-act]");
     if (!b || b.getAttribute("aria-disabled") === "true") return;
     const n = b.closest(".slot").dataset.op;
+    const index = [...evaluated.field, ...evaluated.bench].indexOf(n);
     const entry = lineup.get(n);
     const op = byName.get(n);
     const act = b.dataset.act;
@@ -273,7 +318,7 @@
       lineupDetails.delete(n);
       message = n + "已移除";
     }
-    completeEdit(n, message, {n, act});
+    completeEdit(n, message, {n, act, index});
   });
 
   function pactCard(stats, isCore) {
@@ -318,6 +363,7 @@
     const active = all.filter((p) => p.state === "激活" || p.state === "质变");
     const missing = all.filter((p) => p.count === 0);
     $("activeCount").textContent = active.length + " 项生效";
+    $("mobileActive").textContent = active.length;
     represented.replaceChildren();
     const current = all.filter((p) => p.count > 0).sort((a, b) =>
       Number(active.includes(b)) - Number(active.includes(a)) || b.count - a.count);
@@ -356,7 +402,7 @@
     lineup.clear();
     lineupDetails.clear();
     completeEdit(null, "已清空当前草稿");
-    $("savePanel").querySelector("summary").focus();
+    $("savesBtn").focus({preventScroll: true});
   });
 
   function timeLabel(ts) {
@@ -417,8 +463,14 @@
     }
     if (focusAction) {
       const row = box.querySelector('[data-index="' + focusIndex + '"]');
-      (row?.querySelector('[data-act="' + focusAction + '"]') || $("savePanel").querySelector("summary")).focus();
+      (row?.querySelector('[data-act="' + focusAction + '"]') || savesDialog.querySelector("[data-close]")).focus();
     }
+  }
+
+  function savesStatus(text) {
+    const status = $("savesMessage");
+    status.textContent = text;
+    status.hidden = !text;
   }
 
   $("saves").addEventListener("click", (event) => {
@@ -428,49 +480,63 @@
     const saves = readSaves();
     if (!saves?.[index]) {
       renderSaves();
-      announce("无法读取这个存档");
+      savesStatus("无法读取这个存档");
       return;
     }
     const rec = saves[index];
+    savesStatus("");
     if (b.dataset.act === "load") {
       if (lineup.size && !confirm("载入「" + rec.name + "」会替换当前草稿。继续？")) return;
       const imported = R.normalizeSnapshot(rec.data, byName);
       if (!imported.size) {
-        announce("这个存档没有可以载入的干员");
+        savesStatus("这个存档没有可以载入的干员");
         return;
       }
       lineup = imported;
       lineupDetails.clear();
       completeEdit(null, "已载入「" + rec.name + "」");
+      savesDialog.close();
+      const item = panels.get("lineup-panel");
+      item.top = 0;
       setPanel("lineup-panel");
+      item.scroll.scrollTop = 0;
+      (mobile.matches ? item.tab : item.scroll).focus({preventScroll: true});
     } else if (b.dataset.act === "replace") {
       if (!lineup.size) {
-        announce("当前配置为空，无法覆盖");
+        savesStatus("当前配置为空，无法覆盖");
         return;
       }
       if (!confirm("将当前配置覆盖到「" + rec.name + "」？")) return;
       saves[index] = {name: rec.name, ts: Date.now(), data: snapshot()};
       if (!persistSaves(saves)) {
-        announce("覆盖失败，原存档未改动");
+        savesStatus("覆盖失败，原存档未改动");
         return;
       }
       renderSaves(index, "replace");
-      announce("已覆盖「" + rec.name + "」");
+      savesStatus("已覆盖「" + rec.name + "」");
     } else {
       if (!confirm("删除本机存档「" + rec.name + "」？")) return;
       saves.splice(index, 1);
       if (!persistSaves(saves)) {
-        announce("删除失败，原存档未改动");
+        savesStatus("删除失败，原存档未改动");
         return;
       }
       renderSaves(Math.min(index, saves.length - 1), "load");
-      announce("已删除「" + rec.name + "」");
+      savesStatus("已删除「" + rec.name + "」");
     }
   });
 
   const saveDialog = $("saveDialog");
   const copyDialog = $("copyDialog");
-  for (const dialog of [saveDialog, copyDialog]) {
+  const savesDialog = $("savesDialog");
+  const rulesDialog = $("rulesDialog");
+  $("rulesBtn").addEventListener("click", () => rulesDialog.showModal());
+  $("savesBtn").addEventListener("click", () => {
+    renderSaves();
+    savesStatus("");
+    savesDialog.showModal();
+  });
+  for (const dialog of app.querySelectorAll("dialog")) {
     dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
   }
   const saveName = $("saveForm").elements.namedItem("name");
@@ -499,7 +565,6 @@
     if (!persistSaves(saves)) return error("保存失败。浏览器存储不可用或已满，可以先复制当前阵容。");
     saveDialog.close();
     renderSaves();
-    $("savePanel").open = true;
     announce("已保存「" + name + "」");
   });
 
@@ -535,5 +600,7 @@
   poolCards.forEach((_, n) => updatePoolButton(n));
   updateDraftStatus();
   setPanel(activePanel);
+  $("rulesBtn").hidden = false;
+  document.documentElement.classList.add("build-ready");
   app.hidden = false;
 })();
