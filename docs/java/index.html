@@ -3,32 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>目录 · Java 后端</title>
-<link rel="icon" href="../assets/favicon.svg">
-<link rel="stylesheet" href="../assets/tokens.css">
-<link rel="stylesheet" href="../assets/agent-book.css?v=20261231-ui">
-<script src="../assets/theme.js"></script>
-<link rel="stylesheet" href="../assets/theme.css">
-<script src="../assets/book-data.js?v=20261231-ui"></script>
-<script src="../assets/book-shell.js?v=20261231-ui"></script>
+<meta name="description" content="Java 与 Python 学习专题：Spring 容器、Python 属性存储、描述符、property 与方法绑定。">
+<title>Java / Python · 对象与属性</title>
+<link rel="icon" href="../assets/favicon.svg?v=20270102165747">
+<link rel="stylesheet" href="../assets/tokens.css?v=20270102165747">
+<link rel="stylesheet" href="../assets/agent-book.css?v=20270102165747">
+<script src="../assets/theme.js?v=20270102165747"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20270102165747">
+<script src="../assets/book-data.js?v=20270102165747"></script>
+<script src="../assets/book-shell.js?v=20270102165747"></script>
 </head>
 <body class="book-directory book-standard-directory java-directory">
 <main class="wrap">
   <header class="directory-intro">
-    <p class="kicker">Java 后端</p>
-    <h1>Spring 容器与对象</h1>
-    <p class="lead">从下单和查单入手，看看 Spring 怎样创建和管理对象。</p>
+    <p class="kicker">Java / Python</p>
+    <h1>对象从哪里来，属性怎样找到</h1>
+    <p class="lead">Java 从 Spring 的对象创建与依赖注入入手；Python 从类和实例的字典出发，串起描述符、property 与方法绑定。</p>
   </header>
   <div class="cols">
-    <section class="panel" aria-labelledby="java-chapters-title">
-      <div class="p-head"><h2 id="java-chapters-title">全部章节</h2></div>
-      <a class="chap" href="Spring-IoC.html">
-        <span class="no">01</span>
-        <div class="body"><strong class="ttl">图解 Spring 容器、IoC 与依赖注入</strong>
-          <p>下单和查单都需要订单服务。谁来创建它？两个入口会用到同一个对象吗？</p>
-        </div><span class="go" aria-hidden="true">→</span>
-      </a>
-    </section>
+    <div class="col-main">
+      <section class="panel" aria-labelledby="java-chapters-title">
+        <div class="p-head"><h2 id="java-chapters-title">Java · 容器与对象</h2><span>1 节</span></div>
+        <a class="chap" href="Spring-IoC.html">
+          <span class="no">01</span>
+          <div class="body"><strong class="ttl">图解 Spring 容器、IoC 与依赖注入</strong>
+            <p>下单和查单都需要订单服务。谁来创建它？两个入口会用到同一个对象吗？</p>
+          </div><span class="go" aria-hidden="true">→</span>
+        </a>
+      </section>
+      <section class="panel" aria-labelledby="python-chapters-title">
+        <div class="p-head"><h2 id="python-chapters-title">Python · 对象与属性</h2><span>3 节</span></div>
+        <a class="chap" href="../python/Attributes-Descriptors.html">
+          <span class="no">P1</span>
+          <div class="body"><strong class="ttl">属性存储与描述符</strong>
+            <p>区分类字典与实例字典，推演属性读、写、删除时怎样命中描述符。</p>
+          </div><span class="go" aria-hidden="true">→</span>
+        </a>
+        <a class="chap" href="../python/Property.html">
+          <span class="no">P2</span>
+          <div class="body"><strong class="ttl">从描述符理解 property</strong>
+            <p>拆开装饰器的语法糖，分清描述符创建和属性访问的时机，写一个简化实现。</p>
+          </div><span class="go" aria-hidden="true">→</span>
+        </a>
+        <a class="chap" href="../python/Method-Binding.html">
+          <span class="no">P3</span>
+          <div class="body"><strong class="ttl">函数怎样变成绑定方法</strong>
+            <p>同一个函数，放在类里和实例里为什么不同？从 __get__ 看 self 怎样自动传入。</p>
+          </div><span class="go" aria-hidden="true">→</span>
+        </a>
+      </section>
+    </div>
+    <aside class="col-side">
+      <section class="panel lab" aria-labelledby="reading-order-title">
+        <h2 id="reading-order-title">Python 阅读顺序</h2>
+        <p>先确认属性存在哪里，再看读取触发了什么，最后分析返回的是值、函数还是绑定方法。</p>
+        <p>每节都配有可运行的短代码和推演题。先自己写出结果，再展开答案核对。</p>
+        <p>复习方法绑定时，直接从 <a href="../python/Method-Binding.html">P3 · 函数怎样变成绑定方法</a> 接着看。</p>
+      </section>
+    </aside>
   </div>
 </main>
 </body>

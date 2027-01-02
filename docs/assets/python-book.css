@@ -1,0 +1,122 @@
+/* Python 专题：沿用站点 token 与阅读壳。 */
+.python-article { margin:0; background:var(--bg); color:var(--fg); font:16px/1.8 var(--font-sans) }
+.python-article *, .python-article *::before, .python-article *::after { box-sizing:border-box }
+.python-article main { width:100%; max-width:960px; margin:auto; padding:clamp(26px,5vw,64px) clamp(16px,4vw,42px) }
+.python-article h1,.python-article h2,.python-article h3 { line-height:1.4; overflow-wrap:anywhere }
+.python-article h1 { font-size:clamp(28px,4.4vw,44px); margin:0 0 18px }
+.python-article h2 { font-size:clamp(22px,3vw,28px); margin:0 0 16px }
+.python-article h3 { font-size:19px; margin:0 0 10px }
+.python-article p { margin:0 0 16px }
+.python-article section { margin:44px 0 }
+.python-article li { margin:7px 0 }
+.python-article ul,.python-article ol { padding-left:1.5em }
+.python-article a { color:var(--link); text-underline-offset:4px; overflow-wrap:anywhere }
+.python-article a:hover { text-decoration-thickness:2px }
+.python-article strong { color:var(--cyan) }
+.python-article code { font-family:var(--font-mono); font-size:.93em; overflow-wrap:anywhere }
+.python-article pre { max-width:100%; margin:18px 0; padding:18px; border:1px solid var(--code-border); border-left:3px solid var(--accent); background:var(--code-bg); color:var(--code-fg); overflow:auto; tab-size:4; font:14px/1.75 var(--font-mono) }
+.python-article pre code { font-size:inherit; overflow-wrap:normal; white-space:pre }
+.python-article .kicker { margin:0 0 10px; color:var(--dim); font-size:14px; letter-spacing:.08em }
+.python-article .lead { font-size:18px; line-height:1.8 }
+.python-article .note { padding:16px 18px; background:var(--panel); border-left:3px solid var(--cyan); margin:18px 0 }
+.python-article .note p:last-child { margin:0 }
+.python-article .demo { border:1px solid var(--border); border-radius:var(--radius-lg); background:var(--panel); padding:clamp(16px,3vw,26px); margin:24px 0 }
+.python-article .demo > p { color:var(--dim); font-size:15px; line-height:1.75 }
+.python-article .options { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 18px }
+.python-article .options button { min-height:44px; max-width:100%; border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px 14px; background:var(--bg); color:var(--fg); cursor:pointer; font:inherit; font-size:14px; line-height:1.5; text-align:left }
+.python-article .options button:hover { border-color:var(--link) }
+.python-article .options button[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--bg)) }
+.python-article :is(a,button,summary):focus-visible { outline:3px solid var(--accent); outline-offset:4px }
+.python-article dl { margin:18px 0; display:grid; gap:14px }
+.python-article dt { font-weight:650; line-height:1.6 }
+.python-article dt::before { content:'▸'; color:var(--accent); margin-right:8px }
+.python-article dd { margin:4px 0 0 20px; line-height:1.8 }
+.python-article .steps { padding-left:1.6em }
+.python-article .steps li { padding-left:4px }
+.python-article .table-wrap { max-width:100%; overflow:auto; margin:18px 0 }
+.python-article table { width:100%; border-collapse:collapse; font-size:15px; text-align:left }
+.python-article th,.python-article td { padding:12px; border:1px solid var(--border); vertical-align:top }
+.python-article th { color:var(--cyan); background:var(--panel) }
+.python-article details { border-top:1px solid var(--border); padding:15px 0 }
+.python-article summary { cursor:pointer; color:var(--link); min-height:44px; padding:8px 0 }
+.python-article details[open] summary { margin-bottom:10px }
+.python-article .section-links { display:flex; flex-wrap:wrap; gap:8px 20px; margin:20px 0 }
+.python-article .section-links a { display:inline-flex; align-items:center; min-height:44px }
+.python-article footer { border-top:1px solid var(--border); margin-top:42px; padding-top:20px; font-size:14px; color:var(--dim) }
+
+/* ---------- 两个抽屉：类字典 / 实例字典 ---------- */
+.py-drawers { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0 4px }
+.py-drawer { min-width:0; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--bg); overflow:hidden }
+.py-drawer > header { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:9px 12px; border-bottom:1px solid var(--border); background:var(--panel) }
+.py-drawer > header b { font-size:14px; white-space:nowrap }
+.py-drawer > header code { font-size:12px; color:var(--dim); background:none; padding:0 }
+.py-drawer.kind-class > header b { color:var(--accent) }
+.py-drawer.kind-inst > header b { color:var(--cyan) }
+.py-drawer ul { list-style:none; margin:0; padding:8px; display:grid; gap:6px; align-content:start; min-height:56px }
+.py-drawer li { margin:0 }
+.py-entry { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; padding:7px 9px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--panel); font-size:14px; transition:border-color .25s, background .25s, opacity .25s }
+.py-entry .k { font:600 13px var(--font-mono); color:var(--fg) }
+.py-entry .v { font:13px var(--font-mono); color:var(--dim); overflow-wrap:anywhere }
+.py-entry .tag { font-size:12px; line-height:1.6; padding:1px 8px; border-radius:999px; border:1px solid var(--border); color:var(--dim); white-space:nowrap }
+.py-entry.hit { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 11%,var(--panel)) }
+.py-entry.hit .tag { border-color:var(--accent); color:var(--accent) }
+.py-entry.flash { border-color:var(--cyan); background:color-mix(in srgb,var(--cyan) 13%,var(--panel)) }
+.py-entry.miss { opacity:.42 }
+.py-empty { padding:7px 9px; color:var(--dim); font-size:13px; border:1px dashed var(--border); border-radius:var(--radius-sm) }
+.py-note { margin:0; padding:8px 12px 10px; border-top:1px solid var(--border); font-size:12.5px; line-height:1.7; color:var(--dim) }
+.py-note code { font-size:12px }
+
+/* ---------- 查找路径 ---------- */
+.py-steps { list-style:none; margin:14px 0 0; padding:0; display:grid; gap:6px; counter-reset:py-step }
+.py-steps li { display:grid; grid-template-columns:22px minmax(0,1fr); gap:9px; align-items:start; margin:0; padding:8px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--bg); font-size:14px; line-height:1.65; color:var(--fg) }
+.py-steps li::before { counter-increment:py-step; content:counter(py-step); display:grid; place-items:center; width:20px; height:20px; margin-top:2px; border-radius:50%; border:1px solid currentColor; font:600 11px var(--font-mono) }
+.py-steps li.on { border-color:var(--accent) }
+.py-steps li.on::before { background:var(--accent); border-color:var(--accent); color:var(--bg) }
+.py-steps li.final { border-color:var(--cyan); background:color-mix(in srgb,var(--cyan) 8%,var(--bg)) }
+.py-steps li.final::before { background:var(--cyan); border-color:var(--cyan); color:var(--bg) }
+.py-steps li.off { opacity:.4 }
+
+/* ---------- 结果与日志 ---------- */
+.py-result { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 12px; margin:14px 0 0; padding:12px 14px; border-radius:var(--radius-md); border:1px solid var(--cyan); background:color-mix(in srgb,var(--cyan) 8%,var(--panel)) }
+.py-result .expr { font:14px var(--font-mono); color:var(--fg) }
+.py-result .arrow { color:var(--cyan) }
+.py-result .val { font:700 19px/1.4 var(--font-mono); color:var(--cyan); overflow-wrap:anywhere }
+.py-result .kind { font-size:12px; padding:1px 8px; border-radius:999px; border:1px solid currentColor; color:var(--cyan) }
+.py-result .why { flex-basis:100%; font-size:13.5px; line-height:1.7; color:var(--dim) }
+.py-result.bad { border-color:var(--err); background:color-mix(in srgb,var(--err) 8%,var(--panel)) }
+.py-result.bad .val, .py-result.bad .arrow, .py-result.bad .kind { color:var(--err) }
+.py-log { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:4px }
+.py-log li { margin:0; padding:6px 11px; border-left:2px solid var(--border); border-radius:0 6px 6px 0; background:var(--bg); font:13px/1.7 var(--font-mono); color:var(--dim); overflow-wrap:anywhere }
+.py-log li b { color:var(--fg); font-weight:600 }
+.py-log li.ok { border-left-color:var(--tool); color:var(--tool) }
+.py-log li.err { border-left-color:var(--err); color:var(--err) }
+.py-log li.hit { border-left-color:var(--accent) }
+
+/* ---------- 流程图 ---------- */
+.py-flow { display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; margin:16px 0 }
+.py-flow .node { display:flex; flex-direction:column; justify-content:center; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--bg); padding:8px 12px; font-size:13.5px; line-height:1.5; min-width:0 }
+.py-flow .node small { color:var(--dim); font-size:12px }
+.py-flow .node.hot { border-color:var(--accent) }
+.py-flow .node.cyan { border-color:var(--cyan) }
+.py-flow .node.hot small { color:var(--accent) }
+.py-flow .node.cyan small { color:var(--cyan) }
+.py-flow .arr { display:flex; align-items:center; color:var(--accent); font-size:18px; line-height:1 }
+.py-flow .arr::after { content:'→' }
+.py-flow .arr.down::after { content:'↓' }
+
+/* ---------- 绑定方法对象卡片 ---------- */
+.py-object { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 14px; align-items:center; margin:14px 0 0; padding:12px 14px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--bg) }
+.py-object .slots { display:grid; gap:6px }
+.py-object .slot { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; align-items:baseline; font-size:13.5px }
+.py-object .slot span:first-child { font:600 12.5px var(--font-mono); color:var(--cyan) }
+.py-object .slot span:last-child { font:13px var(--font-mono); color:var(--fg); overflow-wrap:anywhere }
+.py-object .obj-name { font:600 14px var(--font-mono); color:var(--cyan); border:1px dashed var(--cyan); border-radius:var(--radius-sm); padding:6px 10px; white-space:nowrap }
+
+@media(max-width:640px) {
+  .py-drawers { grid-template-columns:1fr }
+  .py-object { grid-template-columns:1fr }
+  .python-article pre { padding:14px; font-size:13px }
+  .python-article .options button { flex:1 1 100% }
+  .py-entry { grid-template-columns:auto minmax(0,1fr) }
+  .py-entry .tag { grid-column:1 / -1; justify-self:start }
+}

@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="把 @property 拆成三步看：定义类时保存函数、读取时调用 getter、赋值时调用 setter。用可交互的 TinyProperty 分清创建、读取、赋值三个时机。">
+<title>property 的创建与调用 · Python</title>
+<link rel="icon" href="../assets/favicon.svg?v=20270102165747">
+<link rel="stylesheet" href="../assets/tokens.css?v=20270102165747">
+<link rel="stylesheet" href="../assets/agent-book.css?v=20270102165747">
+<link rel="stylesheet" href="../assets/python-book.css?v=20270102165747">
+<script src="../assets/theme.js?v=20270102165747"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20270102165747">
+<script src="../assets/book-data.js?v=20270102165747"></script>
+<script src="../assets/book-shell.js?v=20270102165747"></script>
+</head>
+<body class="python-article">
+<main>
+<header>
+<p class="kicker">Python · 描述符的应用</p>
+<h1>property：把方法藏成属性</h1>
+<p class="lead"><code>@property</code> 不是新魔法，它就是官方写好的<strong>数据描述符</strong>。定义类时把函数交给它保管；之后每次读取 <code>p.age</code>，它替你把函数跑一遍，再把结果交出来。</p>
+<nav class="section-links" aria-label="本页目录"><a href="#steps">三个时机</a><a href="#demo">现场试试</a><a href="#code">拆开看</a><a href="#quiz">自测</a></nav>
+</header>
+
+<section id="steps">
+<h2>一、先分清三个时机</h2>
+<p>初学时最容易糊在一起的是「什么时候创建、什么时候读、什么时候写」。其实它们是三件独立的事：</p>
+<div class="py-flow" aria-label="定义类时">
+  <span class="node"><b>def age(self)</b><small>创建函数对象</small></span><span class="arr"></span>
+  <span class="node hot"><b>TinyProperty(age)</b><small>定义类时 · 创建描述符，把函数存进 fget</small></span><span class="arr"></span>
+  <span class="node cyan"><b>Person.age = 描述符</b><small>类抽屉里躺着一个描述符</small></span>
+</div>
+<div class="py-flow" aria-label="读取 p.age 时">
+  <span class="node"><b>p.age</b><small>读取属性</small></span><span class="arr"></span>
+  <span class="node hot"><b>TinyProperty.__get__</b><small>数据描述符先接手</small></span><span class="arr"></span>
+  <span class="node cyan"><b>fget(p)</b><small>这时才执行原始的 age 函数</small></span>
+</div>
+<div class="py-flow" aria-label="赋值 p.age = 21 时">
+  <span class="node"><b>p.age = 21</b><small>赋值</small></span><span class="arr"></span>
+  <span class="node hot"><b>TinyProperty.__set__</b><small>数据描述符先接手</small></span><span class="arr"></span>
+  <span class="node cyan"><b>fset(p, 21)</b><small>校验通过再写进 p._age</small></span>
+</div>
+<p>所以 <code>x = TinyProperty(x)</code> 那一刻<strong>只是创建描述符</strong>，不会调用 <code>__get__</code>，更不会执行原来的函数。真正执行 getter 要等到有人读取 <code>p.age</code>。</p>
+</section>
+
+<section id="demo">
+<h2>二、现场试一试：TinyProperty 守门员</h2>
+<p>下面手写了一个简化版 <code>property</code>。切换「只读」和「带 setter」，再点点看每次操作走了哪条路、<code>p</code> 的抽屉怎么变。</p>
+
+<div class="demo">
+  <h3>操作台</h3>
+  <div class="options" role="group" aria-label="选择描述符是否带 setter">
+    <button type="button" data-mode="getter" aria-pressed="true">只有 getter（只读）</button>
+    <button type="button" data-mode="setter" aria-pressed="false">加上 setter（可写 + 校验）</button>
+  </div>
+
+  <div class="py-drawers">
+    <div class="py-drawer kind-class">
+      <header><b>类 Person 的抽屉</b><code>Person.__dict__</code></header>
+      <ul>
+        <li class="py-entry hit"><span class="k">age</span><span class="v" id="propValue">TinyProperty(fget, fset=None)</span><span class="tag">数据描述符</span></li>
+      </ul>
+      <p class="py-note" id="propNote">TinyProperty 始终定义了 <code>__set__</code>，所以即使只读，它也排在实例抽屉前面。</p>
+    </div>
+    <div class="py-drawer kind-inst">
+      <header><b>实例 p 的抽屉</b><code>p.__dict__</code></header>
+      <ul id="propDict"></ul>
+    </div>
+  </div>
+
+  <div class="options" role="group" aria-label="对 p.age 执行操作">
+    <button type="button" data-act="read" aria-pressed="false">读取 p.age</button>
+    <button type="button" data-act="set21" aria-pressed="false">p.age = 21</button>
+    <button type="button" data-act="neg" aria-pressed="false">p.age = -1</button>
+    <button type="button" data-act="str" aria-pressed="false">p.age = "abc"</button>
+    <button type="button" data-act="shadow" aria-pressed="false">硬塞 p.__dict__["age"] = 99</button>
+    <button type="button" data-act="reset" aria-pressed="false">↺ 重来</button>
+  </div>
+
+  <ul class="py-log" id="propLog" aria-live="polite"></ul>
+  <p class="py-result" id="propResult" aria-live="polite">
+    <span class="expr" id="propExpr">p.age</span><span class="arrow">→</span><span class="val" id="propValueOut">20</span>
+    <span class="why" id="propWhy">fget 读的是 self._age，所以返回 20。</span>
+  </p>
+
+  <details>
+    <summary>查看 TinyProperty 的完整 Python 代码</summary>
+<pre><code>class TinyProperty:
+    def __init__(self, fget, fset=None):
+        self.fget = fget
+        self.fset = fset
+
+    def __get__(self, obj, owner=None):
+        if obj is None:
+            return self
+        return self.fget(obj)
+
+    def __set__(self, obj, value):
+        if self.fset is None:
+            raise AttributeError("属性没有 setter")
+        self.fset(obj, value)
+
+    def setter(self, fset):
+        return type(self)(self.fget, fset)
+
+class Person:
+    def __init__(self, age):
+        self._age = age
+
+    @TinyProperty
+    def age(self):
+        return self._age
+
+    @age.setter
+    def age(self, value):
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise TypeError("年龄必须是整数")
+        if value &lt; 0:
+            raise ValueError("年龄不能为负数")
+        self._age = value
+
+p = Person(20)
+print(p.age)   # 20</code></pre>
+  </details>
+</div>
+</section>
+
+<section id="code">
+<h2>三、拆开看：装饰器只是赋值</h2>
+<p><code>@property</code> 写法和平铺写法完全等价，展开之后就是三步：</p>
+<pre><code># 装饰器写法
+class A:
+    @property
+    def area(self):
+        return 20
+
+# 展开后
+class B:
+    def area(self):
+        return 20
+
+    area = property(area)   # 传的是函数本身，不是 area()
+
+print(A().area, B().area)   # 20 20</code></pre>
+<ol class="steps">
+  <li><code>def area(self)</code> 创建函数对象，名字 <code>area</code> 先指向它。</li>
+  <li><code>property(area)</code> 接收这个函数，创建 property 对象，函数保存在 <code>fget</code> 里。</li>
+  <li>赋值让名字 <code>area</code> 重新指向 property 对象。之后读取 <code>A().area</code>，property 的 <code>__get__</code> 才调用 getter，返回 <code>20</code>。</li>
+</ol>
+<p>所以 <code>a.area</code> 拿到的已经是结果；再写 <code>a.area()</code> 相当于调 <code>20()</code>，会抛 <code>TypeError</code>。通过类访问 <code>A.area</code> 则得到 property 对象本身。</p>
+<p><code>@age.setter</code> 也不是在赋值。它在创建类时接收新的 setter 函数，调用 <code>age.setter(fset)</code> 返回<strong>一个新的描述符</strong>（保留原 <code>fget</code>，新增 <code>fset</code>），再让名字 <code>age</code> 指向新对象。内置 property 还提供 <code>.getter()</code> 和 <code>.deleter()</code>，机制相同。</p>
+<aside class="note"><p>内置的 <code>property</code> 即使没有 setter 也定义了 <code>__set__</code>，所以它永远是数据描述符：给只读属性赋值会抛 <code>AttributeError</code>，往 <code>p.__dict__["age"]</code> 硬塞值也遮不住它。而只有 <code>__get__</code> 的 <code>MyProperty</code> 是非数据描述符，会被同名实例属性遮住。另外，“只读”约束的是 <code>p.age = ...</code> 这个入口，getter 返回的 <code>self._age</code>，外部仍然可以直接改。</p></aside>
+</section>
+
+<section id="quiz" class="quiz">
+<h2>自测</h2>
+<details><summary>1. 执行 x = TinyProperty(x) 的那一刻，会执行 getter 吗？</summary><p>不会。此时只是创建描述符并保存原始函数。要等到通过实例读取属性、且没有更优先的同名实例属性时，才调用 <code>__get__</code>，进而执行 getter。</p></details>
+<details><summary>2. 为什么 TinyProperty 里要写 self.fget(obj)，不能省掉 obj？</summary><p><code>fget</code> 存在 TinyProperty 实例自己的抽屉里，从那里取出函数不会自动绑定 <code>p</code>。必须把 <code>p</code> 作为原始 getter 的第一个参数（也就是它的 self）手动传进去。</p></details>
+<details><summary>3. 没有 setter 的内置 property 和只有 __get__ 的 MyProperty，一样吗？</summary><p>不一样。前者仍定义了 <code>__set__</code>，是数据描述符，会拒绝赋值也压得住同名实例属性；后者只有 <code>__get__</code>，是非数据描述符，可以被同名实例属性遮住。</p></details>
+</section>
+
+<footer>下一步：<a href="Method-Binding.html">函数怎样变成绑定方法</a>。参考：<a href="https://docs.python.org/3/howto/descriptor.html#properties">描述符指南中的 property 示例</a> · <a href="https://docs.python.org/3/library/functions.html#property">内置 property</a>。</footer>
+</main>
+<script>
+(function () {
+  'use strict';
+  var mode = 'getter';
+  var store = 20;
+  var shadow = false;
+
+  var propValue = document.getElementById('propValue');
+  var propDict = document.getElementById('propDict');
+  var propLog = document.getElementById('propLog');
+  var propExpr = document.getElementById('propExpr');
+  var propValueOut = document.getElementById('propValueOut');
+  var propWhy = document.getElementById('propWhy');
+  var propResult = document.getElementById('propResult');
+  var modeButtons = document.querySelectorAll('[data-mode]');
+  var actButtons = document.querySelectorAll('[data-act]');
+
+  function renderDict(flashKey) {
+    propDict.replaceChildren();
+    if (store === undefined) {
+      var empty = document.createElement('li');
+      empty.className = 'py-empty';
+      empty.textContent = '（空）';
+      propDict.appendChild(empty);
+    } else {
+      var li = document.createElement('li');
+      li.className = 'py-entry' + (flashKey === '_age' ? ' flash' : '');
+      li.innerHTML = '<span class="k">_age</span><span class="v">' + store + '</span><span class="tag">真正存值</span>';
+      propDict.appendChild(li);
+    }
+    if (shadow) {
+      var extra = document.createElement('li');
+      extra.className = 'py-entry' + (flashKey === 'age' ? ' flash' : ' miss');
+      extra.innerHTML = '<span class="k">age</span><span class="v">99</span><span class="tag">硬塞的，被跳过</span>';
+      propDict.appendChild(extra);
+    }
+  }
+
+  function renderLog(lines) {
+    propLog.replaceChildren();
+    lines.forEach(function (line) {
+      var li = document.createElement('li');
+      if (line.cls) li.className = line.cls;
+      li.textContent = line.t;
+      propLog.appendChild(li);
+    });
+  }
+
+  function show(expr, value, why, lines, bad, flashKey) {
+    propExpr.textContent = expr;
+    propValueOut.textContent = value;
+    propWhy.textContent = why;
+    propResult.className = 'py-result' + (bad ? ' bad' : '');
+    renderLog(lines);
+    renderDict(flashKey);
+  }
+
+  function setMode(next) {
+    mode = next;
+    modeButtons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === next)); });
+    propValue.textContent = next === 'setter' ? 'TinyProperty(fget, fset)' : 'TinyProperty(fget, fset=None)';
+  }
+
+  var actions = {
+    read: function () {
+      var lines = [
+        { t: '读 p.age → 进入实例钩子 __getattribute__' },
+        { t: '找到类里的 TinyProperty 描述符 → 调用 TinyProperty.__get__(描述符, p, Person)' }
+      ];
+      if (shadow) lines.push({ t: '实例字典里还有硬塞的 age = 99，但数据描述符优先，直接跳过它', cls: 'hit' });
+      if (store === undefined) {
+        lines.push({ t: '调用 fget(p) → return p._age', cls: 'hit' });
+        lines.push({ t: 'AttributeError: \'Person\' object has no attribute \'_age\'', cls: 'err' });
+        show('p.age', 'AttributeError', '_age 已经没了，getter 读到不存在的属性，读取失败。', lines, true);
+        return;
+      }
+      lines.push({ t: '调用 fget(p) → return p._age → 拿到 ' + store, cls: 'ok' });
+      show('p.age', String(store), '读取时只跑了 getter；描述符这一步叫 TinyProperty.__get__。', lines, false);
+    },
+    set21: function () {
+      if (mode === 'getter') {
+        show('p.age = 21', 'AttributeError', '没有 setter 的描述符会直接拒绝赋值，实例抽屉保持原样。', [
+          { t: 'p.age = 21 → 进入实例钩子 __setattr__' },
+          { t: '找到 TinyProperty 描述符 → 调用 TinyProperty.__set__(描述符, p, 21)' },
+          { t: 'self.fset 是 None → raise AttributeError("属性没有 setter")', cls: 'err' }
+        ], true);
+        return;
+      }
+      store = 21;
+      show('p.age = 21', '21', '赋值时跑的是 setter fset；校验通过后，真正写进抽屉的是 p._age。', [
+        { t: 'p.age = 21 → 进入实例钩子 __setattr__' },
+        { t: '调用 TinyProperty.__set__(描述符, p, 21) → 调用 fset(p, 21)' },
+        { t: '是 int 且不小于 0 → self._age = 21', cls: 'ok' },
+        { t: 'p.__dict__ 里更新 _age = 21', cls: 'hit' }
+      ], false, '_age');
+    },
+    neg: function () {
+      if (mode === 'getter') {
+        show('p.age = -1', 'AttributeError', '还没有走到校验那一步：没有 setter 就先被挡回来了。', [
+          { t: 'p.age = -1 → 进入实例钩子 __setattr__' },
+          { t: '调用 TinyProperty.__set__(描述符, p, -1) → fset 是 None', cls: 'hit' },
+          { t: 'raise AttributeError("属性没有 setter")', cls: 'err' }
+        ], true);
+        return;
+      }
+      show('p.age = -1', 'ValueError', '校验没过，异常抛出，p 的抽屉保持原样。', [
+        { t: 'p.age = -1 → 进入实例钩子 __setattr__' },
+        { t: '调用 TinyProperty.__set__(描述符, p, -1) → 调用 fset(p, -1)' },
+        { t: 'value < 0 → raise ValueError("年龄不能为负数")', cls: 'err' }
+      ], true);
+    },
+    'str': function () {
+      if (mode === 'getter') {
+        show('p.age = "abc"', 'AttributeError', '还没有走到校验那一步：没有 setter 就先被挡回来了。', [
+          { t: 'p.age = "abc" → 进入实例钩子 __setattr__' },
+          { t: '调用 TinyProperty.__set__(描述符, p, "abc") → fset 是 None', cls: 'hit' },
+          { t: 'raise AttributeError("属性没有 setter")', cls: 'err' }
+        ], true);
+        return;
+      }
+      show('p.age = "abc"', 'TypeError', '校验没过，异常抛出，p 的抽屉保持原样。', [
+        { t: 'p.age = "abc" → 进入实例钩子 __setattr__' },
+        { t: '调用 TinyProperty.__set__(描述符, p, "abc") → 调用 fset(p, "abc")' },
+        { t: '不是 int → raise TypeError("年龄必须是整数")', cls: 'err' }
+      ], true);
+    },
+    shadow: function () {
+      shadow = true;
+      show('p.__dict__["age"] = 99', '已写入', '这是绕过属性访问、直接改实例抽屉。再点「读取 p.age」试试：数据描述符照样优先，99 遮不住它。', [
+        { t: '直接写 p.__dict__["age"] = 99：不经过 __setattr__，也不经过描述符', cls: 'hit' },
+        { t: '实例抽屉里多了一项 age = 99', cls: 'ok' },
+        { t: '但 age 对应的数据描述符优先级更高，读取时它不会被用到' }
+      ], false, 'age');
+    },
+    reset: function () {
+      store = 20;
+      shadow = false;
+      show('p.age', '20', 'fget 读的是 self._age，所以返回 20。', [
+        { t: 'p = Person(20) → __init__ 里执行 self._age = 20，直接写进实例抽屉', cls: 'ok' },
+        { t: '读取 p.age → TinyProperty.__get__ → fget(p) → return p._age → 20' }
+      ], false, '_age');
+    }
+  };
+
+  modeButtons.forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode); }); });
+  actButtons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      actButtons.forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+      b.setAttribute('aria-pressed', 'true');
+      actions[b.dataset.act]();
+    });
+  });
+
+  setMode('getter');
+  renderDict(false);
+  renderLog([
+    { t: 'p = Person(20) → __init__ 里执行 self._age = 20，直接写进实例抽屉', cls: 'ok' },
+    { t: '读取 p.age → TinyProperty.__get__ → fget(p) → return p._age → 20' }
+  ]);
+})();
+</script>
+</body>
+</html>

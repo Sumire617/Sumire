@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="从函数存放在类里还是实例里出发，用可交互的两个抽屉看懂 Python 方法绑定：__get__、__self__、__func__，以及 self 为什么有时自动传入。">
+<title>函数与方法绑定 · Python · Sumire</title>
+<link rel="icon" href="../assets/favicon.svg?v=20270102165747">
+<link rel="stylesheet" href="../assets/tokens.css?v=20270102165747">
+<link rel="stylesheet" href="../assets/agent-book.css?v=20270102165747">
+<link rel="stylesheet" href="../assets/python-book.css?v=20270102165747">
+<script src="../assets/theme.js?v=20270102165747"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20270102165747">
+<script src="../assets/book-data.js?v=20270102165747"></script>
+<script src="../assets/book-shell.js?v=20270102165747"></script>
+</head>
+<body class="python-article">
+<main>
+<header>
+<p class="kicker">Python · 方法绑定</p>
+<h1>同一个函数，为什么一个要传 self？</h1>
+<p class="lead">秘密藏在函数的“身份”里：函数对象自带 <code>__get__</code>，属于<strong>非数据描述符</strong>。把它放进类里，通过实例读取时，Python 会调用它的 <code>__get__</code>，把实例预先塞进第一个参数——拿到的就是<strong>绑定方法</strong>。而直接放进实例抽屉的函数，会被原样返回。</p>
+<nav class="section-links" aria-label="本页目录"><a href="#demo">现场试试</a><a href="#inside">里面存了谁</a><a href="#back">回到 MyProperty</a><a href="#quiz">自测</a></nav>
+</header>
+
+<section id="demo">
+<h2>一、现场：这三个写法分别拿到什么？</h2>
+<p>同一个函数 <code>hello</code>，放进类里叫 <code>x</code>，放进实例里叫 <code>y</code>。点按钮看读取时走了哪条路、拿到的是什么。</p>
+
+<div class="demo">
+  <h3>查找现场</h3>
+  <div class="options" role="group" aria-label="选择要读取的表达式">
+    <button type="button" data-view="ax" aria-pressed="true">读取 a.x</button>
+    <button type="button" data-view="Ax" aria-pressed="false">读取 A.x</button>
+    <button type="button" data-view="ay" aria-pressed="false">读取 a.y</button>
+    <button type="button" data-view="shadow" aria-pressed="false">先执行 a.x = hello，再读 a.x</button>
+  </div>
+
+  <div class="py-drawers">
+    <div class="py-drawer kind-class">
+      <header><b>类 A 的抽屉</b><code>A.__dict__</code></header>
+      <ul>
+        <li class="py-entry" id="classEntry"><span class="k">x</span><span class="v">hello</span><span class="tag">函数 · 非数据描述符</span></li>
+      </ul>
+      <p class="py-note">函数对象的类型实现了 <code>__get__</code>，所以它是非数据描述符。</p>
+    </div>
+    <div class="py-drawer kind-inst">
+      <header><b>实例 a 的抽屉</b><code>a.__dict__</code></header>
+      <ul id="instList"></ul>
+    </div>
+  </div>
+
+  <ol class="py-steps" id="bindSteps"></ol>
+
+  <p class="py-result" id="bindResult" aria-live="polite">
+    <span class="expr" id="bindExpr">a.x</span><span class="arrow">→</span><span class="kind" id="bindKind">绑定方法</span><span class="val" id="bindValue">method</span>
+    <span class="why" id="bindWhy"></span>
+  </p>
+
+  <div class="py-object" id="boundCard" aria-label="读到的对象">
+    <div class="slots">
+      <div class="slot"><span id="slotAKey">__self__</span><span id="slotAVal">a（实例）</span></div>
+      <div class="slot"><span id="slotBKey">__func__</span><span id="slotBVal">hello（原始函数）</span></div>
+    </div>
+    <span class="obj-name" id="objName">绑定方法 method</span>
+  </div>
+
+  <details>
+    <summary>查看这几种情况对应的 Python 写法</summary>
+    <pre><code id="bindCode"></code></pre>
+  </details>
+</div>
+
+<div class="table-wrap"><table>
+<thead><tr><th>表达式</th><th>读到什么</th><th>调用时相当于</th></tr></thead>
+<tbody>
+<tr><td><code>A.x</code></td><td>原始函数</td><td><code>hello(a)</code>，需要手动传实例</td></tr>
+<tr><td><code>a.x</code></td><td>绑定方法（绑定了 a）</td><td><code>hello(a)</code>，a 自动传进去</td></tr>
+<tr><td><code>a.y</code></td><td>原始函数</td><td><code>hello()</code>，少了 self 会报 TypeError</td></tr>
+</tbody>
+</table></div>
+<p>注意大小写：<code>y</code> 在实例 <code>a</code> 的抽屉里，不在类 <code>A</code> 的抽屉里。</p>
+</section>
+
+<section id="inside">
+<h2>二、绑定方法里面存了谁？</h2>
+<p>绑定方法就两个格子：<code>__self__</code> 记住绑定的实例，<code>__func__</code> 记住原始函数。调用它，就是把两个格子拼回去：</p>
+<div class="py-object" aria-label="绑定方法的结构">
+  <div class="slots">
+    <div class="slot"><span>__self__</span><span>a（实例）</span></div>
+    <div class="slot"><span>__func__</span><span>hello（原始函数）</span></div>
+  </div>
+  <span class="obj-name">method = a.x</span>
+</div>
+<div class="py-flow" aria-label="调用绑定方法的等价过程">
+  <span class="node cyan"><b>method()</b><small>调用</small></span><span class="arr"></span>
+  <span class="node"><b>method.__func__(method.__self__)</b><small>取回两个格子</small></span><span class="arr"></span>
+  <span class="node hot"><b>hello(a)</b><small>self 就是 a</small></span>
+</div>
+<pre><code>def hello(self):
+    print("你好，堇")
+
+class A:
+    x = hello
+
+a = A()
+func = A.__dict__["x"]
+method = func.__get__(a, A)          # 手动模拟一次绑定
+
+print(method.__self__ is a)          # True
+print(method.__func__ is func)       # True
+print(func.__get__(None, A) is func) # True：通过类访问时 obj 是 None，原样返回函数
+
+method()                             # 你好，堇</code></pre>
+<p><strong>绑定发生在“读取属性”那一刻，不在加括号时。</strong><code>m = a.x</code> 已经完成了绑定；<code>m()</code> 只是执行。所以把 <code>a.x</code> 先存进变量，它和 <code>a</code> 的绑定关系仍然保留。<code>self</code> 只是常用的参数名，真正决定传哪个对象的，是绑定关系。</p>
+</section>
+
+<section id="back">
+<h2>三、回到 MyProperty 的 self.func(obj)</h2>
+<p>还记得上一页手写的 <code>MyProperty</code> 吗？原始 getter 被存进描述符实例自己的抽屉（<code>self.func = func</code>），从实例抽屉里取出来的函数<strong>不会自动绑定</strong>，所以必须手动写 <code>self.func(obj)</code>，把 <code>obj</code> 当作原始 getter 的 self 传进去。</p>
+<pre><code>class MyProperty:
+    def __init__(self, func):
+        self.func = func
+
+    def __get__(self, obj, owner=None):
+        if obj is None:
+            return self
+        return self.func(obj)    # 实例抽屉里的函数不绑定，obj 要手动传
+
+class A:
+    @MyProperty
+    def x(self):
+        return 20
+
+a = A()
+print(a.x)                       # 20
+print(type(A.__dict__["x"].__dict__["func"]).__name__)   # function</code></pre>
+<p>这里有两个不同的 <code>self</code>：<code>MyProperty.__get__</code> 里的 <code>self</code> 是<strong>描述符实例</strong>；原始 getter 里的 <code>self</code> 是 <code>A</code> 的实例 <code>a</code>。</p>
+<aside class="note"><p><code>MyProperty</code> 只有 <code>__get__</code>，是非数据描述符，会被同名实例属性遮住；内置 <code>property</code> 是数据描述符，即使没有 setter 也会拒绝赋值。区别见 <a href="Property.html">property 的创建与访问</a>。</p></aside>
+</section>
+
+<section id="quiz" class="quiz">
+<h2>自测</h2>
+<details><summary>1. 用一段话解释 a.x 和 a.y 的区别。</summary><p><code>x</code> 存在类 <code>A</code> 的字典里，是非数据描述符。实例字典没有同名属性，访问 <code>a.x</code> 时会调用函数的 <code>__get__(a, A)</code>，返回绑定方法，调用时自动传入 <code>a</code>。<code>y</code> 直接存在实例 <code>a</code> 的字典里，访问时直接返回原始函数，不会自动绑定，所以调用时要自己传入实例。</p></details>
+<details><summary>2. m = a.x 之后，再给 a.x 赋值，会改变 m 的绑定吗？</summary><p>不会。<code>m</code> 已经保存了绑定方法，仍引用原来的函数和实例。改变 <code>a.x</code> 只影响之后对 <code>a.x</code> 的查找，不会重新绑定已有的 <code>m</code>。</p></details>
+<details><summary>3. a.y(a) 能执行，说明 a.y 已经绑定了吗？</summary><p>不能这样推断。它仍是原始函数，只是这次调用显式提供了所需的第一个参数。是否绑定，要看读取到的对象有没有 <code>__self__</code>、<code>__func__</code> 这些性质。</p></details>
+</section>
+
+<footer>继续串联：<a href="Attributes-Descriptors.html">属性查找与描述符</a> · <a href="Property.html">property 的创建与访问</a>。参考：<a href="https://docs.python.org/3/howto/descriptor.html#functions-and-methods">Python 官方文档：Functions and methods</a></footer>
+</main>
+<script>
+(function () {
+  'use strict';
+  var shadow = false;
+
+  var classEntry = document.getElementById('classEntry');
+  var instList = document.getElementById('instList');
+  var bindSteps = document.getElementById('bindSteps');
+  var viewButtons = document.querySelectorAll('[data-view]');
+
+  var views = {
+    ax: {
+      expr: 'a.x', kind: '绑定方法', value: 'method', bad: false,
+      why: '读 a.x 时，函数的 __get__ 已经把 a 包了进去。调用 a.x() 等价于 hello(a)，输出“你好，堇”。',
+      slotA: ['__self__', 'a（实例）'], slotB: ['__func__', 'hello（原始函数）'], name: '绑定方法 method',
+      steps: [
+        { t: '查找 a.x：先看实例抽屉 a.__dict__，没有 x。' },
+        { t: '再翻类抽屉 A.__dict__：找到 x = hello，它是函数对象 → 非数据描述符。' },
+        { t: '调用 hello.__get__(a, A)：把实例 a 包进去，构建出绑定方法。' },
+        { t: '拿到绑定方法 method；调用它时自动执行 hello(a)。', cls: 'final' }
+      ],
+      code: 'def hello(self):\n    print("你好，堇")\n\nclass A:\n    x = hello\n\na = A()\na.y = hello\n\ntype(a.x).__name__   # method\ntype(a.y).__name__   # function\na.x()                # 你好，堇\na.y(a)               # 你好，堇\na.y()                # TypeError：缺少 self'
+    },
+    Ax: {
+      expr: 'A.x', kind: '原始函数', value: 'function', bad: false,
+      why: '通过类访问不经过实例抽屉。同样调用了 __get__，但 obj 是 None，于是原样返回函数；要写 A.x(a) 才能执行。',
+      slotA: ['__self__', '没有（不是绑定方法）'], slotB: ['__func__', 'hello（原始函数）'], name: '原始函数 function',
+      steps: [
+        { t: '通过类访问 A.x，不经过实例抽屉。' },
+        { t: '类抽屉里找到函数 hello → 非数据描述符。' },
+        { t: '调用 hello.__get__(None, A)：obj 是 None，原样返回函数本身。' },
+        { t: '拿到原始函数；调用 A.x(a) 才等价于 hello(a)。', cls: 'final' }
+      ],
+      code: 'def hello(self):\n    print("你好，堇")\n\nclass A:\n    x = hello\n\nA.x            # <function hello>\nA.x(1)         # 你好，堇：第一个参数就是 self\na = A()\nA.x(a)         # 你好，堇'
+    },
+    ay: {
+      expr: 'a.y', kind: '原始函数', value: 'function', bad: false,
+      why: '实例抽屉里找到的值直接返回，不调用 __get__。a.y() 缺 self 会报 TypeError，a.y(a) 才行。',
+      slotA: ['__self__', '没有（不是绑定方法）'], slotB: ['__func__', 'hello（原始函数）'], name: '原始函数 function',
+      steps: [
+        { t: '查找 a.y：先看实例抽屉 a.__dict__，找到 y = hello。' },
+        { t: '实例抽屉里找到的值直接返回，不调用 __get__。' },
+        { t: '拿到原始函数：a.y() 缺 self 报 TypeError；a.y(a) 才等价于 hello(a)。', cls: 'final' }
+      ],
+      code: 'def hello(self):\n    print("你好，堇")\n\nclass A:\n    x = hello\n\na = A()\na.y = hello\n\na.y            # <function hello>\na.y(a)         # 你好，堇\na.y()          # TypeError: missing 1 required positional argument: \'self\''
+    },
+    shadow: {
+      expr: 'a.x', kind: '原始函数', value: 'function', bad: false,
+      why: 'a.x = hello 把函数写进了实例抽屉，盖过了类里的非数据描述符，于是也不绑定了。现在 a.x() 和 a.y() 一样缺 self。',
+      slotA: ['__self__', '没有（不是绑定方法）'], slotB: ['__func__', 'hello（原始函数）'], name: '原始函数 function',
+      steps: [
+        { t: '先执行 a.x = hello：x 不是数据描述符，赋值直接写进实例抽屉 a.__dict__。' },
+        { t: '再查找 a.x：实例抽屉里已经有 x，优先于类里的非数据描述符。' },
+        { t: '直接返回实例抽屉里的函数，没有调用 __get__，所以没有绑定。', cls: 'final' }
+      ],
+      code: 'def hello(self):\n    print("你好，堇")\n\nclass A:\n    x = hello\n\na = A()\na.x = hello\n\ntype(a.x).__name__   # function\nprint(a.__dict__)    # {\'x\': <function hello>}\na.x(a)               # 你好，堇\na.x()                # TypeError：缺少 self'
+    }
+  };
+
+  function addInstEntry(key, value, tag, cls) {
+    var li = document.createElement('li');
+    li.className = 'py-entry' + (cls ? ' ' + cls : '');
+    var k = document.createElement('span'); k.className = 'k'; k.textContent = key;
+    var v = document.createElement('span'); v.className = 'v'; v.textContent = value;
+    var g = document.createElement('span'); g.className = 'tag'; g.textContent = tag;
+    li.append(k, v, g);
+    instList.appendChild(li);
+  }
+
+  function renderDrawers(active) {
+    classEntry.className = 'py-entry' + ((active === 'ax' || active === 'Ax') ? ' hit' : '');
+    instList.replaceChildren();
+    if (shadow) addInstEntry('x', 'hello', '实例属性', active === 'shadow' ? 'hit' : 'miss');
+    addInstEntry('y', 'hello', '放在实例里的函数', active === 'ay' ? 'hit' : '');
+  }
+
+  function showView(name) {
+    if (name === 'shadow') shadow = true; else shadow = false;
+    var view = views[name];
+    viewButtons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === name)); });
+    renderDrawers(name);
+    bindSteps.replaceChildren();
+    view.steps.forEach(function (step) {
+      var li = document.createElement('li');
+      if (step.cls) li.className = step.cls;
+      li.textContent = step.t;
+      bindSteps.appendChild(li);
+    });
+    document.getElementById('bindExpr').textContent = view.expr;
+    document.getElementById('bindKind').textContent = view.kind;
+    document.getElementById('bindValue').textContent = view.value;
+    document.getElementById('bindWhy').textContent = view.why;
+    document.getElementById('slotAKey').textContent = view.slotA[0];
+    document.getElementById('slotAVal').textContent = view.slotA[1];
+    document.getElementById('slotBKey').textContent = view.slotB[0];
+    document.getElementById('slotBVal').textContent = view.slotB[1];
+    document.getElementById('objName').textContent = view.name;
+    document.getElementById('bindCode').textContent = view.code;
+  }
+
+  viewButtons.forEach(function (b) { b.addEventListener('click', function () { showView(b.dataset.view); }); });
+  showView('ax');
+})();
+</script>
+</body>
+</html>

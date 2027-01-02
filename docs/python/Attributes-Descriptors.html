@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="用两个字典和可交互的查找流程，看懂 Python 属性存在哪里、描述符怎样拦截读写、数据描述符为什么排在实例字典前面。">
+<title>属性查找与描述符 · Python</title>
+<link rel="icon" href="../assets/favicon.svg?v=20270102165747">
+<link rel="stylesheet" href="../assets/tokens.css?v=20270102165747">
+<link rel="stylesheet" href="../assets/agent-book.css?v=20270102165747">
+<link rel="stylesheet" href="../assets/python-book.css?v=20270102165747">
+<script src="../assets/theme.js?v=20270102165747"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=20270102165747">
+<script src="../assets/book-data.js?v=20270102165747"></script>
+<script src="../assets/book-shell.js?v=20270102165747"></script>
+</head>
+<body class="python-article">
+<main>
+<header>
+<p class="kicker">Python · 对象与属性</p>
+<h1>a.x 到底从哪儿来？</h1>
+<p class="lead">每个对象都有两个放属性的“抽屉”：<strong>类抽屉</strong>由所有实例共用，<strong>实例抽屉</strong>自己独享。读 <code>a.x</code> 时，Python 按固定顺序翻这两个抽屉——如果类抽屉里放的是一个会拦截读写的“守门员”，它甚至能盖过实例抽屉。</p>
+<nav class="section-links" aria-label="本页目录"><a href="#lookup">先试查找</a><a href="#descriptor">守门员</a><a href="#hooks">钩子与兜底</a><a href="#quiz">自测</a></nav>
+</header>
+
+<section id="lookup">
+<h2>一、先试一下：a.x 会拿到谁？</h2>
+<p>下面先执行了 <code>a.x = 99</code>，所以实例抽屉里已经有 <code>x</code>。接着改变类里 <code>x</code> 的身份，看读取 <code>a.x</code> 时到底走了哪条路。</p>
+
+<div class="demo">
+  <h3>查找现场</h3>
+  <div class="options" role="group" aria-label="选择类里 x 是什么">
+    <button type="button" data-lookup="ordinary" aria-pressed="true">普通值 x = 10</button>
+    <button type="button" data-lookup="nondata" aria-pressed="false">非数据描述符（只有 __get__）</button>
+    <button type="button" data-lookup="data" aria-pressed="false">数据描述符（__get__ + __set__）</button>
+  </div>
+
+  <div class="py-drawers">
+    <div class="py-drawer kind-class">
+      <header><b>类 A 的抽屉</b><code>A.__dict__</code></header>
+      <ul>
+        <li class="py-entry" id="classEntry"><span class="k">x</span><span class="v" id="classValue">10</span><span class="tag" id="classTag">普通值</span></li>
+      </ul>
+    </div>
+    <div class="py-drawer kind-inst">
+      <header><b>实例 a 的抽屉</b><code>a.__dict__</code></header>
+      <ul>
+        <li class="py-entry" id="instEntry"><span class="k">x</span><span class="v">99</span><span class="tag" id="instTag">实例属性</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <ol class="py-steps" id="lookupSteps"></ol>
+
+  <p class="py-result" id="lookupResult" aria-live="polite">
+    <span class="expr">a.x</span><span class="arrow">→</span><span class="val" id="lookupValue">99</span>
+    <span class="why" id="lookupWhy"></span>
+  </p>
+
+  <details>
+    <summary>查看这三种情况对应的 Python 写法</summary>
+    <pre><code id="lookupCode"></code></pre>
+  </details>
+</div>
+
+<p>把规律压缩成一句话：<strong>数据描述符比实例抽屉优先，普通类属性和非数据描述符排在实例抽屉后面。</strong></p>
+<dl>
+  <dt>两个抽屉</dt>
+  <dd>类属性写在类里，所有实例共享一份；<code>a.x = 20</code> 写进的是实例自己的抽屉，不会动到类。用 <code>A.__dict__</code> 和 <code>a.__dict__</code> 就能看到两边各有什么，类的那份是只读视图。</dd>
+  <dt>什么是描述符</dt>
+  <dd>如果类里的一个属性恰好是个对象，而它的类型定义了 <code>__get__</code>、<code>__set__</code>、<code>__delete__</code> 中的任意一个，读写删这个属性时 Python 就不直接给值，而是把操作“转交”给它。这样的对象叫<strong>描述符</strong>。</dd>
+  <dt>数据 vs 非数据</dt>
+  <dd>实现了 <code>__set__</code> 或 <code>__delete__</code> 的叫<strong>数据描述符</strong>，读取时排在实例抽屉前面；只实现了 <code>__get__</code> 的叫<strong>非数据描述符</strong>，排在实例抽屉后面。刚刚上面三个按钮演示的就是这个差别。</dd>
+</dl>
+<aside class="note"><p>普通实例用 <code>__dict__</code> 保存动态属性，但并非所有属性都在实例字典里：例如用了 <code>__slots__</code> 的实例可以没有实例字典，描述符也可以把值存在别处（下一页就会看到）。</p></aside>
+</section>
+
+<section id="descriptor">
+<h2>二、守门员：描述符把值藏进别处</h2>
+<p>最常见的用法是这样：类里放一个描述符实例，把本该存在实例里的值接管过去，顺手做校验。下面的 <code>Person.age</code> 交给 <code>Age()</code> 管理，真正存年纪的抽屉变成了 <code>_age</code>。点按钮看看每次操作叫了谁、抽屉怎么变。</p>
+
+<div class="demo">
+  <h3>现场试一试：年龄校验员 Age</h3>
+  <div class="py-drawers">
+    <div class="py-drawer kind-class">
+      <header><b>类 Person 的抽屉</b><code>Person.__dict__</code></header>
+      <ul>
+        <li class="py-entry hit"><span class="k">age</span><span class="v">Age()</span><span class="tag">数据描述符</span></li>
+      </ul>
+      <p class="py-note">创建 Person 类时，<code>__set_name__</code> 让 Age 记住：<code>storage = "_age"</code></p>
+    </div>
+    <div class="py-drawer kind-inst">
+      <header><b>实例 p 的抽屉</b><code>p.__dict__</code></header>
+      <ul id="ageDict"></ul>
+    </div>
+  </div>
+
+  <div class="options" role="group" aria-label="对 p.age 执行操作">
+    <button type="button" data-act="read" aria-pressed="false">读取 p.age</button>
+    <button type="button" data-act="set21" aria-pressed="false">p.age = 21</button>
+    <button type="button" data-act="neg" aria-pressed="false">p.age = -1</button>
+    <button type="button" data-act="str" aria-pressed="false">p.age = "18"</button>
+    <button type="button" data-act="del" aria-pressed="false">del p.age</button>
+    <button type="button" data-act="reset" aria-pressed="false">↺ 重来</button>
+  </div>
+
+  <ul class="py-log" id="ageLog" aria-live="polite"></ul>
+  <p class="py-result" id="ageResult" aria-live="polite">
+    <span class="expr" id="ageExpr">p.age = 20</span><span class="arrow">→</span><span class="val" id="ageValue">20</span>
+    <span class="why" id="ageWhy">构造函数里写了一句 self.age = 20，也是通过 Age.__set__ 存进 _age 的。</span>
+  </p>
+
+  <details>
+    <summary>查看完整 Python 代码</summary>
+<pre><code>class Age:
+    def __set_name__(self, owner, name):
+        self.storage = "_" + name
+
+    def __get__(self, obj, owner=None):
+        if obj is None:
+            return self
+        return getattr(obj, self.storage)
+
+    def __set__(self, obj, value):
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise TypeError("年龄必须是整数")
+        if value &lt; 0:
+            raise ValueError("年龄不能为负数")
+        setattr(obj, self.storage, value)
+
+    def __delete__(self, obj):
+        delattr(obj, self.storage)
+
+class Person:
+    age = Age()
+
+    def __init__(self, age):
+        self.age = age
+
+p = Person(20)
+print(p.age)            # 20
+print(p.__dict__)       # {'_age': 20}
+p.age = 21
+print(p.age)            # 21
+del p.age
+print(p.__dict__)       # {}</code></pre>
+  </details>
+</div>
+
+<div class="table-wrap"><table>
+<thead><tr><th>方法</th><th>什么时候被调用</th><th>参数是谁</th></tr></thead>
+<tbody>
+<tr><td><code>__set_name__</code></td><td>创建 Person 类时，自动通知一次</td><td>owner 是 Person，name 是 "age"</td></tr>
+<tr><td><code>__get__</code></td><td>读取 <code>p.age</code></td><td>self 是 Age 实例；通过类读 <code>Person.age</code> 时 obj 为 None</td></tr>
+<tr><td><code>__set__</code></td><td>执行 <code>p.age = 21</code></td><td>obj 是 p，value 是 21</td></tr>
+<tr><td><code>__delete__</code></td><td>执行 <code>del p.age</code></td><td>删掉的是 p 的 <code>_age</code>，类里的 Age 实例还在</td></tr>
+</tbody>
+</table></div>
+<p><code>__set_name__</code> 不是读写操作，只是告诉描述符“你被挂在哪个名字上了”。类创建完成后再写 <code>Person.age = Age()</code>，不会自动补调它。</p>
+<aside class="note"><p><code>_age</code> 只是内部命名的约定。直接改 <code>p.__dict__["_age"]</code> 能绕过校验；描述符管的是正常的属性访问，不是安全隔离。</p></aside>
+</section>
+
+<section id="hooks">
+<h2>三、先经过对象钩子，再交给描述符</h2>
+<p>点号读写删一个属性时，最先接手的其实是实例上的三个钩子方法；默认实现再去翻抽屉、调用描述符。</p>
+<div class="py-flow" aria-label="属性读取经过的钩子">
+  <span class="node"><b>p.age</b><small>读取</small></span><span class="arr"></span>
+  <span class="node hot"><b>__getattribute__</b><small>实例钩子</small></span><span class="arr"></span>
+  <span class="node cyan"><b>Age.__get__</b><small>描述符</small></span>
+</div>
+<div class="py-flow" aria-label="属性赋值经过的钩子">
+  <span class="node"><b>p.age = 21</b><small>赋值</small></span><span class="arr"></span>
+  <span class="node hot"><b>__setattr__</b><small>实例钩子</small></span><span class="arr"></span>
+  <span class="node cyan"><b>Age.__set__</b><small>描述符</small></span>
+</div>
+<div class="py-flow" aria-label="属性删除经过的钩子">
+  <span class="node"><b>del p.age</b><small>删除</small></span><span class="arr"></span>
+  <span class="node hot"><b>__delattr__</b><small>实例钩子</small></span><span class="arr"></span>
+  <span class="node cyan"><b>Age.__delete__</b><small>描述符</small></span>
+</div>
+<p>钩子管的是实例上<strong>所有</strong>属性的读写删；描述符只管<strong>某一个</strong>属性。重写钩子时通常要委托给 <code>object</code> 的默认实现，否则容易自己调自己：</p>
+<pre><code>class Logged:
+    def __setattr__(self, name, value):
+        print("写入", name)
+        object.__setattr__(self, name, value)   # 交给默认实现，继续走描述符和抽屉
+
+obj = Logged()
+obj.x = 20   # 打印：写入 x</code></pre>
+<p>如果写成 <code>self.x = value</code> 就会再次进入同一个 <code>__setattr__</code>，无限递归。另外 <code>getattr(a, "x")</code>、<code>setattr(a, "x", 20)</code>、<code>delattr(a, "x")</code> 只是属性名可以来自字符串，走的仍是同一套机制。</p>
+<aside class="note"><p><code>__getattr__</code> 是失败后的兜底：只有当属性读取抛出 <code>AttributeError</code> 时，点号或 <code>getattr()</code> 才会再调用它。直接调 <code>object.__getattribute__(a, "x")</code> 本身不会自动触发这个兜底。</p></aside>
+</section>
+
+<section id="quiz" class="quiz">
+<h2>自测</h2>
+<details><summary>1. 为什么 a.__dict__ 里有 x，a.x 仍然可能不是这个值？</summary><p>类里找到的同名属性可能是带 <code>__get__</code> 的数据描述符，它的读取优先级高于实例字典。普通类属性或非数据描述符则会被实例字典遮住。</p></details>
+<details><summary>2. del p.age 会把 Person.age 一起删掉吗？</summary><p>不会。上面的 <code>Age.__delete__</code> 删的是 p 的 <code>_age</code>；<code>Person.__dict__["age"]</code> 仍指向描述符。要删类里的属性得写 <code>del Person.age</code>。</p></details>
+<details><summary>3. 每次读取已存在的属性，也会调用 __getattr__ 吗？</summary><p>不会。正常读取成功就直接返回；读取抛出 <code>AttributeError</code> 时，点号或 <code>getattr()</code> 才可能调用 <code>__getattr__</code> 兜底。</p></details>
+</section>
+
+<footer>继续读 <a href="Property.html">property 的创建与调用</a>，看描述符怎样把函数变成属性。参考：<a href="https://docs.python.org/3/howto/descriptor.html">Python 描述符指南</a> · <a href="https://docs.python.org/3/reference/datamodel.html#customizing-attribute-access">属性访问的数据模型</a>。</footer>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 一、查找现场 ---------- */
+  var lookup = {
+    ordinary: {
+      classValue: '10', classTag: '普通值', classCls: '',
+      instCls: 'hit', instTag: '实例属性',
+      value: '99',
+      why: '普通类属性被实例抽屉里的同名 x 盖住了。',
+      steps: [
+        { t: '翻类 A 的抽屉：找到 x = 10，是普通值，没有 __get__。' },
+        { t: '普通类属性排在实例抽屉后面，接着看 a 的抽屉：里面有 x = 99。' },
+        { t: '返回实例抽屉里的 99。', cls: 'final' }
+      ],
+      code: 'class A:\n    x = 10\n\na = A()\na.x = 99\nprint(a.x)   # 99'
+    },
+    nondata: {
+      classValue: 'X()', classTag: '非数据描述符 · 只有 __get__', classCls: '',
+      instCls: 'hit', instTag: '实例属性',
+      value: '99',
+      why: '非数据描述符排在实例抽屉后面，这次连 __get__ 都没调用。',
+      steps: [
+        { t: '翻类 A 的抽屉：找到 x = X()，它只有 __get__，没有 __set__ 或 __delete__ → 非数据描述符。' },
+        { t: '非数据描述符排在实例抽屉后面，先看 a 的抽屉：里面有 x = 99。' },
+        { t: '返回 99，这次不会调用 __get__。', cls: 'final' }
+      ],
+      code: 'class X:\n    def __get__(self, obj, owner=None):\n        return 20\n\nclass A:\n    x = X()\n\na = A()\na.x = 99\nprint(a.x)   # 99'
+    },
+    data: {
+      classValue: 'X()', classTag: '数据描述符 · __get__ + __set__', classCls: 'hit',
+      instCls: 'miss', instTag: '这次没轮到它',
+      value: '20',
+      why: '数据描述符优先级最高，直接调用 __get__(a, A)；实例抽屉里的 99 还在，只是没被用到。',
+      steps: [
+        { t: '翻类 A 的抽屉：找到 x = X()，它同时有 __get__ 和 __set__ → 数据描述符。' },
+        { t: '数据描述符优先级最高，不再看实例抽屉。' },
+        { t: '调用 X.__get__(描述符, a, A)，返回 20。', cls: 'final' }
+      ],
+      code: 'class X:\n    def __get__(self, obj, owner=None):\n        return 20\n    def __set__(self, obj, value):\n        pass\n\nclass A:\n    x = X()\n\na = A()\na.x = 99      # 触发 __set__，不会写进 a.__dict__\nprint(a.x)    # 20'
+    }
+  };
+
+  var classEntry = document.getElementById('classEntry');
+  var instEntry = document.getElementById('instEntry');
+  var lookupSteps = document.getElementById('lookupSteps');
+  var lookupButtons = document.querySelectorAll('[data-lookup]');
+
+  function showLookup(name) {
+    var view = lookup[name];
+    lookupButtons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lookup === name)); });
+    document.getElementById('classValue').textContent = view.classValue;
+    document.getElementById('classTag').textContent = view.classTag;
+    document.getElementById('instTag').textContent = view.instTag;
+    classEntry.className = 'py-entry' + (view.classCls ? ' ' + view.classCls : '');
+    instEntry.className = 'py-entry' + (view.instCls ? ' ' + view.instCls : '');
+    lookupSteps.replaceChildren();
+    view.steps.forEach(function (step) {
+      var li = document.createElement('li');
+      if (step.cls) li.className = step.cls;
+      li.textContent = step.t;
+      lookupSteps.appendChild(li);
+    });
+    document.getElementById('lookupValue').textContent = view.value;
+    document.getElementById('lookupWhy').textContent = view.why;
+    document.getElementById('lookupCode').textContent = view.code;
+  }
+  lookupButtons.forEach(function (b) { b.addEventListener('click', function () { showLookup(b.dataset.lookup); }); });
+  showLookup('ordinary');
+
+  /* ---------- 二、Age 守门员 ---------- */
+  var store = 20;
+  var ageDict = document.getElementById('ageDict');
+  var ageLog = document.getElementById('ageLog');
+  var ageExpr = document.getElementById('ageExpr');
+  var ageValue = document.getElementById('ageValue');
+  var ageWhy = document.getElementById('ageWhy');
+  var ageResult = document.getElementById('ageResult');
+  var actButtons = document.querySelectorAll('[data-act]');
+
+  function renderDict(flash) {
+    ageDict.replaceChildren();
+    if (store === undefined) {
+      var empty = document.createElement('li');
+      empty.className = 'py-empty';
+      empty.textContent = '（空）';
+      ageDict.appendChild(empty);
+      return;
+    }
+    var li = document.createElement('li');
+    li.className = 'py-entry' + (flash ? ' flash' : '');
+    li.innerHTML = '<span class="k">_age</span><span class="v">' + store + '</span><span class="tag">实际存储</span>';
+    ageDict.appendChild(li);
+  }
+
+  function renderLog(lines) {
+    ageLog.replaceChildren();
+    lines.forEach(function (line) {
+      var li = document.createElement('li');
+      if (line.cls) li.className = line.cls;
+      li.textContent = line.t;
+      ageLog.appendChild(li);
+    });
+  }
+
+  function showAge(expr, value, why, lines, bad, flash) {
+    ageExpr.textContent = expr;
+    ageValue.textContent = value;
+    ageWhy.textContent = why;
+    ageResult.className = 'py-result' + (bad ? ' bad' : '');
+    renderLog(lines);
+    renderDict(flash);
+  }
+
+  var ageActions = {
+    read: function () {
+      if (store === undefined) {
+        showAge('p.age', 'AttributeError', 'Age.__get__ 里做的是 getattr(p, "_age")，_age 已被删掉，读取失败。', [
+          { t: '读 p.age → 进入实例钩子 __getattribute__ 查找' },
+          { t: '找到类里的 Age 描述符（数据描述符）→ 调用 Age.__get__(描述符, p, Person)' },
+          { t: 'Age.__get__ 执行 getattr(p, "_age")', cls: 'hit' },
+          { t: 'AttributeError: \'Person\' object has no attribute \'_age\'', cls: 'err' }
+        ], true);
+        return;
+      }
+      showAge('p.age', String(store), 'Age.__get__ 读的就是 p 抽屉里的 _age，再原样返回。', [
+        { t: '读 p.age → 进入实例钩子 __getattribute__ 查找' },
+        { t: '找到类里的 Age 描述符（数据描述符）→ 调用 Age.__get__(描述符, p, Person)' },
+        { t: 'Age.__get__ 执行 getattr(p, "_age") → 拿到 ' + store, cls: 'ok' },
+        { t: '返回 ' + store }
+      ], false);
+    },
+    set21: function () {
+      store = 21;
+      showAge('p.age = 21', '21', '校验通过，Age.__set__ 把 21 写进 p 的 _age；类里的 Age 描述符没动。', [
+        { t: 'p.age = 21 → 进入实例钩子 __setattr__' },
+        { t: '找到类里的 Age 描述符 → 调用 Age.__set__(描述符, p, 21)' },
+        { t: '是 int 且不小于 0，校验通过', cls: 'ok' },
+        { t: 'setattr(p, "_age", 21)：_age 没有描述符，直接写进 p.__dict__', cls: 'hit' }
+      ], false, true);
+    },
+    neg: function () {
+      showAge('p.age = -1', 'ValueError', '校验没过，异常抛出，p 的抽屉保持原样。', [
+        { t: 'p.age = -1 → 进入实例钩子 __setattr__' },
+        { t: '找到类里的 Age 描述符 → 调用 Age.__set__(描述符, p, -1)' },
+        { t: 'value < 0，校验失败 → raise ValueError("年龄不能为负数")', cls: 'err' }
+      ], true);
+    },
+    'str': function () {
+      showAge('p.age = "18"', 'TypeError', '不是 int，异常抛出，p 的抽屉保持原样。', [
+        { t: 'p.age = "18" → 进入实例钩子 __setattr__' },
+        { t: '找到类里的 Age 描述符 → 调用 Age.__set__(描述符, p, "18")' },
+        { t: '不是 int → raise TypeError("年龄必须是整数")', cls: 'err' }
+      ], true);
+    },
+    del: function () {
+      var had = store !== undefined;
+      store = undefined;
+      showAge('del p.age', had ? '已删除' : 'AttributeError', had ? '删掉的是 p 的 _age；类里的 Age 描述符还在，所以还能再执行 p.age = 21 把它存回来。' : 'p 里已经没有 _age 了，再删就报 AttributeError。', had ? [
+        { t: 'del p.age → 进入实例钩子 __delattr__' },
+        { t: '找到类里的 Age 描述符 → 调用 Age.__delete__(描述符, p)' },
+        { t: 'delattr(p, "_age")：只删 p.__dict__ 里的 _age，类里的描述符还在', cls: 'ok' }
+      ] : [
+        { t: 'del p.age → 进入实例钩子 __delattr__' },
+        { t: '调用 Age.__delete__(描述符, p) → delattr(p, "_age")' },
+        { t: 'AttributeError: _age', cls: 'err' }
+      ], !had);
+    },
+    reset: function () {
+      store = 20;
+      showAge('p.age = 20', '20', '构造函数里写了一句 self.age = 20，也是通过 Age.__set__ 存进 _age 的。', [
+        { t: 'p = Person(20) → __init__ 里执行 self.age = 20' },
+        { t: '触发 Age.__set__(描述符, p, 20) → 校验通过 → 写入 p.__dict__["_age"] = 20', cls: 'ok' }
+      ], false, true);
+    }
+  };
+
+  actButtons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      actButtons.forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+      b.setAttribute('aria-pressed', 'true');
+      ageActions[b.dataset.act]();
+    });
+  });
+
+  renderDict(false);
+  renderLog([
+    { t: 'p = Person(20) → __init__ 里执行 self.age = 20' },
+    { t: '触发 Age.__set__(描述符, p, 20) → 校验通过 → 写入 p.__dict__["_age"] = 20', cls: 'ok' }
+  ]);
+})();
+</script>
+</body>
+</html>

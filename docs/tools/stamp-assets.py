@@ -25,6 +25,7 @@ TRACKED = [
     "assets/book-data.js",
     "assets/book-shell.js",
     "assets/agent-book.css",
+    "assets/python-book.css",
     "assets/mysql-book.css",
     "assets/tokens.css",
     "assets/theme.css",

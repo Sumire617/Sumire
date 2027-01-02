@@ -605,7 +605,6 @@ html[data-theme="ink-paper"] .rn-go, html[data-theme="glacier"] .rn-go { color: 
 
   :where(.book-standard-directory) .directory-links--related { margin-top:16px; }
   .book-standard-directory.snippet-directory { --directory-stat-cols:3; }
-  .book-standard-directory.java-directory .cols { grid-template-columns:minmax(0,1fr); max-width:760px; margin-top:20px; }
   :where(.book-standard-directory) .lab { padding:12px 14px; }
   :where(.book-standard-directory) .lab h2 { font-size:.9375rem; margin-bottom:6px; }
   :where(.book-standard-directory) .lab p { color:var(--book-muted,var(--dim)); font-size:.8125rem; line-height:1.7; overflow-wrap:anywhere; }

@@ -219,17 +219,22 @@ window.BOOK.snippets = {
   ],
   extra:[]
 };
-window.BOOK.domains.push(window.BOOK.snippets);
-
 window.BOOK.domains.push({
-  key:'java', label:'JAVA', nav:'Java 后端', title:'Spring 容器与对象',
+  key:'java', label:'LANGUAGES', nav:'Java / Python', title:'容器、对象与属性',
   home:'java/index.html', readKey:'java-read', stateKey:'java-reading-state',
-  desc:'从下单、查单这些具体场景，理解 Spring 怎样创建和管理对象。',
+  desc:'从 Spring 怎样管理对象，到 Python 怎样查找属性、调用描述符和绑定方法，把代码背后的对象关系串起来。',
+  groups:{ java:'Java · 容器与对象', python:'Python · 对象与属性' },
   chapters:[
-    { no:'01', title:'图解 Spring 容器、IoC 与依赖注入', file:'java/Spring-IoC.html' }
+    { no:'01', title:'图解 Spring 容器、IoC 与依赖注入', file:'java/Spring-IoC.html', group:'java' },
+    { no:'P1', title:'属性存储与描述符', file:'python/Attributes-Descriptors.html', group:'python' },
+    { no:'P2', title:'从描述符理解 property', file:'python/Property.html', group:'python' },
+    { no:'P3', title:'函数怎样变成绑定方法', file:'python/Method-Binding.html', group:'python' }
   ],
   extra:[]
 });
+
+// 小片段排在专题之后。
+window.BOOK.domains.push(window.BOOK.snippets);
 
 // 领域目录页自动进站点导航，再补上尾部的固定栏目。
 window.BOOK.domains.forEach(function (d) {
